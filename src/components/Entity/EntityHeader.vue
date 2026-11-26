@@ -105,6 +105,17 @@
           :author-id="shortId"
           class="ml-2"
         />
+        <!-- Grant reporting (#2653): the owner of this profile reports what their grants produced. -->
+        <v-btn
+          v-if="isMyAuthorProfile"
+          to="/settings/grants"
+          size="small"
+          variant="outlined"
+          prepend-icon="mdi-hand-coin-outline"
+          class="ml-2"
+        >
+          Grant reporting
+        </v-btn>
         <entity-collections-row
           :entity-type="myEntityType"
           :entity-id="entityData.id"
@@ -265,6 +276,11 @@ const shortId = computed(() => openalexId.getShortId(id.value));
 const normalizedId = computed(() => openalexId.normalizeId(id.value));
 const isNative = computed(() => openalexId.isNativeEntityType(myEntityType.value));
 const myEntityType = computed(() => props.entityType || openalexId.getEntityType(id.value));
+const isMyAuthorProfile = computed(() => {
+  if (myEntityType.value !== 'authors') return false;
+  const mine = String(store.getters?.['user/userAuthorId'] || '').match(/A\d+/i)?.[0]?.toUpperCase();
+  return !!mine && mine === String(shortId.value || '').toUpperCase();
+});
 const myEntityConfig = computed(() => getEntityConfig(myEntityType.value));
 const authorTag = computed(() => (myEntityType.value === 'authors' ? authorTypeTag(props.entityData) : null));
 
