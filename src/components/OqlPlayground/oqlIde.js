@@ -12,16 +12,18 @@
 //   - Hover: an entity shows a small card with a link out; a phrase shows its help where it
 //     stands (GET /oql-phrases, read by the same walk: `by` a split vs `by` an author).
 //   - Highlighting for the English OQL (keywords quiet, values teal, links blue).
+//   - "Add filter" (the toolbar button): the caret goes where a filter fits and the parser's
+//     filter phrases open as a menu, for people who don't know which filters exist.
 //
 // Everything here is opt-in through OqlEditor's `ide` prop; the old OQL tab doesn't turn it on.
 
 import { forEachDiagnostic } from "@codemirror/lint";
-import { EditorState, StateField, RangeSetBuilder, Compartment, Prec } from "@codemirror/state";
+import { EditorState, StateField, StateEffect, RangeSetBuilder, Compartment, Prec } from "@codemirror/state";
 import {
   EditorView, Decoration, WidgetType, hoverTooltip, keymap, tooltips, closeHoverTooltips,
 } from "@codemirror/view";
 import {
-  autocompletion, startCompletion, acceptCompletion, completionStatus,
+  autocompletion, startCompletion, acceptCompletion, completionStatus, closeCompletion,
   insertCompletionText, pickedCompletion,
 } from "@codemirror/autocomplete";
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -380,6 +382,13 @@ async function oqlCompletions(ctx) {
   const typedSomething = from < pos;
   // after a space the dropdown opens on its own; mid-word it needs a match
   if (!ctx.explicit && !typedSomething && !/\s$/.test(text.slice(0, pos)) && pos !== 0) return null;
+  // opened by "Add filter": the filters only, under their own heading (else the usual menu)
+  const menu = state.field(filterMenuField, false);
+  const filters = menu ? filterSuggestions(suggestions, menu) : [];
+  if (filters.length) {
+    const options = filters.map(serverOption).map((o) => ({ ...o, section: { name: "Filters", rank: 2 } }));
+    return { from, to, options, filter: false };
+  }
   const options = suggestions.map(serverOption);
   if (kinds.length) {
     if (prefix.trim().length >= 2) {
@@ -692,12 +701,100 @@ const tooltipTheme = EditorView.theme({
   ".cm-oql-card__hint": { marginLeft: "auto", fontSize: "11px", color: "#94a3b8" },
 });
 
+// --- "Add filter" -------------------------------------------------------------------------------
+// One point-and-click way in for people who don't know which filters exist (#1597): the caret goes
+// where a filter fits and the parser's own filter phrases open as a menu (`about`, `since`,
+// `funded by`, ..., `where` for any other field). Nothing here knows the grammar: the place comes
+// from the phrases the server reads (GET /oql-phrases), the menu from GET /parse-context.
+
+// Set by addFilter for the menu it opens; any later edit or caret move clears it.
+const setFilterMenu = StateEffect.define();
+const filterMenuField = StateField.define({
+  create: () => null,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setFilterMenu)) return e.value;
+    return tr.docChanged || tr.selection ? null : value;
+  },
+});
+
+// The words a menu of filters leaves out: connectives (`or` after a link) and, once the statement
+// has a `where`, a second `where`. Orders and splits aren't filters.
+const NOT_FILTERS = new Set(["or", "and", "not"]);
+export function filterSuggestions(suggestions, { hasWhere = false } = {}) {
+  return (suggestions || []).filter((s) => s.kind === "keyword"
+    && !NOT_FILTERS.has(s.value) && !(hasWhere && s.value === "where"));
+}
+
+// Where a new filter goes: after the last filter, i.e. before the first part of the statement
+// that isn't one (a split's `by`, an order, `. Show`, a `where` clause, which must come last),
+// else at the end; never inside a note (`text` has notes blanked). `spans` are the server's
+// phrases in code units, in order.
+export function filterInsertPoint(text, spans) {
+  let cut = text.length;
+  for (let i = 0; i < spans.length; i++) {
+    const p = spans[i];
+    if (p.kind === "split") {
+      const by = spans[i - 1];
+      cut = by && by.kind === "keyword" && !/\S/.test(text.slice(by.to, p.from)) ? by.from : p.from;
+      break;
+    }
+    if (p.kind === "order" || p.kind === "sentence" || (p.kind === "keyword" && p.value === "where")) {
+      cut = p.from;
+      break;
+    }
+  }
+  let pos = cut;
+  while (pos > 0 && /[\s,.]/.test(text[pos - 1])) pos--;
+  return pos;
+}
+
+// The toolbar's "Add filter": put the caret where a filter fits and open the filter menu.
+export async function addFilter(view) {
+  const doc = view.state.doc;
+  const text = doc.toString();
+  if (!text.trim()) {
+    // an empty editor starts as `get works` (all works, the page's default)
+    view.dispatch({ changes: { from: 0, to: doc.length, insert: "get works " },
+      selection: { anchor: 10 }, effects: setFilterMenu.of({ hasWhere: false }) });
+  } else {
+    const masked = maskComments(text);
+    // no phrases (the call failed): the end of the statement is still a fine place
+    const spans = (await getPhrases(masked)).map((p) => ({
+      ...p, from: fromCodePoints(text, p.start), to: fromCodePoints(text, p.end),
+    }));
+    if (view.state.doc !== doc) return;   // typed while we asked
+    const pos = filterInsertPoint(masked, spans);
+    const hasWhere = spans.some((p) => p.kind === "keyword" && p.value === "where");
+    view.dispatch({
+      changes: { from: pos, insert: " " },
+      selection: { anchor: pos + 1 },
+      effects: setFilterMenu.of({ hasWhere }),
+      scrollIntoView: true,
+    });
+  }
+  view.focus();
+  startCompletion(view);
+}
+
+// Escape with a menu open closes the menu only, not the dialog the editor sits in.
+const escapeClosesMenu = EditorView.domEventHandlers({
+  keydown(event, view) {
+    if (event.key !== "Escape" || !completionStatus(view.state)) return false;
+    closeCompletion(view);
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  },
+});
+
 // --- the extension -------------------------------------------------------------------------------
 export function oqlIde() {
   return [
     languageSlot.of(coreLanguage()),
     linkField,
     linkCaret,
+    filterMenuField,
+    Prec.highest(escapeClosesMenu),
     Prec.highest(keymap.of([
       { key: "Backspace", run: (v) => deleteAroundLink(v, false) },
       { key: "Delete", run: (v) => deleteAroundLink(v, true) },
@@ -737,4 +834,5 @@ export function warmIde(view, retries = 3) {
 // for tests
 export const _internal = {
   toCodePoints, fromCodePoints, oqlCompletions, deleteAroundLink, loadVocabulary, clickOpensDropdown,
+  filterMenuField, setFilterMenu, filterInsertPoint, filterSuggestions, addFilter,
 };

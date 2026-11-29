@@ -35,6 +35,17 @@ vi.mock('@/components/OqlPlayground/oqlEditorApi', () => ({
       return { entity: 'works', context: { category: 'core', slot: 'split', prefix: '', replace_range: { start: pos, end: pos },
         suggestions: [{ value: 'Show', insert: '. Show ', kind: 'sentence', detail: 'add fields' }], autocomplete_entities: [] } };
     }
+    if (q.slice(0, pos).endsWith('2020 ')) {
+      // a works slot after a filter: filters, a connective, an order (the "Add filter" menu's input)
+      return { entity: 'works', context: { category: 'core', slot: 'works-slot', prefix: '', replace_range: { start: pos, end: pos },
+        suggestions: [
+          { value: 'about', kind: 'keyword', detail: 'search titles' },
+          { value: 'or', kind: 'keyword', detail: 'another value' },
+          { value: 'funded by', kind: 'keyword', detail: 'funded by this funder' },
+          { value: 'where', kind: 'keyword', detail: 'any other field' },
+          { value: 'most cited first', insert: ', most cited first', kind: 'order', detail: 'order' },
+        ], autocomplete_entities: [] } };
+    }
     if (q.slice(0, pos).endsWith('kelp ')) {
       return { entity: 'works', context: { category: 'core', slot: 'works-slot', prefix: '', replace_range: { start: pos, end: pos },
         suggestions: [{ value: 'most cited first', insert: ', most cited first', kind: 'order', detail: 'order' }], autocomplete_entities: [] } };
@@ -226,5 +237,61 @@ describe('code points', () => {
     const s = 'a😀b';
     expect(_internal.toCodePoints(s, 3)).toBe(2);
     expect(_internal.fromCodePoints(s, 2)).toBe(3);
+  });
+});
+
+describe('Add filter', () => {
+  const { filterInsertPoint, filterSuggestions } = _internal;
+  const sp = (text, word, kind, value = word) => {
+    const from = text.indexOf(word);
+    return { from, to: from + word.length, kind, value };
+  };
+  it('goes at the end of a statement of filters, before a closing period', () => {
+    expect(filterInsertPoint('get works about kelp since 2020.', [])).toBe(31);
+    expect(filterInsertPoint('get works about kelp   ', [])).toBe(20);
+  });
+  it('goes before a split\'s `by`, an order, `. Show` and a `where` clause', () => {
+    const split = 'get the count of works about kelp by country';
+    expect(filterInsertPoint(split, [sp(split, 'by', 'keyword'), sp(split, 'country', 'split')])).toBe(33);
+    const order = 'get works about kelp, most cited first';
+    expect(filterInsertPoint(order, [sp(order, 'most cited first', 'order')])).toBe(20);
+    const show = 'get works about kelp. Show mean FWCI.';
+    expect(filterInsertPoint(show, [sp(show, 'Show', 'sentence')])).toBe(20);
+    const where = 'get works about kelp where language is [English](en)';
+    expect(filterInsertPoint(where, [sp(where, 'about', 'keyword'), sp(where, 'where', 'keyword')])).toBe(20);
+  });
+  it('never goes inside a note (notes come blanked)', () => {
+    expect(filterInsertPoint('get works since 2020          ', [])).toBe(20);
+  });
+  it('the menu holds filters only: no connective, no order, no second `where`', () => {
+    const s = [{ value: 'about', kind: 'keyword' }, { value: 'or', kind: 'keyword' },
+      { value: 'where', kind: 'keyword' }, { value: 'newest first', kind: 'order' }];
+    expect(filterSuggestions(s).map((x) => x.value)).toEqual(['about', 'where']);
+    expect(filterSuggestions(s, { hasWhere: true }).map((x) => x.value)).toEqual(['about']);
+  });
+  it('opened by the button, the dropdown shows the filters under their own heading', async () => {
+    const doc = 'get works since 2020 ';
+    const state = make(doc, doc.length).update({ effects: _internal.setFilterMenu.of({ hasWhere: false }) }).state;
+    const r = await _internal.oqlCompletions(new CompletionContext(state, doc.length, true));
+    expect(r.options.map((o) => o.label)).toEqual(['about', 'funded by', 'where']);
+    expect(new Set(r.options.map((o) => o.section.name))).toEqual(new Set(['Filters']));
+    // without the button: the usual menu
+    const r2 = await _internal.oqlCompletions(new CompletionContext(make(doc, doc.length), doc.length, true));
+    expect(r2.options.map((o) => o.label)).toContain('most cited first');
+  });
+  it('the button moves the caret before the order and opens the filter menu; an edit ends it', async () => {
+    const view = { ...fakeView(make('get works about kelp, most cited first', 5)), focus() {} };
+    await _internal.addFilter(view);
+    expect(view.state.doc.toString()).toBe('get works about kelp , most cited first');
+    expect(view.state.selection.main.head).toBe(21);
+    expect(view.state.field(_internal.filterMenuField)).toEqual({ hasWhere: false });
+    view.dispatch({ changes: { from: 21, insert: 's' } });
+    expect(view.state.field(_internal.filterMenuField)).toBeNull();
+  });
+  it('an empty editor starts as `get works`', async () => {
+    const view = { ...fakeView(make('', 0)), focus() {} };
+    await _internal.addFilter(view);
+    expect(view.state.doc.toString()).toBe('get works ');
+    expect(view.state.selection.main.head).toBe(10);
   });
 });

@@ -4,6 +4,10 @@
          top-right tools with a builder-style strip (same geometry + icon-button recipe
          as OqlQueryBuilderV2's .builder-toolbar, so the two modes' cards rhyme). -->
     <div v-if="toolbar" class="oql-editor__toolbar">
+      <!-- #1597: the one point-and-click way in: the caret goes where a filter fits and the
+           parser's filters open as a menu -->
+      <v-btn v-if="ide" size="small" variant="text" class="text-none" prepend-icon="mdi-plus"
+        @click="onAddFilter">Add filter</v-btn>
       <v-spacer />
       <v-btn size="small" variant="text" icon :disabled="!canTidy" @click="tidy">
         <v-icon color="grey-darken-1">mdi-broom</v-icon>
@@ -185,7 +189,7 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { lintKeymap } from "@codemirror/lint";
 
 import { oqlSyntax, makeOqlLinter } from "./oqlLanguage";
-import { oqlIde, warmIde } from "./oqlIde";
+import { oqlIde, warmIde, addFilter } from "./oqlIde";
 import { inComment } from "./oqlComments";
 import { useStore } from "vuex";
 import { pickOql } from "@/oqlForm";
@@ -349,6 +353,10 @@ function tidy() {
 const hasText = computed(() => !!(props.modelValue || "").trim());
 function clearDoc() {
   setDoc("", { external: false }); // a clear IS a user edit → emit
+}
+
+function onAddFilter() {
+  if (view) addFilter(view);
 }
 
 // --- doc plumbing ------------------------------------------------------------
