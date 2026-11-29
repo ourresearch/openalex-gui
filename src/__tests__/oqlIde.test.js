@@ -185,6 +185,16 @@ describe('applying a suggestion', () => {
     opt.apply(v, opt, r.from, r.to);
     expect(v.state.doc.toString()).toBe('get works about kelp, most cited first');
   });
+  it('a keyword before a comma still gets its space (it takes an argument)', async () => {
+    const doc = 'get works since 2020 , most cited first';
+    const at = 'get works since 2020 '.length;
+    const r = await _internal.oqlCompletions(new CompletionContext(make(doc, at), at, true));
+    const opt = r.options.find((o) => o.label === 'funded by');
+    const v = fakeView(make(doc, at));
+    opt.apply(v, opt, r.from, r.to);
+    expect(v.state.doc.toString()).toBe('get works since 2020 funded by , most cited first');
+    expect(v.state.selection.main.head).toBe(at + 'funded by '.length);
+  });
 });
 
 describe('a sentence that brings its own space', () => {

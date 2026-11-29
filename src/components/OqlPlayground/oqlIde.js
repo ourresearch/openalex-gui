@@ -296,16 +296,19 @@ async function parseContextAt(text, pos) {
   return ctxCache.get(key);
 }
 
-function needsSpaceAfter(state, to) {
+// A space after the insert unless one follows already; punctuation (`,`, `.`, `)`) right after a
+// value needs none, but a keyword takes an argument, so `since` before `, most cited first` still
+// gets its space (the caret then sits where the year goes).
+function needsSpaceAfter(state, to, takesArgument = false) {
   const next = state.doc.sliceString(to, to + 1);
-  return next === "" || !/[\s,.)]/.test(next);
+  return next === "" || !(takesArgument ? /\s/ : /[\s,.)]/).test(next);
 }
 
 // Insert `text` over [from, to), plus a space unless `cursor` puts the caret inside it. Whether
 // the next dropdown opens is the option's `reopen` (CodeMirror's activateOnCompletion).
-function applyText(text, { space = true, cursor = null } = {}) {
+function applyText(text, { space = true, cursor = null, takesArgument = false } = {}) {
   return (view, completion, from, to) => {
-    const add = space && cursor == null && needsSpaceAfter(view.state, to) ? " " : "";
+    const add = space && cursor == null && needsSpaceAfter(view.state, to, takesArgument) ? " " : "";
     const spec = insertCompletionText(view.state, text + add, from, to);
     if (cursor != null) spec.selection = { anchor: from + cursor };
     view.dispatch({ ...spec, annotations: pickedCompletion.of(completion) });
@@ -331,7 +334,7 @@ function serverOption(s, i) {
   // no space after an order (the sentence ends), a closing `)`/`"`, a placed caret, or an
   // insert that brings its own (`. Show `)
   const endish = s.kind === "order" || /[\s)"]$/.test(insert) || cursor != null;
-  const apply = applyText(insert, { space: !endish, cursor });
+  const apply = applyText(insert, { space: !endish, cursor, takesArgument: s.kind === "keyword" });
   return {
     label: s.value,
     detail: s.detail || undefined,
