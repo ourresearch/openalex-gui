@@ -214,6 +214,7 @@
         <div v-if="listEstimateNote" class="list-estimate text-body-2 text-medium-emphasis">
           <v-icon size="16" class="mr-1">mdi-approximately-equal</v-icon>{{ listEstimateNote }}
         </div>
+        <search-timed-out-note :meta="resultsObject?.meta" class="list-estimate" />
 
         <results-table
           v-if="resultsObject?.results && isTableView"
@@ -285,6 +286,7 @@ import { facetConfigs } from '@/facetConfigs';
 import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
 import ResultsTable from '@/components/Results/ResultsTable.vue';
 import SlidingPagination from '@/components/SlidingPagination.vue';
+import SearchTimedOutNote from '@/components/Serp/SearchTimedOutNote.vue';
 import SelectionBanner from '@/components/SelectionBanner.vue';
 import CollectionActionMenu from '@/components/Collection/CollectionActionMenu.vue';
 import { useSelectionContext } from '@/composables/useSelectionContext';

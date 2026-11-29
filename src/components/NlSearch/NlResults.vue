@@ -54,6 +54,7 @@
     <div v-if="listEstimateNote" class="nl-estimate text-body-2 text-medium-emphasis">
       <v-icon size="16" class="mr-1">mdi-approximately-equal</v-icon>{{ listEstimateNote }}
     </div>
+    <search-timed-out-note v-if="!searchError" :meta="resultsObject?.meta" class="nl-estimate" />
 
     <div v-if="searchError" />
 
@@ -159,6 +160,7 @@ import { chartLoader, DEFAULT_VIEW, groupsTabLabel } from '@/components/NlSearch
 import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
 import ResultsTable from '@/components/Results/ResultsTable.vue';
 import SlidingPagination from '@/components/SlidingPagination.vue';
+import SearchTimedOutNote from '@/components/Serp/SearchTimedOutNote.vue';
 import AddFilter from '@/components/Filter/AddFilter.vue';
 import AddColumn from '@/components/Results/Table/AddColumn.vue';
 import SerpResultsKebab from '@/components/Serp/SerpResultsKebab.vue';

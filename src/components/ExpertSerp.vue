@@ -68,6 +68,7 @@
             <novice-sort-button class="ml-1" />
           </div>
 
+          <search-timed-out-note v-if="!searchError" :meta="resultsObject?.meta" class="pl-1 pb-2" />
           <!-- Select-all banner sits between the header row and the card -->
           <selection-banner v-if="!searchError" class="mb-2" />
 
@@ -206,6 +207,7 @@
           <novice-sort-button class="ml-1" />
         </div>
 
+        <search-timed-out-note :meta="resultsObject?.meta" class="pl-1 pb-2" />
         <selection-banner class="mb-2" />
 
         <v-card variant="outlined" class="bg-white">
@@ -253,6 +255,7 @@ import { facetConfigs } from '@/facetConfigs';
 import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
 import ResultsTable from '@/components/Results/ResultsTable.vue';
 import SlidingPagination from '@/components/SlidingPagination.vue';
+import SearchTimedOutNote from '@/components/Serp/SearchTimedOutNote.vue';
 import SelectionBanner from '@/components/SelectionBanner.vue';
 import CollectionActionMenu from '@/components/Collection/CollectionActionMenu.vue';
 import { useSelectionContext } from '@/composables/useSelectionContext';
