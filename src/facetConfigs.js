@@ -1699,6 +1699,21 @@ const facetConfigs = function (entityType) {
             icon: "mdi-account-question-outline",
             extractFn: (e) => e.type,
         },
+        // oxjob #2680: the profile has an approved claim (the person it describes signed in and was verified as its
+        // owner); a yes/no only, never who or when
+        {
+            key: "is_claimed",
+            entityToFilter: "authors",
+            entityToSelect: "authors",
+            displayName: "claimed",
+            type: "boolean",
+            booleanValues: ["Not claimed", "Claimed"],
+            category: "other",
+            actions: ["filter", "column", "group_by"],
+            actionsPopular: [],
+            icon: "mdi-account-check-outline",
+            extractFn: (e) => !!e?.is_claimed,
+        },
         {
             key: "affiliations.institution.id",
             entityToFilter: "authors",
