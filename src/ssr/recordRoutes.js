@@ -56,7 +56,7 @@ export const RECORD_TYPES = {
     indexes: { idRe: SLUG, filterKey: 'indexed_in' },
     'source-lists': { idRe: SLUG, filterKey: 'primary_location.source.listed_in' },
     'study-designs': { idRe: SLUG, filterKey: 'study_designs.id' },
-    relationships: { idRe: SLUG, filterKey: 'parent_works.relationship' },
+    'link-types': { idRe: SLUG, filterKey: 'parent_works.link_type' },
     // No works filter on a role alone (oxjob #2075): the page has no works list.
     'contributor-roles': { idRe: SLUG, filterKey: null },
     'author-types': { idRe: SLUG, filterKey: 'authorships.author.type' },
@@ -67,6 +67,11 @@ for (const [type, prefix] of Object.entries(NATIVE_PREFIX)) {
 }
 
 export const RECORD_TYPE_NAMES = Object.keys(RECORD_TYPES);
+
+// Record types the API renamed: old path prefix -> today's type. /relationships/volume
+// parses as a link-types record, so its page 301s to /link-types/volume (oxjob #2481,
+// #2724: the API renamed /relationships to /link-types on 7 Dec 2026).
+export const RENAMED_RECORD_TYPES = { relationships: 'link-types' };
 
 const MAX_ID_LENGTH = 80;
 const LONG_FORM = /^\/([a-z-]+)\/([^/]+)\/?$/;
@@ -94,7 +99,8 @@ export function parseRecordPath(pathname) {
     } else {
         const long = LONG_FORM.exec(pathname);
         if (!long) return null;
-        type = long[1];
+        type = Object.prototype.hasOwnProperty.call(RENAMED_RECORD_TYPES, long[1])
+            ? RENAMED_RECORD_TYPES[long[1]] : long[1];
         rawId = long[2];
     }
     const cfg = Object.prototype.hasOwnProperty.call(RECORD_TYPES, type) ? RECORD_TYPES[type] : null;
@@ -122,7 +128,9 @@ export function canonicalRecordId(type, shortId) {
 export function isUnderRecordPrefix(pathname) {
     if (SHORT_FORM.test(pathname)) return true;
     const first = (pathname || '').split('/')[1];
-    return Object.prototype.hasOwnProperty.call(RECORD_TYPES, first) && pathname.length > first.length + 2;
+    const known = Object.prototype.hasOwnProperty.call(RECORD_TYPES, first)
+        || Object.prototype.hasOwnProperty.call(RENAMED_RECORD_TYPES, first);
+    return known && pathname.length > first.length + 2;
 }
 
 /**
@@ -137,7 +145,8 @@ export function pathFromApiId(apiId) {
     const native = /^([WASPFICTG])(\d{1,15})$/.exec(rest);
     if (native) return `/${PREFIX_TO_TYPE[native[1]]}/${rest}`;
     const parsed = parseRecordPath('/' + rest);
-    return parsed && !parsed.isShortForm ? `/${rest}` : null;
+    // The id as the API wrote it, under today's type name (a renamed type's old ids too).
+    return parsed && !parsed.isShortForm ? `/${parsed.type}/${rest.slice(rest.indexOf('/') + 1)}` : null;
 }
 
 // The "top works" list a record page shows (EntityPage fetchWorksPage), as a fixed

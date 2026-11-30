@@ -78,12 +78,17 @@ const getFacetConfig = function (entityType, key) {
 }
 
 
-// Filter keys an older GUI wrote that the API never accepted, so no server alias
-// folds them; without this, old links and saved searches get the API's 400.
+// Filter keys an older GUI wrote that the API no longer accepts (or soon won't), so
+// old links and saved searches would get the API's 400 without this fold.
 // `awards.funder.id`: the works funder filter from Nov 2025 to Jan 2026, when
 // 389850a1 moved it to funders.id (ZD 6488, oxjob #1086).
+// `parent_works.relationship`: renamed parent_works.link_type on 7 Dec 2026; the API
+// translates the old name only until 1 Mar 2027 (oxjob #2481, #2724).
 const LEGACY_FILTER_KEYS = {
-    works: { "awards.funder.id": "funders.id" },
+    works: {
+        "awards.funder.id": "funders.id",
+        "parent_works.relationship": "parent_works.link_type",
+    },
 }
 
 

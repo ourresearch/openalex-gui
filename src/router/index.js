@@ -130,6 +130,17 @@ export const routes = [
         component: SerpPage,
     },
     {
+        // The API renamed /relationships to /link-types on 7 Dec 2026 (oxjob #2481,
+        // #2724); old list and record links land on the new pages. The server 301s
+        // record paths itself (recordRoutes.RENAMED_RECORD_TYPES).
+        path: '/relationships/:entityId?',
+        redirect: (to) => ({
+            path: to.params.entityId ? `/link-types/${to.params.entityId}` : '/link-types',
+            query: to.query,
+            hash: to.hash,
+        }),
+    },
+    {
         path: `/:entityType(${entityNames})`,
         name: 'Serp',
         component: SerpPage,

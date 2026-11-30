@@ -34,6 +34,7 @@ Disallow: /oa-statuses?
 Disallow: /indexes?
 Disallow: /source-lists?
 Disallow: /study-designs?
+Disallow: /link-types?
 Disallow: /relationships?
 Disallow: /contributor-roles?
 Disallow: /author-types?

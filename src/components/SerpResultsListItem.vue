@@ -329,7 +329,7 @@ const unworkSubheader = computed(() => {
     "oa-statuses": [r.description],
     "source-lists": [r.maintainer, r.description],
     "study-designs": [r.description],
-    relationships: [r.description],
+    "link-types": [r.description],
     "contributor-roles": [r.description],
     "author-types": [r.description],
   };

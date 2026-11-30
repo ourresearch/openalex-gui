@@ -440,7 +440,7 @@ function applyRange() {
 const LOCAL_LIST_ENTITIES = new Set([
   'types', 'source-types', 'institution-types', 'continents',
   'sdgs', 'licenses', 'oa-statuses', 'domains', 'source-lists',
-  'study-designs', 'relationships', 'author-types',
+  'study-designs', 'link-types', 'author-types',
 ]);
 
 const loadEntities = async (searchString) => {

@@ -184,7 +184,7 @@ const facetCategories = {
         "citation",
         "other",
     ],
-    relationships: [
+    "link-types": [
         "citation",
         "other",
     ],
@@ -799,7 +799,7 @@ const facetConfigs = function (entityType) {
         },
 
         // works: parent and child works (oxjob #2065). A work that is part of another
-        // names its parents in `parent_works` [{id, display_name, relationship}]: a
+        // names its parents in `parent_works` [{id, display_name, link_type}]: a
         // chapter's book, a figure's article. The filter on a work id lists that work's
         // parts (a book's chapters). This facet replaces "volume" (volume.id, oxjob
         // #1554), retired by the API. Each displayName must equal the registry
@@ -816,26 +816,16 @@ const facetConfigs = function (entityType) {
             icon: "mdi-book-open-page-variant-outline",
             extractFn: (entity) => entity.parent_works,
         },
-        // How the work relates to its parent: volume, component, data-series, part
-        // (the /relationships vocabulary).
-        {
-            key: "parent_works.relationship",
-            entityToFilter: "works",
-            entityToSelect: "relationships",
-            displayName: "relationship to parent work",
-            type: "selectEntity",
-            category: "other",
-            actions: ["filter", "group_by",],
-            icon: "mdi-file-tree-outline",
-            extractFn: (entity) => (entity.parent_works || []).map((p) => p.relationship),
-        },
-        // The same filter under its new name (oxjob #2481): the /link-types vocabulary, which the
-        // API serves beside /relationships until the cutover. Values are the same keys, so it
-        // selects from the relationships vocabulary the site already loads.
+        // How the work is part of its parent (oxjob #2481, #2724): the parthood values of the
+        // /link-types vocabulary, whose keys and labels load from the API (group_by and
+        // /link-types), never from here: on 7 Dec 2026 they become subwork, component and
+        // data-series. This replaces parent_works.relationship, the old name the API translates
+        // until 1 Mar 2027: old links fold to this key (LEGACY_FILTER_KEYS in
+        // facetConfigUtils.js). Works before and after the API stops writing `relationship`.
         {
             key: "parent_works.link_type",
             entityToFilter: "works",
-            entityToSelect: "relationships",
+            entityToSelect: "link-types",
             displayName: "link type to parent work",
             type: "selectEntity",
             category: "other",
@@ -1467,12 +1457,11 @@ const facetConfigs = function (entityType) {
             icon: "mdi-close-octagon-outline",
             extractFn: (entity) => entity.pull_notice_works,
         },
-        // The kind of notice: retraction, withdrawal or removal (link types). It selects from the
-        // relationships vocabulary the site already loads, which holds the same keys.
+        // The kind of notice: retraction, withdrawal or removal, from the /link-types vocabulary.
         {
             key: "pull_notice_works.link_type",
             entityToFilter: "works",
-            entityToSelect: "relationships",
+            entityToSelect: "link-types",
             displayName: "pull notice link type",
             type: "selectEntity",
             category: "other",
@@ -3920,9 +3909,9 @@ const facetConfigs = function (entityType) {
             extractFn: (e) => e.description,
         },
         {
-            // oxjob #2065: what a parent-child relationship between works means.
+            // oxjob #2065, #2481: what a link type between works means.
             key: "description",
-            entityToFilter: "relationships",
+            entityToFilter: "link-types",
             type: "search",
             category: "other",
             icon: "mdi-file-tree-outline",
@@ -4176,7 +4165,7 @@ const facetConfigs = function (entityType) {
         {
             key: "display_name",
             isIdentityColumn: true,
-            entityToFilter: "relationships",
+            entityToFilter: "link-types",
             type: "search",
             actions: ["column"],
             category: "other",
@@ -5023,9 +5012,9 @@ const facetConfigs = function (entityType) {
     const citedByCountFilters = getEntityConfigs()
         .map(c => c.name)
         // #294: exclude 'locations' too — /locations has no works_count/cited_by_count
-        // field, so the injected filter+sort chips 400. oxjob #2065: /relationships
-        // has works_count but no cited_by_count; so has /author-types (oxjob #2437).
-        .filter(name => !['works', 'awards', 'locations', 'relationships', 'author-types'].includes(name))
+        // field, so the injected filter+sort chips 400. oxjob #2065: /link-types (formerly
+        // /relationships) has works_count but no cited_by_count; so has /author-types (oxjob #2437).
+        .filter(name => !['works', 'awards', 'locations', 'link-types', 'author-types'].includes(name))
         .map(name => {
             return {
                 key: "cited_by_count",

@@ -68,11 +68,21 @@ const ALL_ENTITY_TYPES = [
     'indexes',
     'source-lists',
     'study-designs',
-    'relationships',
+    'link-types',
     'contributor-roles',
     'author-types',
     'locations',
 ];
+
+/**
+ * Entity types the API renamed, old name -> new name. Ids and URLs minted under the
+ * old name (saved searches, shared links, collections) still parse, as the new type.
+ * `relationships` became `link-types` on 7 Dec 2026 (oxjob #2481, #2724); the API
+ * 301s /relationships/<slug> to /link-types/<slug>.
+ */
+const RENAMED_ENTITY_TYPES = {
+    relationships: 'link-types',
+};
 
 /**
  * Native entity types (those with single-letter ID prefixes)
@@ -112,6 +122,7 @@ function isComponentEntityType(entityType) {
  * normalizeId("https://metadata.un.org/sdg/3") // => "sdgs/3"
  * normalizeId("types/article") // => "types/article"
  * normalizeId("openalex:W123") // => "works/w123"
+ * normalizeId("relationships/volume") // => "link-types/volume" (renamed type)
  */
 function normalizeId(id) {
     if (!id || typeof id !== 'string') {
@@ -142,13 +153,14 @@ function normalizeId(id) {
 
     // Check if already in namespaced format (entityType/value)
     if (normalized.includes('/')) {
-        const [entityType, ...rest] = normalized.split('/');
+        const [typeAsWritten, ...rest] = normalized.split('/');
         const shortId = rest.join('/'); // Handle cases like source-types/journal
+        const entityType = RENAMED_ENTITY_TYPES[typeAsWritten] ?? typeAsWritten;
 
         if (ALL_ENTITY_TYPES.includes(entityType) && shortId) {
             if (COMPONENT_ENTITY_TYPES.includes(entityType)) {
                 // Case-preserved, slash-preserved opaque short id.
-                return `${entityType}/${original.slice(entityType.length + 1)}`;
+                return `${entityType}/${original.slice(typeAsWritten.length + 1)}`;
             }
             return `${entityType}/${shortId}`;
         }
@@ -525,4 +537,5 @@ export {
     ALL_ENTITY_TYPES,
     NATIVE_ENTITY_TYPES,
     COMPONENT_ENTITY_TYPES,
+    RENAMED_ENTITY_TYPES,
 };

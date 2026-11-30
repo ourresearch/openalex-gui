@@ -77,7 +77,7 @@ describe("facet picker (all entities — #621)", () => {
       "keywords", "topics", "subfields", "fields", "domains", "sdgs", "countries",
       "continents", "languages", "types", "source-types", "institution-types",
       "licenses", "oa-statuses", "indexes", "source-lists", "study-designs",
-      "relationships", "contributor-roles", "author-types", "locations", "awards",
+      "link-types", "contributor-roles", "author-types", "locations", "awards",
     ]) {
       expect(ALL_ENTITY_TYPES, `missing entity ${e}`).toContain(e);
     }

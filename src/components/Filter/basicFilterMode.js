@@ -133,7 +133,7 @@ export const defaultChipsByEntity = {
   "oa-statuses": [],
   "source-lists": [],
   "study-designs": [],
-  relationships: [],
+  "link-types": [],
   "contributor-roles": [],
   "author-types": [],
   // Component entity (oxjob #852): the repository-manager audit set — filter

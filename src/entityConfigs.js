@@ -828,16 +828,20 @@ const entityConfigs = reactive({
             "pubmed_publication_types",
         ],
     },
-    // oxjob #2065: the kinds of link between a work and its parent work (closed
-    // vocabulary of four: volume, component, data-series, part). No cited_by_count.
-    relationships: {
+    // oxjob #2065, renamed by #2481 / #2724: the kinds of link between works (the API's
+    // /link-types vocabulary, formerly /relationships). The parthood values (a work is
+    // part of its parent work) filter works by parent_works.link_type; their keys and
+    // labels load from /link-types and group_by, never hard-coded here. Old
+    // relationships/<slug> ids and URLs normalize to link-types (openalexId,
+    // recordRoutes). No cited_by_count.
+    "link-types": {
         icon: "mdi-file-tree-outline",
-        name: "relationships",
-        entityType: "relationships",
-        nameSingular: "relationship",
+        name: "link-types",
+        entityType: "link-types",
+        nameSingular: "link type",
         // authored identity, as study-designs: the live /meta catalog agrees
-        displayName: "relationships",
-        displayNameSingular: "relationship",
+        displayName: "link types",
+        displayNameSingular: "link type",
         exportMode: "client",
         exportColumns: [
             { key: "id", label: "ID" },
@@ -846,9 +850,9 @@ const entityConfigs = reactive({
             { key: "works_count", label: "Works Count" },
         ],
         category: "research-output",
-        descr: "How a work is part of its parent work: volume, component, data series, part",
-        placeholder: "Search relationships",
-        filterKey: "parent_works.relationship",
+        descr: "How works link to each other: a part of a larger work, a review, a retraction and more",
+        placeholder: "Search link types",
+        filterKey: "parent_works.link_type",
         hasAutocomplete: false,
         isNative: false,
         rowsToShowOnEntityPage: [
@@ -864,7 +868,7 @@ const entityConfigs = reactive({
         name: "author-types",
         entityType: "author-types",
         nameSingular: "author type",
-        // authored identity, as relationships: the /meta catalog agrees
+        // authored identity, as link-types: the /meta catalog agrees
         displayName: "author types",
         displayNameSingular: "author type",
         exportMode: "client",
