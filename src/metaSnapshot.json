@@ -1,7 +1,7 @@
 {
- "version": "24.10.0",
- "fingerprint": "bcd5dad07dc3793652f61fd43bd604e28fb9fb843d6ccd1cc986b46db278da0a",
- "generatedAt": "2026-11-25T06:12:53.616Z",
+ "version": "24.11.0",
+ "fingerprint": "c36ff4e00e02397b915fb4082c75afcc4c870dafeedced7fa1b1a212487e1dc8",
+ "generatedAt": "2026-11-30T13:15:24.985Z",
  "entities": {
   "author-types": {
    "displayName": "author types",
@@ -167,6 +167,7 @@
    "id": "id",
    "ids": "ids",
    "ids.openalex": "OpenAlex ID",
+   "is_claimed": "claimed",
    "last_known_institutions": "last known institutions",
    "last_known_institutions.continent": "last institution continent",
    "last_known_institutions.country_code": "institution country",
