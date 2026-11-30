@@ -162,7 +162,8 @@ onMounted(async () => {
     };
   } else if (filterConfig.value.isStringOnly) {
     entityData.value = {
-      display_name: props.filterValue,
+      // valueDisplayNames: a closed vocabulary's own labels (oxjob #1709)
+      display_name: filterConfig.value.valueDisplayNames?.[props.filterValue.toLowerCase()] ?? props.filterValue,
       hideMenu: true
     };
   } else if (props.filterKey === 'collection' || isCollectionId(props.filterValue)) {

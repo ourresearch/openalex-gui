@@ -1356,6 +1356,24 @@ const facetConfigs = function (entityType) {
             category: "dates",
             icon: "mdi-calendar-range",
         },
+        // How much of publication_date the work's record states: day, month or year; null
+        // when we can't tell (oxjob #1709). With month the day shown is a placeholder (01),
+        // with year the month and day are (01-01). A closed vocabulary with no entity:
+        // values come from group_by (funding_type pattern). displayName must equal the
+        // server registry's display_name (elastic-api label-consistency gate).
+        {
+            key: "publication_date_precision",
+            entityToFilter: "works",
+            displayName: "publication date precision",
+            type: "selectEntity",
+            isStringOnly: true,
+            valueDisplayNames: {day: "Day", month: "Month", year: "Year"},
+            displayNullAs: "Unknown",
+            category: "dates",
+            actions: ["filter", "group_by",],
+            actionsPopular: [],
+            icon: "mdi-calendar-question",
+        },
         {
             key: "has_doi",
             entityToFilter: "works",

@@ -357,6 +357,10 @@ const createDisplayFilter = function (entityType, key, value, isNegated, display
         displayValue = simpleFilter.displayNullAs
 
     }
+    // A closed vocabulary with no entity to look names up in (publication_date_precision,
+    // oxjob #1709) names its values in its facetConfig.
+    const valueName = simpleFilter.valueDisplayNames?.[String(value).toLowerCase()]
+    if (valueName) displayValue = valueName
 
     return {
         ...simpleFilter,
