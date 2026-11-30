@@ -131,7 +131,11 @@ const { sortBy: querySortBy, setOrder } = useQueryOrder();
 
 // Active sort state, reflected on the headers (check next to the active
 // direction + a small arrow indicator beside the label).
+// A random sample comes in random order, so its headers offer no sort and show no arrow
+// (the API refuses a sort beside a sample, oxjob #2444).
+const sampled = computed(() => Boolean(props.resultsObject?.meta?.x_query?.oqo?.sample));
 const sortField = computed(() => {
+  if (sampled.value) return '';
   if (props.sort) return props.sort.field ?? '';
   return querySortBy.value[0]?.column_id ?? '';
 });
@@ -139,9 +143,6 @@ const sortDirection = computed(() => {
   if (props.sort) return props.sort.direction === 'asc' ? 'asc' : 'desc';
   return querySortBy.value[0]?.direction ?? 'desc';   // the store keeps it asc | desc
 });
-// A random sample comes in random order, so its headers offer no sort (the API refuses a
-// sort beside a sample, oxjob #2444).
-const sampled = computed(() => Boolean(props.resultsObject?.meta?.x_query?.oqo?.sample));
 
 function onSort(col, dir) {
   if (props.sort) {
