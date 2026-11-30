@@ -28,9 +28,10 @@ export function sortParam(sortBy) {
 }
 
 // The order the shown results came in, from their echo: {words, isDefault, sortBy}, or
-// null when the results have no order to choose (one number).
+// null when the results have no order to choose (one number, or a random sample: the API
+// refuses a sort beside a sample, oxjob #2444).
 export function currentOrder(xQuery) {
-  if (!xQuery) return null;
+  if (!xQuery || xQuery.oqo?.sample) return null;
   const sortBy = xQuery.oqo?.sort_by || [];
   if (!xQuery.order && !sortBy.length) return null;
   return { words: xQuery.order || null, isDefault: !!xQuery.order_default, sortBy };

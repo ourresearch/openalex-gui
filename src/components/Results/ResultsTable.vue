@@ -39,6 +39,7 @@
               :total="columns.length"
               :sort-field="sortField"
               :sort-direction="sortDirection"
+              :sortable="!sampled"
               @sort="(dir) => onSort(col, dir)"
               @filter="onFilter(col)"
               @remove="onRemove(col)"
@@ -138,6 +139,9 @@ const sortDirection = computed(() => {
   if (props.sort) return props.sort.direction === 'asc' ? 'asc' : 'desc';
   return querySortBy.value[0]?.direction ?? 'desc';   // the store keeps it asc | desc
 });
+// A random sample comes in random order, so its headers offer no sort (the API refuses a
+// sort beside a sample, oxjob #2444).
+const sampled = computed(() => Boolean(props.resultsObject?.meta?.x_query?.oqo?.sample));
 
 function onSort(col, dir) {
   if (props.sort) {

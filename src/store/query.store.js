@@ -181,9 +181,11 @@ export default {
     // What the results page runs: executionOqo with its order inside (`sort_by`, OQO
     // v1.6), never a separate `sort=` beside it (oxjob #1658), so the echo's OQL ends
     // with the order's words and the link keeps it.
+    // A sample has no order but its random one: it runs with none (the API refuses a sort
+    // beside a sample, oxjob #2444, and the sort menu hides on it).
     runOqo: (state, getters) => {
       const oqo = getters.executionOqo;
-      if (!oqo || !Array.isArray(state.sort) || !state.sort.length) return oqo;
+      if (!oqo || oqo.sample || !Array.isArray(state.sort) || !state.sort.length) return oqo;
       return { ...oqo, sort_by: state.sort };
     },
     // The sibling request params for that execution, in the classic wire syntax

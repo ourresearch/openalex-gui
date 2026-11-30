@@ -130,6 +130,11 @@ describe("#1658 — runOqo: the query with its order inside", () => {
     expect(runOqo({ queryOqo: { get_rows: "works" }, viewState: {}, sort: null }))
       .toEqual({ get_rows: "works" });
   });
+  it("runs a sample with no order: a sample comes in random order (#2444)", () => {
+    const state = { queryOqo: { get_rows: "works" }, viewState: { sample: 100, seed: 42 },
+      sort: [{ column_id: "cited_by_count", direction: "desc" }] };
+    expect(runOqo(state)).toEqual({ get_rows: "works", sample: 100, seed: 42 });
+  });
   it("leaves executionOqo (the facets' query) without the order", () => {
     const state = { queryOqo: { get_rows: "works" }, viewState: {},
       sort: [{ column_id: "cited_by_count", direction: "desc" }] };

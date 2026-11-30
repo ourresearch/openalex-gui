@@ -51,6 +51,11 @@ describe('currentOrder: from the results echo', () => {
     expect(currentOrder({ order: null, order_default: false, oqo: {} })).toBeNull();
     expect(currentOrder(null)).toBeNull();
   });
+  it('is null for a random sample, which has no order to choose (#2444)', () => {
+    expect(currentOrder({ order: 'most cited (age-adjusted) first', order_default: true,
+      oqo: { sample: 100 } })).toBeNull();
+    expect(currentOrder({ order: 'newest first', oqo: { sample: 5, sort_by: NEWEST } })).toBeNull();
+  });
   it('keeps an order with no words (still an order)', () => {
     expect(currentOrder({ order: null, oqo: { sort_by: MOST_CITED } }).sortBy).toEqual(MOST_CITED);
   });

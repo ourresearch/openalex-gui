@@ -90,7 +90,8 @@ const error = ref('');
 
 // The fetched page in the response shape ResultsTable reads.
 const tableObject = computed(() => ({
-  meta: { count: count.value, page: page.value, per_page: PER_PAGE },
+  // x_query: the table's headers offer no sort on a sample (oxjob #2444)
+  meta: { count: count.value, page: page.value, per_page: PER_PAGE, x_query: xQuery.value },
   results: results.value,
 }));
 
@@ -119,7 +120,8 @@ async function load() {
   let failed = !oqo;
   if (oqo) {
     try {
-      const run = sortBy.value ? { ...oqo, sort_by: sortBy.value } : oqo;
+      // a sample comes in random order: no sort beside it (the API refuses one, oxjob #2444)
+      const run = sortBy.value && !oqo.sample ? { ...oqo, sort_by: sortBy.value } : oqo;
       resp = await api.executeOqo(run, { page: page.value, per_page: PER_PAGE });
     } catch (e) {
       console.warn('[NlWorksList]', e);

@@ -82,13 +82,15 @@ const props = defineProps({
   // mode, ?sort= otherwise).
   sortField: { type: String, default: '' },
   sortDirection: { type: String, default: 'desc' },
+  // False when the rows can't be sorted: a random sample comes in random order (oxjob #2444).
+  sortable: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['sort', 'filter', 'remove']);
 
 // Sort/filter operate on the base property; an :ids variant has no independent
 // sort/filter behaviour, so both gate on the base config's actions.
-const canSort = computed(() => props.column.actions?.includes('sort'));
+const canSort = computed(() => props.sortable && props.column.actions?.includes('sort'));
 const canFilter = computed(() => props.column.actions?.includes('filter'));
 
 const isSortedAsc = computed(
