@@ -113,6 +113,15 @@
                   {{ formatProgress(exp.progress, exp.total_rows) }}% complete
                 </v-tooltip>
 
+                <!-- A partial export stopped for good when the day's credits ran out: its file holds the rows it
+                     got to, and the tooltip says how far and why (oxjob #1820) -->
+                <v-tooltip v-if="isPartial(exp)" location="top" aria-label="Partial export details">
+                  <template v-slot:activator="{ props }">
+                    <span v-bind="props" tabindex="0" class="text-body-2 text-warning mr-1">Partial</span>
+                  </template>
+                  {{ exp.error_message }}
+                </v-tooltip>
+
                 <!-- Download button for completed exports -->
                 <v-btn
                   v-if="isExportComplete(exp) && exp.result_url"
@@ -245,6 +254,9 @@ const isExportComplete = (exp) => {
   return exp.status === 'finished' || exp.status === 'completed';
 };
 
+// A finished export that stopped early when its credits ran out; the API says so (oxjob #1820)
+const isPartial = (exp) => isExportComplete(exp) && exp.is_partial === true;
+
 const formatProgress = (progress, totalRows) => {
   if (progress === null || progress === undefined) return '0';
   const percent = progress * 100;
@@ -301,6 +313,12 @@ const formatDescription = (exp) => {
     }
   }
   
+  // A partial file has only the rows it got to, of the query's total when that's known
+  if (isPartial(exp) && exp.rows_exported) {
+    const of = exp.total_rows > exp.rows_exported ? ` of ${exp.total_rows.toLocaleString()}` : '';
+    return `${exp.rows_exported.toLocaleString()}${of} ${entityType}`;
+  }
+
   // Format with comma separators for large numbers
   if (rowCount) {
     return `${rowCount.toLocaleString()} ${entityType}`;
