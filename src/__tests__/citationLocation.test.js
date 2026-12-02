@@ -22,8 +22,10 @@ vi.mock('vue-router', async (orig) => ({ ...(await orig()), useRouter: () => ({ 
 vi.mock('@/components/Collection/EntityCollectionsRow.vue', async () => ({ default: { render: () => null } }));
 vi.mock('@/components/WorkAuthorsString.vue', async () => ({ default: { render: () => null } }));
 
-import { workJournal } from '@/workJournal';
+import { workJournal } from '@/workJournal.mjs';
 import { trimWorkForList } from '@/ssr/recordRoutes';
+import { recordHead } from '@/seo/recordHead.mjs';
+import { reviewRows, reviewWorksParams } from '@/workReviews';
 import WorkLinkouts from '@/components/WorkLinkouts.vue';
 import LocationLinkouts from '@/components/LocationLinkouts.vue';
 import EntityNew from '@/components/Entity/EntityNew.vue';
@@ -79,6 +81,20 @@ describe('journal line', () => {
     expect(html).toContain('[publication_year=PubMed]');
     const old = await render(EntityNew, { data: { ...WORK, citation_location: undefined }, type: 'works' });
     expect(old).toContain('[primary_location.source.id=PubMed]');
+  });
+
+  it('in the page metadata: the description and the JSON-LD name the source to cite', () => {
+    const head = recordHead('works', { ...WORK, type: 'article' });
+    const json = JSON.stringify(head);
+    expect(json).toContain('Annales');
+    expect(json).not.toContain('PubMed');
+    expect(JSON.stringify(recordHead('works', { ...WORK, type: 'article', citation_location: undefined }))).toContain('PubMed');
+  });
+
+  it('in a review row, which asks the API for it', () => {
+    expect(reviewWorksParams(['W1']).select).toContain('citation_location');
+    const [row] = reviewRows(['W2410216766'], { results: [WORK] });
+    expect(row.meta).toBe('Annales, 1975');
   });
 
   it('the page list fetched for the server render carries it', () => {

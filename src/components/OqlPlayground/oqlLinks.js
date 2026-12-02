@@ -7,6 +7,7 @@
 
 import { getEntityType, isCollectionId } from "@/openalexId";
 import { parseRecordPath } from "@/ssr/recordRoutes";
+import { workJournal } from "@/workJournal.mjs";
 import { entityConfigs, getLocationString } from "@/entityConfigs";
 import { capitalizeFirst } from "@/collectionTypeLabels";
 
@@ -120,7 +121,7 @@ export function cardFacts(kind, rec) {
   } else if (kind === "works") {
     const first = rec.authorships?.[0]?.author?.display_name;
     const more = (rec.authorships || []).length > 1 ? " et al." : "";
-    const src = rec.primary_location?.source?.display_name;
+    const src = workJournal(rec)?.display_name;
     line = [first ? first + more : null, rec.publication_year, src].filter(Boolean).join(" · ") || null;
   } else if (rec.description) {
     line = rec.description;

@@ -127,7 +127,7 @@ import filters from '@/filters';
 import { createSimpleFilter, filtersAsUrlStr } from '@/filterConfigs';
 import * as openalexId from '@/openalexId';
 import { getEntityConfig, getLocationString } from '@/entityConfigs';
-import { workJournal } from '@/workJournal';
+import { workJournal } from '@/workJournal.mjs';
 import countryCodeLookup from 'country-code-lookup';
 import languageEndonyms from '@/languageEndonyms';
 

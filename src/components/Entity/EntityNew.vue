@@ -55,7 +55,7 @@ import EntityDatumRow from '@/components/Entity/EntityDatumRow.vue';
 import * as openalexId from '@/openalexId';
 import { bareDoi } from '@/seo/recordHead.mjs';
 import { hasReviews } from '@/workReviews';
-import { workJournal } from '@/workJournal';
+import { workJournal } from '@/workJournal.mjs';
 // Loaded on demand: only works with reviews render it (about 1.3M of them).
 const WorkReviews = defineAsyncComponent(() => import('@/components/Entity/WorkReviews.vue'));
 

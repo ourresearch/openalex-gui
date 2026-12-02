@@ -44,7 +44,7 @@ import * as openalexId from '@/openalexId';
 import { canonicalRecordId } from '@/ssr/recordRoutes';
 import { createSimpleFilter } from '@/filterConfigs';
 import { url } from '@/url';
-import { workJournal } from '@/workJournal';
+import { workJournal } from '@/workJournal.mjs';
 
 import WorkAuthorsString from '@/components/WorkAuthorsString.vue';
 

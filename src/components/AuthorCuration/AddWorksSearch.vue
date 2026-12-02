@@ -192,6 +192,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { urlBase } from '@/apiConfig';
+import { workJournal } from '@/workJournal.mjs';
 import {
   nameTokens,
   detectSearchType,
@@ -378,7 +379,7 @@ function transformWork(work, source) {
   work._matchedName =
     a.raw_author_name || a.author?.display_name || 'Unknown';
   work._otherCount = Math.max(0, work.authorships.length - 1);
-  const src = work.primary_location?.source?.display_name;
+  const src = workJournal(work)?.display_name;
   work._sourceLabel = src ? clampText(src, 45) : 'source unknown';
   work._yearLabel = work.publication_year
     ? String(work.publication_year)

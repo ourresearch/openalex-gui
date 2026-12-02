@@ -117,8 +117,8 @@
                   </div>
                   <div class="text-caption text-medium-emphasis">
                     {{ item.oaWork.publication_year }}
-                    <span v-if="item.oaWork.primary_location?.source?.display_name">
-                      · <span class="font-italic">{{ item.oaWork.primary_location.source.display_name }}</span>
+                    <span v-if="workJournal(item.oaWork)?.display_name">
+                      · <span class="font-italic">{{ workJournal(item.oaWork).display_name }}</span>
                     </span>
                   </div>
 
@@ -252,6 +252,7 @@
 import { ref, computed, onBeforeUnmount } from 'vue';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
+import { workJournal } from '@/workJournal.mjs';
 import { findMatchedAuthorshipCascadeDetail } from './addWorksSearch.helpers.js';
 
 defineOptions({ name: 'AddWorksCVUpload' });

@@ -1,5 +1,5 @@
 {
- "https://api.openalex.org/works?search.title_and_abstract=meta+results&sort=relevance_score:desc&per_page=25&rerank=true&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,open_access,is_retracted": {
+ "https://api.openalex.org/works?search.title_and_abstract=meta+results&sort=relevance_score:desc&per_page=25&rerank=true&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,citation_location,open_access,is_retracted": {
   "file": "works-search.title_and_abstract-meta-results-sort-relevance_score-desc-per_page-25-rerank-.json",
   "status": 200
  },

@@ -79,9 +79,9 @@
                   {{ formatAuthors(work.authorships) }}
                 </span>
               </template>
-              <template v-if="work.primary_location?.source?.display_name">
+              <template v-if="workJournal(work)?.display_name">
                 <span> · </span>
-                <span class="font-italic">{{ work.primary_location.source.display_name }}</span>
+                <span class="font-italic">{{ workJournal(work).display_name }}</span>
               </template>
             </div>
 
@@ -148,6 +148,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import axios from 'axios';
 import { urlBase } from '@/apiConfig';
+import { workJournal } from '@/workJournal.mjs';
 import filters from '@/filters';
 
 defineOptions({ name: 'AuthorWorksList' });

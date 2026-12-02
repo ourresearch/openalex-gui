@@ -3,6 +3,7 @@
 // API URL that reproduces the list. Record pages are server-rendered for everyone (#1689).
 
 import { clean } from "./format.mjs";
+import { workJournal } from "../src/workJournal.mjs";
 
 const SITE = "https://openalex.org";
 export const API = "https://api.openalex.org";
@@ -93,14 +94,15 @@ function authorNames(authorships, k) {
   return `${names.slice(0, k).join(", ")} and ${names.length - k} others`;
 }
 
-const venueOf = (w) => clean(w.primary_location?.source?.display_name) || null;
+// The source to cite, else the one to find it at (oxjob #2755).
+const venueOf = (w) => clean(workJournal(w)?.display_name) || null;
 
 // One result line per entity type, with the fields its list request selects.
 const ROW_COUNTS = (x) => (x.works_count !== undefined ? `${num(x.works_count)} works, cited by ${num(x.cited_by_count ?? 0)}` : "");
 const GENERIC_SELECT = "id,display_name,works_count,cited_by_count";
 const LIST = {
   works: {
-    select: "id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,open_access,is_retracted",
+    select: "id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,citation_location,open_access,is_retracted",
     row: (x, name) => [
       ...sentences([
         [name, x.publication_year ? ` (${x.publication_year})` : ""],

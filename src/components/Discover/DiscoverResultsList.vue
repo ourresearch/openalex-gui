@@ -68,6 +68,7 @@
 import { computed } from 'vue';
 
 import DiscoverResultsItem from './DiscoverResultsItem.vue';
+import { workJournal } from '@/workJournal.mjs';
 
 defineOptions({ name: 'DiscoverResultsList' });
 
@@ -117,7 +118,7 @@ function downloadCsv() {
       work.publication_date || '',
       work.cited_by_count || '',
       score,
-      `"${(work.primary_location?.source?.display_name || '').replace(/"/g, '""')}"`,
+      `"${(workJournal(work)?.display_name || '').replace(/"/g, '""')}"`,
     ];
   });
 

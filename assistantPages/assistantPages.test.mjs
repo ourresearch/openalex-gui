@@ -194,7 +194,7 @@ describe("list and search pages", () => {
 
 describe("API errors become plain pages", () => {
   it("400 (a bad filter) -> 400 page with the API's reason", async () => {
-    const url = "https://api.openalex.org/works?filter=bogus:1&sort=cited_by_count:desc&per_page=25&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,open_access,is_retracted";
+    const url = "https://api.openalex.org/works?filter=bogus:1&sort=cited_by_count:desc&per_page=25&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,citation_location,open_access,is_retracted";
     const f = fixtureFetch({ [url]: () => jsonResponse({ error: "Invalid query parameters error.", message: "bogus is not a valid field." }, 400) });
     const { page } = await render("/works?filter=bogus:1", { accept: "text/markdown" }, f);
     expect(page.status).toBe(400);
@@ -202,7 +202,7 @@ describe("API errors become plain pages", () => {
   });
 
   it("a paid-plan query gets the API's own refusal (the server key has no paid plan)", async () => {
-    const url = "https://api.openalex.org/works?filter=from_created_date:2026-01-01&sort=cited_by_count:desc&per_page=25&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,open_access,is_retracted";
+    const url = "https://api.openalex.org/works?filter=from_created_date:2026-01-01&sort=cited_by_count:desc&per_page=25&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,citation_location,open_access,is_retracted";
     const refusal = { error: "Plan upgrade required", message: 'The "from_created_date:2026-01-01" filter requires a Premium, Institutional, or Partner plan. See https://openalex.org/pricing for details.' };
     const f = fixtureFetch({ [url]: () => jsonResponse(refusal, 429) });
     const { page } = await render("/works?filter=from_created_date:2026-01-01", { accept: "text/markdown" }, f);
@@ -213,7 +213,7 @@ describe("API errors become plain pages", () => {
   });
 
   describe("a busy API (429 with Retry-After)", () => {
-    const SEARCH_API = "https://api.openalex.org/works?search.title_and_abstract=meta+results&sort=relevance_score:desc&per_page=25&rerank=true&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,open_access,is_retracted";
+    const SEARCH_API = "https://api.openalex.org/works?search.title_and_abstract=meta+results&sort=relevance_score:desc&per_page=25&rerank=true&select=id,display_name,publication_year,type,cited_by_count,doi,authorships,primary_location,citation_location,open_access,is_retracted";
     const busy = (retryAfter = "1") =>
       new Response(JSON.stringify({ error: "Rate limit exceeded", message: "Rate limit exceeded: 50 requests per second. Please slow down." }), {
         status: 429,

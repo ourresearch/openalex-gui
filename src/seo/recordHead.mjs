@@ -11,6 +11,7 @@
 
 import { noindexReason } from './indexable.mjs';
 import { stripMarkup } from './titleMarkup.mjs';
+import { workJournal } from '../workJournal.mjs';
 
 const SITE_URL = 'https://openalex.org';
 const SITE_NAME = 'OpenAlex';
@@ -160,7 +161,7 @@ export function recordTitle(type, r) {
 function workDescription(w) {
   const type = (w.type || 'work').replace(/-/g, ' ');
   const head = cap(w.publication_year ? `${w.publication_year} ${type}` : type);
-  const venue = plain(w.primary_location?.source?.display_name);
+  const venue = plain(workJournal(w)?.display_name);
   const names = (w.authorships || []).map((a) => surname(a.author?.display_name || a.raw_author_name)).filter(Boolean);
   const facts = [
     w.is_retracted ? 'retracted' : '',
@@ -302,7 +303,7 @@ const WORK_LD_TYPES = {
 
 function workLd(w, canonical, abstract) {
   const doi = w.doi ? String(w.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '') : '';
-  const src = w.primary_location?.source;
+  const src = workJournal(w);
   const authorships = w.authorships || [];
   let ldType = WORK_LD_TYPES[w.type] || 'ScholarlyArticle';
   // Google's Dataset type requires a description; without one a dataset is a plain CreativeWork.

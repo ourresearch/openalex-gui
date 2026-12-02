@@ -160,6 +160,7 @@ import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
 import { useStore } from 'vuex';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
+import { workJournal } from '@/workJournal.mjs';
 import { exportArrayToCsv } from '@/utils/csvExport';
 
 defineOptions({ name: 'RasWorksDialog' });
@@ -208,7 +209,7 @@ const exportTotalDisplay = computed(() =>
 );
 
 function getSourceName(work) {
-  return work.primary_location?.source?.display_name || null;
+  return workJournal(work)?.display_name || null;
 }
 
 function getWorkShortId(work) {
@@ -266,7 +267,7 @@ async function fetchWorks(pageNum) {
     const encodedRas = encodeURIComponent(`"${props.rasText}"`);
     // include_xpac=true returns ALL works (core + expansion); replaces the
     // deprecated/unlisted `is_xpac:true|false` filter (#498) — same result set.
-    const url = `${urlBase.api}/works?filter=raw_affiliation_strings:${encodedRas}&include_xpac=true&select=id,doi,title,publication_year,primary_location&per_page=25&page=${pageNum}&mailto=ui@openalex.org`;
+    const url = `${urlBase.api}/works?filter=raw_affiliation_strings:${encodedRas}&include_xpac=true&select=id,doi,title,publication_year,primary_location,citation_location&per_page=25&page=${pageNum}&mailto=ui@openalex.org`;
 
     const response = await axios.get(url, axiosConfig());
     const results = response.data.results || [];
@@ -322,7 +323,7 @@ async function exportCsv() {
     // not return meta.total_pages, so we drive pagination off meta.count.
     while (rows.length < count && rows.length < EXPORT_MAX) {
       if (exportCancelled.value) return;
-      const url = `${urlBase.api}/works?filter=raw_affiliation_strings:${encodedRas}&include_xpac=true&select=id,doi,title,publication_year,primary_location&per_page=${perPage}&page=${pageNum}&mailto=ui@openalex.org`;
+      const url = `${urlBase.api}/works?filter=raw_affiliation_strings:${encodedRas}&include_xpac=true&select=id,doi,title,publication_year,primary_location,citation_location&per_page=${perPage}&page=${pageNum}&mailto=ui@openalex.org`;
       const response = await axios.get(url, axiosConfig());
       const results = response.data.results || [];
       count = response.data.meta?.count ?? results.length;

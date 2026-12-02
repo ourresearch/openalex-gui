@@ -4,6 +4,7 @@
 // review works by id. The page says "N reviews", never "reviewed", and shows no
 // rating, score or summary: a count is not a verdict (charter decoupled-journal § 2).
 import { bareId, idsOpenAlexFilter } from "@/utils/selectionExport";
+import { workJournal } from "@/workJournal.mjs";
 
 // One /links page (100 rows) and one ids.openalex lookup (100 ids, checked live
 // 2026-11-22). shortcut: a work with more than 100 linked reviews lists its first 100.
@@ -36,7 +37,7 @@ export function reviewWorksParams(ids) {
         filter: idsOpenAlexFilter(ids),
         "per-page": MAX_REVIEWS,
         include_xpac: "true",
-        select: "id,display_name,publication_date,publication_year,primary_location",
+        select: "id,display_name,publication_date,publication_year,primary_location,citation_location",
     };
 }
 
@@ -50,7 +51,7 @@ export function reviewRows(ids, worksResponse) {
             id,
             title: w?.display_name || id,
             date: w?.publication_date,
-            meta: [w?.primary_location?.source?.display_name, w?.publication_year].filter(Boolean).join(", "),
+            meta: [workJournal(w)?.display_name, w?.publication_year].filter(Boolean).join(", "),
         };
     });
     return rows.sort((a, b) =>
