@@ -342,6 +342,7 @@ const pastWebinars = ref([
     date: 'October 6, 2026',
     links: [
       { name: 'Video', href: 'https://youtu.be/5TDg5BECKrU' },
+      { name: 'Slides', href: 'https://openalex.org/oa-colours-vibe-check-slides.pdf' },
       { name: 'Background', href: 'https://blog.openalex.org/is-it-time-to-retire-the-oa-colours-tell-us-what-you-think/' },
     ],
   },
@@ -350,6 +351,7 @@ const pastWebinars = ref([
     date: 'October 7, 2026',
     links: [
       { name: 'Video', href: 'https://youtu.be/GeiaUVwjcpA' },
+      { name: 'Slides', href: 'https://openalex.org/novelty-score-vibe-check-slides.pdf' },
       { name: 'Background', href: 'https://blog.openalex.org/should-openalex-publish-a-novelty-score-a-vibe-check/' },
     ],
   },
@@ -359,6 +361,14 @@ const pastWebinars = ref([
     links: [
       { name: 'Video', href: 'https://youtu.be/G1JJwNhkYME' },
       { name: 'OQL guide', href: 'https://help.openalex.org/access/oql/' },
+    ],
+  },
+  {
+    title: 'Curation des affiliations dans OpenAlex : séance en français',
+    date: 'November 12, 2026',
+    links: [
+      { name: 'Video', href: 'https://youtu.be/nFN41K9BitY' },
+      { name: 'Slides', href: 'https://openalex.org/curation-affiliations-francais-slides.pdf' },
     ],
   },
 ]);
