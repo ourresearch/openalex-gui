@@ -100,7 +100,8 @@ describe('WorkLinkouts never crashes on a record without primary_location', () =
   };
 
   it('renders an author record (the pre-fix crash) without throwing', async () => {
-    await expect(render(AUTHOR)).resolves.toContain('HTML');
+    // no landing page, so no HTML button that opens nothing (oxjob #2755); it used to show one
+    await expect(render(AUTHOR)).resolves.not.toContain('HTML');
   });
 
   it('still links to the landing page for a real work', async () => {

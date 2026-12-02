@@ -152,7 +152,7 @@ export function pathFromApiId(apiId) {
 // The "top works" list a record page shows (EntityPage fetchWorksPage), as a fixed
 // shape: 25 works, the fields SerpResultsListItem renders, and nothing else.
 export const WORKS_LIST_PER_PAGE = 25;
-export const WORKS_LIST_SELECT = 'id,display_name,publication_year,authorships,primary_location,cited_by_count,best_oa_location';
+export const WORKS_LIST_SELECT = 'id,display_name,publication_year,authorships,primary_location,cited_by_count,best_oa_location,citation_location';
 
 /**
  * { filterKey, sort } for a record page's works list, or null when the page has no
@@ -191,6 +191,10 @@ export function trimWorkForList(w) {
         })),
         primary_location: w.primary_location?.source?.display_name
             ? { source: { display_name: w.primary_location.source.display_name } }
+            : null,
+        // oxjob #2755: the row shows the source to cite; null falls back to primary_location's
+        citation_location: w.citation_location?.source?.display_name
+            ? { source: { display_name: w.citation_location.source.display_name } }
             : null,
         best_oa_location: w.best_oa_location?.pdf_url ? { pdf_url: w.best_oa_location.pdf_url } : null,
     };

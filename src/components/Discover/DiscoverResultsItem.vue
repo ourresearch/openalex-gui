@@ -44,6 +44,7 @@ import * as openalexId from '@/openalexId';
 import { canonicalRecordId } from '@/ssr/recordRoutes';
 import { createSimpleFilter } from '@/filterConfigs';
 import { url } from '@/url';
+import { workJournal } from '@/workJournal';
 
 import WorkAuthorsString from '@/components/WorkAuthorsString.vue';
 
@@ -70,7 +71,7 @@ const authorshipsExist = computed(() => {
 });
 
 const sourceName = computed(() => {
-  return work.value?.primary_location?.source?.display_name;
+  return workJournal(work.value)?.display_name;
 });
 
 const pdfUrl = computed(() => {

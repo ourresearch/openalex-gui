@@ -1,9 +1,11 @@
 <template>
   <div v-if="data">
+    <!-- A location may have no link (oxjob #2755): no button then, never a dead one. -->
     <v-btn
+      v-if="data.primary_location?.landing_page_url"
       rounded
       variant="flat"
-      :href="data.primary_location?.landing_page_url"
+      :href="data.primary_location.landing_page_url"
       target="_blank"
       :color="data.primary_location?.is_oa ? 'primary' : 'grey darken-1'"
       class="mr-3"

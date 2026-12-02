@@ -29,7 +29,7 @@
         v-else
         :key="'data-'+filterKey"
         :filter-key="filterKey"
-        :data="data"
+        :data="filterKey === 'primary_location.source.id' ? journalRowData : data"
         :type="type"
         :show-missing="type === 'locations'"
         class="px-4 pb-1"
@@ -55,6 +55,7 @@ import EntityDatumRow from '@/components/Entity/EntityDatumRow.vue';
 import * as openalexId from '@/openalexId';
 import { bareDoi } from '@/seo/recordHead.mjs';
 import { hasReviews } from '@/workReviews';
+import { workJournal } from '@/workJournal';
 // Loaded on demand: only works with reviews render it (about 1.3M of them).
 const WorkReviews = defineAsyncComponent(() => import('@/components/Entity/WorkReviews.vue'));
 
@@ -68,6 +69,13 @@ const props = defineProps({
 const type = computed(() => props.type || openalexId.getEntityType(props.data?.id));
 const myEntityConfig = computed(() => type.value ? getEntityConfig(type.value) : null);
 
+// The work page's "Source" row shows the source to cite (oxjob #2755); the row's facet reads
+// primary_location, as its filter and the results table's column do.
+const journalRowData = computed(() => {
+  const source = type.value === 'works' ? workJournal(props.data) : null;
+  return source ? { ...props.data, primary_location: { ...props.data.primary_location, source } } : props.data;
+});
+
 // Check if a row has displayable data
 const hasData = (filterKey) => {
   if (filterKey === null) return true; // Dividers are handled separately
@@ -76,7 +84,7 @@ const hasData = (filterKey) => {
   const facetConfig = getFacetConfig(type.value, filterKey);
   if (!facetConfig?.extractFn) return false;
   try {
-    const value = facetConfig.extractFn(props.data);
+    const value = facetConfig.extractFn(filterKey === 'primary_location.source.id' ? journalRowData.value : props.data);
     if (Array.isArray(value)) return value.length > 0;
     return value !== null && value !== undefined;
   } catch {

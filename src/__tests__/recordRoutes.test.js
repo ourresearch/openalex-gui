@@ -94,7 +94,7 @@ describe('works list', () => {
         expect(worksListPlan('sources', { type: 'repository' }).filterKey).toBe('locations.source.id');
         expect(worksListPlan('sources', { type: 'journal' }).filterKey).toBe('primary_location.source.id');
         const path = worksListApiPath(worksListPlan('authors', null), 'A5023888391');
-        expect(path).toBe(`works?filter=authorships.author.id:A5023888391&sort=cited_by_count:desc&per_page=${WORKS_LIST_PER_PAGE}&select=id,display_name,publication_year,authorships,primary_location,cited_by_count,best_oa_location`);
+        expect(path).toBe(`works?filter=authorships.author.id:A5023888391&sort=cited_by_count:desc&per_page=${WORKS_LIST_PER_PAGE}&select=id,display_name,publication_year,authorships,primary_location,cited_by_count,best_oa_location,citation_location`);
         expect(path).not.toMatch(/group_by|group-by/);
     });
 

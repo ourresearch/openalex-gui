@@ -37,9 +37,9 @@
           <span> · </span>
           <work-authors-string :authorships="result.authorships" />
         </template>
-        <template v-if="result.primary_location?.source?.display_name">
+        <template v-if="journalName">
           <span> · </span>
-          <span class="font-italic">{{ result.primary_location.source.display_name }}</span>
+          <span class="font-italic">{{ journalName }}</span>
         </template>
         <template v-if="result.cited_by_count">
           <span> · </span>
@@ -127,6 +127,7 @@ import filters from '@/filters';
 import { createSimpleFilter, filtersAsUrlStr } from '@/filterConfigs';
 import * as openalexId from '@/openalexId';
 import { getEntityConfig, getLocationString } from '@/entityConfigs';
+import { workJournal } from '@/workJournal';
 import countryCodeLookup from 'country-code-lookup';
 import languageEndonyms from '@/languageEndonyms';
 
@@ -170,6 +171,7 @@ const entityType = computed(() => store.getters['entityType']);
 const myEntityType = computed(() => openalexId.getEntityType(props.result.id));
 const isWorks = computed(() => myEntityType.value === 'works');
 const countValue = computed(() => props.result.works_count);
+const journalName = computed(() => workJournal(props.result)?.display_name);
 
 const isAuthors = computed(() => myEntityType.value === 'authors');
 const topTopics = computed(() => {
@@ -341,7 +343,7 @@ const unworkSubheader = computed(() => {
 
 const hasMetadata = computed(() => {
   if (isWorks.value) {
-    return props.result.publication_year || props.result.authorships?.length || props.result.primary_location?.source?.display_name;
+    return props.result.publication_year || props.result.authorships?.length || journalName.value;
   }
   if (myEntityType.value === 'languages') return true;
   return !!unworkSubheader.value;
