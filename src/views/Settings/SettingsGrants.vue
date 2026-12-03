@@ -5,6 +5,9 @@
       Check what your grants produced. We've linked the outputs we could find; remove anything that's wrong and add
       what's missing. Changes are applied in 1-2 days, and your funders see them in OpenAlex.
     </p>
+    <p v-if="authorId" class="text-body-2 mb-6 mt-n3">
+      <router-link to="/settings/grants/funders">Check the funders on your works</router-link>, including funding with no grant number.
+    </p>
 
     <v-card v-if="!authorId" variant="outlined" class="rounded-o pa-5">
       <div class="font-weight-bold mb-1">Claim your author profile first</div>

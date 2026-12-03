@@ -637,6 +637,27 @@ export default {
             }
         },
 
+        // The signed-in person's own curations on works (newest first, up to 1,000), for the funder edits on
+        // Settings → Grant reporting (oxjob #2653). user_id keeps a staff or org list to the person's own rows.
+        async fetchMyWorkCurations({state}) {
+            const perPage = 100
+            const all = []
+            for (let page = 1; page <= 10; page += 1) {
+                const resp = await axios.get(
+                    apiBaseUrl + `/curations`,
+                    {
+                        ...axiosConfig({userAuth: true}),
+                        params: {entity: 'works', user_id: state.id, per_page: perPage, page},
+                    }
+                )
+                const results = resp.data?.results || []
+                all.push(...results)
+                const totalPages = resp.data?.meta?.total_pages || 1
+                if (page >= totalPages || results.length < perPage) break
+            }
+            return all
+        },
+
         // Cancel a pending curation (DELETE /curations/<id>; the owner may
         // delete their own). Used by the per-badge undo. oxjob #187.
         async deleteAuthorCuration(_ctx, curationId) {

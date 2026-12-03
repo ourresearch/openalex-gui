@@ -52,6 +52,7 @@ const SettingsLabs = () => import('@/views/Settings/SettingsLabs.vue');
 // Grant reporting (oxjob #2653).
 const SettingsGrants = () => import('@/views/Settings/SettingsGrants.vue');
 const SettingsGrant = () => import('@/views/Settings/SettingsGrant.vue');
+const SettingsWorkFunders = () => import('@/views/Settings/SettingsWorkFunders.vue');
 const SettingsOrgProfile = () => import('@/views/Settings/SettingsOrgProfile.vue');
 const SettingsOrgPlan = () => import('@/views/Settings/SettingsOrgPlan.vue');
 const SettingsOrgUsage = () => import('@/views/Settings/SettingsOrgUsage.vue');
@@ -263,6 +264,11 @@ export const routes = [
                 path: 'grants',
                 name: 'settings-grants',
                 component: SettingsGrants,
+            },
+            {
+                path: 'grants/funders',
+                name: 'settings-work-funders',
+                component: SettingsWorkFunders,
             },
             {
                 path: 'grants/:awardId(G\\d+|g\\d+)',
