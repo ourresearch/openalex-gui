@@ -2015,8 +2015,12 @@ const facetConfigs = function (entityType) {
             actions: ["edit"],
             actionsPopular: [],
             icon: "mdi-domain",
+            // Every source type with a host organization shows it (conference
+            // series, book series and ebook platforms too, e.g. S4210202285),
+            // except repositories, whose host is the institution that runs
+            // them, not a publisher. oxjob #2880
             extractFn: (e) => {
-                if (e.type !== "journal") return
+                if (!e.host_organization || e.type === "repository") return
                 return {
                     id: e.host_organization,
                     display_name: e.host_organization_name,
