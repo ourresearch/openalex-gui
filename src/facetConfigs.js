@@ -1064,6 +1064,19 @@ const facetConfigs = function (entityType) {
             icon: "mdi-book-open-outline",
         },
         {
+            // oxjob #2600: the location's source is the copy of a stolen journal title, minted as
+            // "<Journal> (suspected hijacked)". false = not flagged, never "checked clean". displayName
+            // must equal the server registry's display_name (elastic-api label-consistency gate).
+            key: "primary_location.source.is_suspected_hijacked",
+            entityToFilter: "works",
+            displayName: "suspected hijacked",
+            type: "boolean",
+            booleanValues: ["Not in a suspected hijacked source", "In a suspected hijacked source"],
+            category: "source",
+            actions: ["filter", "group_by",],
+            icon: "mdi-book-open-outline",
+        },
+        {
             // oxjob #1205: see sources `listed_in`.
             key: "primary_location.source.listed_in",
             entityToFilter: "works",
@@ -2152,6 +2165,20 @@ const facetConfigs = function (entityType) {
             actionsPopular: [],
             icon: "mdi-book-open-outline",
             extractFn: (entity) => entity.is_core,
+        },
+        {
+            // oxjob #2600: a copy of a stolen journal title, "<Journal> (suspected hijacked)". false = not
+            // flagged, never "checked clean". displayName equals the registry display_name.
+            key: "is_suspected_hijacked",
+            entityToFilter: "sources",
+            displayName: "suspected hijacked",
+            type: "boolean",
+            booleanValues: ["Not suspected hijacked", "Suspected hijacked"],
+            category: "other",
+            actions: ["filter", "group_by"],
+            actionsPopular: [],
+            icon: "mdi-book-open-outline",
+            extractFn: (entity) => entity.is_suspected_hijacked,
         },
         {
             // External journal lists this source appears on (oxjob #1205). No
@@ -4594,6 +4621,17 @@ const facetConfigs = function (entityType) {
             entityToFilter: "works",
             type: "boolean",
             booleanValues: ["not any location CWTS core", "any location CWTS core"],
+            category: "other",
+            actions: ["filter",],
+            actionsPopular: [],
+            icon: "mdi-dots-horizontal",
+        },
+        {
+            key: "locations.source.is_suspected_hijacked",
+            entityToFilter: "works",
+            displayName: "any location suspected hijacked",
+            type: "boolean",
+            booleanValues: ["not any location suspected hijacked", "any location suspected hijacked"],
             category: "other",
             actions: ["filter",],
             actionsPopular: [],
