@@ -3358,6 +3358,13 @@ const facetConfigs = function (entityType) {
             actions: ["filter", "group_by"],
             actionsPopular: ["filter", "group_by"],
             icon: "mdi-town-hall",
+            // The key is `lineage` (a filter affordance), but the COLUMN renders the
+            // institution_awarded objects. The server has no `institution_awarded.lineage.*`
+            // flat-path, so the derived CSV paths (`.lineage.display_name` / `.lineage.id`)
+            // exported blank cells (ZD 28851, oxjob #2906). Point both variants at
+            // institution_awarded's own flat-paths. Rows with no institution_awarded export
+            // blank (the recipients fallback below is screen-only).
+            column: { export: { path: "institution_awarded.display_name", idsPath: "institution_awarded.id" } },
             // No matched institution: show the recipients the funder named, linked
             // where they carry an id (was "—" for e.g. G9001312159).
             extractFn: (entity) => (entity.institution_awarded?.length
