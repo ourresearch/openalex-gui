@@ -7,10 +7,10 @@
         <div v-if="!isValidRequest || infoState === 'gone'" class="text-center">
           <v-icon size="64" color="warning" class="mb-4">mdi-link-off</v-icon>
           <h1 class="text-h4 font-weight-bold mb-2">
-            {{ isValidRequest ? "This link has expired" : "This link isn't valid" }}
+            {{ !isValidRequest ? "This link isn't valid" : goneReason === "expired" ? "This link has expired" : "This request isn't available" }}
           </h1>
           <p class="text-body-1 text-medium-emphasis mb-6">
-            <template v-if="isValidRequest">It may have been used already, or more than 10 minutes have passed. </template>Go back to your app and connect OpenAlex again.
+            <template v-if="isValidRequest && goneReason !== 'expired'">It may have been used already, or more than 10 minutes have passed, or it hasn't reached us yet: try again in a moment. </template>Go back to your app and connect OpenAlex again.
           </p>
           <v-btn v-if="isValidRequest" variant="text" @click="loadInfo">Try again</v-btn>
           <v-btn variant="text" :to="{ name: 'Home' }">Go to OpenAlex</v-btn>
@@ -37,9 +37,6 @@
             <p class="text-body-1 text-medium-emphasis">
               <strong>{{ clientName }}</strong> wants to query OpenAlex on your behalf and, if you ask it to, curate your author profile.
             </p>
-            <v-chip v-if="info.verified" size="small" color="success" variant="tonal" prepend-icon="mdi-check-decagram" class="mt-3">
-              Verified by OpenAlex
-            </v-chip>
           </div>
 
           <v-alert v-if="!info.verified" :type="isLocalApp ? 'info' : 'warning'" variant="tonal" density="compact" class="mb-4">
@@ -49,7 +46,12 @@
 
           <v-card flat class="pa-6" :loading="isLoading" :disabled="isLoading">
             <div class="text-body-2 mb-1 text-medium-emphasis">After you allow, access goes to</div>
-            <div class="text-body-1 font-weight-medium oauth-host" :class="destination.warning ? 'mb-1' : 'mb-4'"><bdi>{{ destination.text }}</bdi></div>
+            <div class="text-body-1 font-weight-medium oauth-host" :class="destination.warning ? 'mb-1' : 'mb-4'">
+              <bdi>{{ destination.text }}</bdi>
+              <v-chip v-if="info.verified" size="small" color="success" variant="tonal" prepend-icon="mdi-check-decagram" class="ml-2">
+                Verified by OpenAlex
+              </v-chip>
+            </div>
             <p v-if="destination.warning" class="text-body-2 text-medium-emphasis mb-4 oauth-host">{{ destination.warning }}</p>
 
             <div class="text-body-2 mb-1 text-medium-emphasis">Signed in as</div>
@@ -129,6 +131,7 @@ const isValidRequest = computed(() =>
 const info = ref(null);
 const shown = ref(null); // { requestId, returnUrl } of the request on screen
 const infoState = ref('loading'); // loading | ready | gone | error
+const goneReason = ref(''); // expired: its time ran out on this page; missing: the Worker didn't find it
 const clientName = computed(() => String(info.value?.client_name || 'This app').slice(0, 120));
 const destination = computed(() => oauthDestination(info.value));
 const isLocalApp = computed(() => info.value?.redirect_kind !== 'web');
@@ -147,13 +150,14 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
 
 const fetchInfo = async (target, signal) => {
   for (let attempt = 0; ; attempt++) {
+    const startedAt = Date.now();
     const resp = await fetch(oauthRequestInfoUrl(target.returnUrl, target.requestId, attempt),
       { credentials: 'omit', cache: 'no-store', signal });
     if (resp.status === 404 && attempt < MISS_RETRY_MS.length) {
       await sleep(MISS_RETRY_MS[attempt], signal);
       continue;
     }
-    return resp;
+    return { resp, startedAt };
   }
 };
 
@@ -166,15 +170,17 @@ const loadInfo = async () => {
   isLoading.value = false;
   errorMessage.value = '';
   infoState.value = 'loading';
+  goneReason.value = '';
   if (!isValidRequest.value) return;
   const target = { requestId: requestId.value, returnUrl: returnUrl.value };
   const abort = new AbortController();
   loadAbort = abort;
   const timeout = setTimeout(() => abort.abort(new Error('timed out')), FETCH_TIMEOUT_MS);
   try {
-    const resp = await fetchInfo(target, abort.signal);
+    const { resp, startedAt } = await fetchInfo(target, abort.signal);
     if (seq !== loadSeq) return; // the route moved on while this was loading
     if (resp.status === 404) {
+      goneReason.value = 'missing';
       infoState.value = 'gone';
       return;
     }
@@ -182,11 +188,18 @@ const loadInfo = async () => {
     const body = await resp.json();
     if (seq !== loadSeq) return;
     if (!oauthRequestInfoIsValid(body)) throw new Error('unexpected answer');
+    // Count the time left from when the request went out, not from now: a slow answer has already used some of it.
+    deadline = startedAt + body.expires_in * 1000;
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      goneReason.value = 'expired';
+      infoState.value = 'gone';
+      return;
+    }
     info.value = body;
     shown.value = target;
-    deadline = Date.now() + body.expires_in * 1000;
     infoState.value = 'ready';
-    expiryTimer = setTimeout(() => { if (seq === loadSeq) infoState.value = 'gone'; }, body.expires_in * 1000);
+    expiryTimer = setTimeout(() => { if (seq === loadSeq) { goneReason.value = 'expired'; infoState.value = 'gone'; } }, left);
   } catch (e) {
     if (seq !== loadSeq) return;
     console.warn('OAuth consent: could not load the request', e);
@@ -202,7 +215,7 @@ onBeforeUnmount(() => { loadSeq++; loadAbort?.abort(); clearTimeout(expiryTimer)
 // The request on screen, or null if the URL no longer matches it (then nothing is approved or denied).
 const shownRequest = () => {
   const t = shown.value;
-  if (t && Date.now() >= deadline) infoState.value = 'gone'; // a background tab's timer can run late
+  if (t && Date.now() >= deadline) { goneReason.value = 'expired'; infoState.value = 'gone'; } // a background tab's timer can run late
   return t && t.requestId === requestId.value && t.returnUrl === returnUrl.value && infoState.value === 'ready' ? t : null;
 };
 
