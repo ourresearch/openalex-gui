@@ -29,13 +29,16 @@ export function oauthReturnUrlIsAllowed(raw) {
 // authorization code goes and whether OpenAlex recognises the client. The page used to show a name from its own URL
 // (`?client=`), which anyone can edit; the Worker's answer comes from the request it validated and will redirect.
 // It is read from the same Worker as `return`, which oauthReturnUrlIsAllowed limits to our own deployments.
-export function oauthRequestInfoUrl(returnUrl, requestId) {
-    return new URL(`/oauth/request/${encodeURIComponent(requestId)}`, returnUrl).toString();
+export function oauthRequestInfoUrl(returnUrl, requestId, attempt = 0) {
+    const u = new URL(`/oauth/request/${encodeURIComponent(requestId)}`, returnUrl);
+    if (attempt) u.searchParams.set("attempt", String(attempt));
+    return u.toString();
 }
 
 // Is this answer from the Worker well formed? The page shows nothing it can't read.
 export function oauthRequestInfoIsValid(info) {
     if (!info || typeof info !== "object" || typeof info.client_name !== "string" || !info.client_name) return false;
+    if (!Number.isFinite(info.expires_in) || info.expires_in <= 0) return false;
     if (info.redirect_kind === "web" || info.redirect_kind === "loopback") return typeof info.redirect_host === "string" && !!info.redirect_host;
     if (info.redirect_kind === "app") return typeof info.redirect_scheme === "string" && !!info.redirect_scheme;
     return false;
@@ -48,7 +51,7 @@ export function oauthDestination(info) {
         return { text: info.redirect_host, warning: info.verified ? null : `Allow only if you trust ${info.redirect_host}.` };
     }
     const where = info?.redirect_kind === "app"
-        ? `the app on this computer that opens ${info.redirect_scheme}: links`
+        ? `the app on this computer that opens ${info.redirect_scheme}:${info.redirect_host ? "//" + info.redirect_host : ""} links`
         : `an app on this computer (${info?.redirect_host})`;
     return { text: where, warning: "Allow only if you just started connecting an app on this computer yourself." };
 }
