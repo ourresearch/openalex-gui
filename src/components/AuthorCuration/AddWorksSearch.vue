@@ -67,10 +67,14 @@
 
       <!-- Work found, but no confident authorship match (oxjob #882):
            we never guess — the old behavior attached the claimant to
-           the FIRST author, hijacking a co-author's authorship. -->
+           the FIRST author, hijacking a co-author's authorship.
+           Since 1 Dec 2026 support makes no author changes, so the text
+           points to the self-service "Claim a work" curation instead of
+           support (oxjob #2892). -->
       <div v-else-if="noMatchInAuthorList && !isSearching" class="text-body-2 text-medium-emphasis pa-4">
         <v-icon size="18" class="mr-1">mdi-account-question-outline</v-icon>
-        We found that work, but we couldn't confidently match your name in its author list, so it can't be added automatically. If it's your work, please contact support and we'll add it for you.
+        We found that work, but we couldn't confidently match your name in its author list, so it can't be added here. If it's your work, you can claim it yourself through the API or an AI assistant:
+        <a href="https://help.openalex.org/api/author-curation/#claim-a-work" target="_blank" rel="noopener">how to claim a work</a>.
       </div>
 
       <!-- No results (entire merged set is empty) -->

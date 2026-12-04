@@ -903,6 +903,64 @@ describe('cascade falls back to the profile\'s other names (oxjob #1562)', () =>
   });
 });
 
+describe('the profile\'s other names break a tie at the overlap tier (oxjob #2892)', () => {
+  // A long name shares words with co-authors: "Ana Costa de Almeida"
+  // overlaps both "Ana Costa" and "Rui Carvalho De Almeida".
+  const NAME = 'Ana Costa de Almeida';
+  const ALTS = ['Costa, Ana', 'Ana Costa', 'Ana De Almeida', 'Ana Costa De Almeida'];
+
+  it('picks the tied seat that one of the other names matches', () => {
+    const work = mkWork('Ana Costa', 'Rui Carvalho De Almeida');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1] });
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, { alternatives: ALTS }))
+      .toEqual({ idx: 0, tier: 1, candidateIdxs: [0], via: 'alternatives' });
+  });
+
+  it('finds the seat in any position, initials included', () => {
+    const work = mkWork('Maria Souza', 'A. Costa', 'Pedro de Almeida', 'Rui Pereira');
+    expect(findMatchedAuthorshipCascade(work, NAME)).toBe(-1);
+    expect(findMatchedAuthorshipCascade(work, NAME, { alternatives: ALTS })).toBe(1);
+  });
+
+  it('keeps the refusal when the shorter form matches two of the tied seats', () => {
+    const work = mkWork('Ana Costa', 'A. Costa', 'Rui de Almeida');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, { alternatives: ALTS }))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1, 2] });
+  });
+
+  it('ignores other names that are not a shorter form of the display name', () => {
+    // A profile holding a wrong work carries its byline as an alternative;
+    // in a tie it would pick that co-author. Initials-only forms are out too.
+    const work = mkWork('Rui Costa', 'Pedro de Almeida');
+    for (const alternatives of [['Rui Costa'], ['R. Costa'], ['Costa, R.'], ['Costa']]) {
+      expect(findMatchedAuthorshipCascadeDetail(work, NAME, { alternatives }))
+        .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1] });
+    }
+  });
+
+  it('keeps the refusal when a foreign name picks a seat outside the tie', () => {
+    const work = mkWork('Ana Costa', 'Rui de Almeida', 'Clara Santos');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, {
+      alternatives: ['Clara Santos'],
+    })).toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1] });
+  });
+
+  it('keeps the refusal when no other name matches', () => {
+    const work = mkWork('Ana Maria Costa', 'Rui de Almeida');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, {
+      alternatives: ['Beatriz Costa'],
+    })).toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1] });
+  });
+
+  it('leaves a single overlap hit as it was', () => {
+    const work = mkWork('Ana Costa', 'Pedro Martins');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, {
+      alternatives: ['Pedro Martins'],
+    })).toEqual({ idx: 0, tier: 4, candidateIdxs: [0] });
+  });
+});
+
 import { findNameRowMatch } from '../components/AuthorCuration/addWorksSearch.helpers.js';
 
 describe('findNameRowMatch: name search typed in a non-Latin script (oxjob #1562)', () => {

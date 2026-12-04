@@ -431,7 +431,9 @@ export function findMatchedAuthorshipCascade(work, queryName, opts) {
 //        hits decides: one slot or refuse. This covers scripts with no
 //        romanization here (Chinese, Japanese, Arabic...) and name changes.
 // Every tier after the first is uniqueness-gated. An ambiguous answer is a
-// refusal, never handed to a later rule.
+// refusal, never handed to a later rule, with one exception (oxjob #2892):
+// a tie at tier 4 may be broken by the profile's other names, when they
+// pick exactly one of the tied slots (`overlapTieBreak`).
 export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
   const { alternatives = [] } = opts || {};
   const auths = work.authorships || [];
@@ -459,9 +461,47 @@ export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
     { tier: 4, pred: i => candVariants[i].length > 0 &&
       tokensOverlapMatch(qVariants[0], candVariants[i][0]) },
   ]);
-  if (r) return verdict(r);
+  if (r) {
+    if (r.tier === 4 && r.hits.length >= 2) {
+      return overlapTieBreak(r, alternatives, queryName, candVariants);
+    }
+    return verdict(r);
+  }
 
   return alternativesVerdict(alternatives, queryName, candVariants, cross);
+}
+
+// A tie at the any-token overlap (tier 4), the loosest rule, may be broken
+// by the profile's other names (oxjob #2892). A long name shares words with
+// co-authors: "Ana Costa de Almeida" overlaps both "Ana Costa" and "Rui de
+// Almeida", and the refusal used to stop there although the profile also
+// carries "Ana Costa". Only the profile's shorter forms of its own name may
+// break the tie: an alternative of two or more words, every one of them a
+// word of the display name, the first written out ("Ana Costa", "Costa,
+// Ana"; not "A. Costa"). Other alternatives can be other people's names on a
+// profile that holds a wrong work ("Rui Santos" on a "Ana Santos" profile),
+// and in a tie they would pick that co-author. Only the strict rule runs
+// (family name last, first given name or its initial), over every slot: the
+// position-free initials rule finds "Ali Salim" inside "Dawood Ali Salim
+// Dawood". Its answer is taken only when it is ONE slot and that slot is one
+// of the tied ones. Anything else keeps the overlap's refusal and its tied
+// slots.
+function overlapTieBreak(r, alternatives, queryName, candVariants) {
+  const own = new Set(nameTokens(queryName));
+  const forms = (alternatives || [])
+    .filter(a => {
+      const t = nameTokens(a || '');
+      return t.length >= 2 && [...t[0]].length >= 2 && t.every(w => own.has(w));
+    })
+    .flatMap(a => nameTokenVariants(a).filter(v => usableAltReading(v, false)));
+  const hits = [];
+  for (let i = 0; i < candVariants.length; i++) {
+    if (pairs(forms, candVariants[i], tokensStrictMatch)) hits.push(i);
+  }
+  if (hits.length === 1 && r.hits.includes(hits[0])) {
+    return { idx: hits[0], tier: 1, candidateIdxs: hits, via: 'alternatives' };
+  }
+  return verdict(r);
 }
 
 function noMatch() {
