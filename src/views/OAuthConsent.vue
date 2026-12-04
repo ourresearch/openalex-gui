@@ -10,8 +10,9 @@
             {{ isValidRequest ? "This link has expired" : "This link isn't valid" }}
           </h1>
           <p class="text-body-1 text-medium-emphasis mb-6">
-            Go back to your app and connect OpenAlex again.
+            <template v-if="isValidRequest">It may have been used already, or more than 10 minutes have passed. </template>Go back to your app and connect OpenAlex again.
           </p>
+          <v-btn v-if="isValidRequest" variant="text" @click="loadInfo">Try again</v-btn>
           <v-btn variant="text" :to="{ name: 'Home' }">Go to OpenAlex</v-btn>
         </div>
 
@@ -133,15 +134,23 @@ const destination = computed(() => oauthDestination(info.value));
 const isLocalApp = computed(() => info.value?.redirect_kind !== 'web');
 
 let loadSeq = 0;
+let loadAbort = null;
 let expiryTimer = null;
+let deadline = 0;
 const MISS_RETRY_MS = [700, 2000]; // KV is eventually consistent: a just-parked request can miss for a moment.
+const FETCH_TIMEOUT_MS = 10000;
 
-const fetchInfo = async (target) => {
+const sleep = (ms, signal) => new Promise((resolve, reject) => {
+  const t = setTimeout(resolve, ms);
+  signal.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true });
+});
+
+const fetchInfo = async (target, signal) => {
   for (let attempt = 0; ; attempt++) {
-    const resp = await fetch(oauthRequestInfoUrl(target.returnUrl, target.requestId),
-      { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout?.(10000) });
+    const resp = await fetch(oauthRequestInfoUrl(target.returnUrl, target.requestId, attempt),
+      { credentials: 'omit', cache: 'no-store', signal });
     if (resp.status === 404 && attempt < MISS_RETRY_MS.length) {
-      await new Promise((r) => setTimeout(r, MISS_RETRY_MS[attempt]));
+      await sleep(MISS_RETRY_MS[attempt], signal);
       continue;
     }
     return resp;
@@ -150,14 +159,20 @@ const fetchInfo = async (target) => {
 
 const loadInfo = async () => {
   const seq = ++loadSeq;
+  loadAbort?.abort();
   clearTimeout(expiryTimer);
   info.value = null;
   shown.value = null;
+  isLoading.value = false;
+  errorMessage.value = '';
   infoState.value = 'loading';
   if (!isValidRequest.value) return;
   const target = { requestId: requestId.value, returnUrl: returnUrl.value };
+  const abort = new AbortController();
+  loadAbort = abort;
+  const timeout = setTimeout(() => abort.abort(new Error('timed out')), FETCH_TIMEOUT_MS);
   try {
-    const resp = await fetchInfo(target);
+    const resp = await fetchInfo(target, abort.signal);
     if (seq !== loadSeq) return; // the route moved on while this was loading
     if (resp.status === 404) {
       infoState.value = 'gone';
@@ -169,21 +184,25 @@ const loadInfo = async () => {
     if (!oauthRequestInfoIsValid(body)) throw new Error('unexpected answer');
     info.value = body;
     shown.value = target;
+    deadline = Date.now() + body.expires_in * 1000;
     infoState.value = 'ready';
-    if (body.expires_in > 0) expiryTimer = setTimeout(() => { if (seq === loadSeq) infoState.value = 'gone'; }, body.expires_in * 1000);
+    expiryTimer = setTimeout(() => { if (seq === loadSeq) infoState.value = 'gone'; }, body.expires_in * 1000);
   } catch (e) {
     if (seq !== loadSeq) return;
     console.warn('OAuth consent: could not load the request', e);
     infoState.value = 'error';
+  } finally {
+    clearTimeout(timeout);
   }
 };
 watch([requestId, returnUrl], loadInfo);
 onMounted(loadInfo);
-onBeforeUnmount(() => { loadSeq++; clearTimeout(expiryTimer); });
+onBeforeUnmount(() => { loadSeq++; loadAbort?.abort(); clearTimeout(expiryTimer); });
 
 // The request on screen, or null if the URL no longer matches it (then nothing is approved or denied).
 const shownRequest = () => {
   const t = shown.value;
+  if (t && Date.now() >= deadline) infoState.value = 'gone'; // a background tab's timer can run late
   return t && t.requestId === requestId.value && t.returnUrl === returnUrl.value && infoState.value === 'ready' ? t : null;
 };
 
@@ -201,6 +220,7 @@ const goBack = (target, params) => {
 const approve = async () => {
   const target = shownRequest();
   if (!target) return;
+  const seq = loadSeq;
   isLoading.value = true;
   errorMessage.value = '';
   try {
@@ -209,8 +229,10 @@ const approve = async () => {
       { request_id: target.requestId, client_name: clientName.value },
       axiosConfig({ userAuth: true })
     );
+    if (seq !== loadSeq) return; // the page moved on to another request (or closed) meanwhile
     goBack(target, { code: resp.data.code });
   } catch (e) {
+    if (seq !== loadSeq) return;
     isLoading.value = false;
     if (e.response?.status === 401) {
       router.push({ name: 'Login', query: { redirect: route.fullPath } });

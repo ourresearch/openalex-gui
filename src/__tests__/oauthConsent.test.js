@@ -30,6 +30,8 @@ describe("consent page request info (oxjob #2323)", async () => {
             .toBe("https://mcp.openalex.org/oauth/request/abc_DEF-123");
         expect(oauthRequestInfoUrl("http://localhost:8788/oauth/callback", "x/../y"))
             .toBe("http://localhost:8788/oauth/request/x%2F..%2Fy");
+        expect(oauthRequestInfoUrl("https://mcp.openalex.org/oauth/callback", "abc", 2))
+            .toBe("https://mcp.openalex.org/oauth/request/abc?attempt=2");
     });
 
     it("names the web host the code goes to, with a warning unless verified", () => {
@@ -42,17 +44,22 @@ describe("consent page request info (oxjob #2323)", async () => {
     it("says an app on this computer for loopback and app schemes, always with the warning", () => {
         expect(oauthDestination({ redirect_kind: "loopback", redirect_host: "localhost:33418", verified: true }))
             .toEqual({ text: "an app on this computer (localhost:33418)", warning: "Allow only if you just started connecting an app on this computer yourself." });
-        expect(oauthDestination({ redirect_kind: "app", redirect_scheme: "cursor", verified: false }).text)
-            .toBe("the app on this computer that opens cursor: links");
+        expect(oauthDestination({ redirect_kind: "app", redirect_scheme: "cursor", redirect_host: "anysphere.cursor-mcp" }).text)
+            .toBe("the app on this computer that opens cursor://anysphere.cursor-mcp links");
+        expect(oauthDestination({ redirect_kind: "app", redirect_scheme: "com.example.app", redirect_host: null }).text)
+            .toBe("the app on this computer that opens com.example.app: links");
     });
 
-    it("accepts only a well-formed answer", () => {
-        expect(oauthRequestInfoIsValid({ client_name: "A", redirect_kind: "web", redirect_host: "a.example" })).toBe(true);
-        expect(oauthRequestInfoIsValid({ client_name: "A", redirect_kind: "app", redirect_scheme: "cursor" })).toBe(true);
-        expect(oauthRequestInfoIsValid({ client_name: "A", redirect_kind: "web" })).toBe(false);
-        expect(oauthRequestInfoIsValid({ client_name: "A", redirect_kind: "app", redirect_host: "x" })).toBe(false);
-        expect(oauthRequestInfoIsValid({ client_name: "", redirect_kind: "loopback", redirect_host: "localhost:1" })).toBe(false);
-        expect(oauthRequestInfoIsValid({ client_name: "A", redirect_kind: "ftp", redirect_host: "a" })).toBe(false);
+    it("accepts only a well-formed answer with time left", () => {
+        const ok = { client_name: "A", expires_in: 540 };
+        expect(oauthRequestInfoIsValid({ ...ok, redirect_kind: "web", redirect_host: "a.example" })).toBe(true);
+        expect(oauthRequestInfoIsValid({ ...ok, redirect_kind: "app", redirect_scheme: "cursor" })).toBe(true);
+        expect(oauthRequestInfoIsValid({ ...ok, redirect_kind: "web" })).toBe(false);
+        expect(oauthRequestInfoIsValid({ ...ok, redirect_kind: "app", redirect_host: "x" })).toBe(false);
+        expect(oauthRequestInfoIsValid({ ...ok, client_name: "", redirect_kind: "loopback", redirect_host: "localhost:1" })).toBe(false);
+        expect(oauthRequestInfoIsValid({ ...ok, redirect_kind: "ftp", redirect_host: "a" })).toBe(false);
+        expect(oauthRequestInfoIsValid({ client_name: "A", expires_in: 0, redirect_kind: "web", redirect_host: "a.example" })).toBe(false);
+        expect(oauthRequestInfoIsValid({ client_name: "A", redirect_kind: "web", redirect_host: "a.example" })).toBe(false);
         expect(oauthRequestInfoIsValid(null)).toBe(false);
     });
 });
