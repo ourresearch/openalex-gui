@@ -33,19 +33,22 @@ export function oauthRequestInfoUrl(returnUrl, requestId) {
     return new URL(`/oauth/request/${encodeURIComponent(requestId)}`, returnUrl).toString();
 }
 
-// Where access goes, in words, and the warning to show with it (null for none).
+// Is this answer from the Worker well formed? The page shows nothing it can't read.
+export function oauthRequestInfoIsValid(info) {
+    if (!info || typeof info !== "object" || typeof info.client_name !== "string" || !info.client_name) return false;
+    if (info.redirect_kind === "web" || info.redirect_kind === "loopback") return typeof info.redirect_host === "string" && !!info.redirect_host;
+    if (info.redirect_kind === "app") return typeof info.redirect_scheme === "string" && !!info.redirect_scheme;
+    return false;
+}
+
+// Where access goes, in words, and the warning to show with it (null for none). A loopback or app-scheme
+// destination is whatever program on this computer listens there, so its warning always shows.
 export function oauthDestination(info) {
-    if (info?.redirect_kind === "web" && info.redirect_host) {
-        return {
-            text: info.redirect_host,
-            warning: info.verified ? null : `Allow only if you trust ${info.redirect_host}.`,
-        };
+    if (info?.redirect_kind === "web") {
+        return { text: info.redirect_host, warning: info.verified ? null : `Allow only if you trust ${info.redirect_host}.` };
     }
-    const where = info?.redirect_kind === "app" && info.redirect_scheme
+    const where = info?.redirect_kind === "app"
         ? `the app on this computer that opens ${info.redirect_scheme}: links`
-        : "an app on this computer";
-    return {
-        text: where,
-        warning: info?.verified ? null : "Allow only if you just started connecting an app on this computer yourself.",
-    };
+        : `an app on this computer (${info?.redirect_host})`;
+    return { text: where, warning: "Allow only if you just started connecting an app on this computer yourself." };
 }

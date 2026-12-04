@@ -41,14 +41,15 @@
             </v-chip>
           </div>
 
-          <v-alert v-if="!info.verified" type="warning" variant="tonal" density="compact" class="mb-4">
-            Not verified by OpenAlex: this name was chosen by the app itself<template v-if="info.client_id_host"> (its details come from {{ info.client_id_host }})</template>.
+          <v-alert v-if="!info.verified" :type="isLocalApp ? 'info' : 'warning'" variant="tonal" density="compact" class="mb-4">
+            <template v-if="isLocalApp">OpenAlex can't verify apps on your computer: this name was chosen by the app itself</template>
+            <template v-else>Not verified by OpenAlex: this name was chosen by the app itself</template><template v-if="info.client_id_host"> (its details come from <bdi class="oauth-host">{{ info.client_id_host }}</bdi>)</template>.
           </v-alert>
 
           <v-card flat class="pa-6" :loading="isLoading" :disabled="isLoading">
             <div class="text-body-2 mb-1 text-medium-emphasis">After you allow, access goes to</div>
-            <div class="text-body-1 font-weight-medium" :class="destination.warning ? 'mb-1' : 'mb-4'">{{ destination.text }}</div>
-            <p v-if="destination.warning" class="text-body-2 text-medium-emphasis mb-4">{{ destination.warning }}</p>
+            <div class="text-body-1 font-weight-medium oauth-host" :class="destination.warning ? 'mb-1' : 'mb-4'"><bdi>{{ destination.text }}</bdi></div>
+            <p v-if="destination.warning" class="text-body-2 text-medium-emphasis mb-4 oauth-host">{{ destination.warning }}</p>
 
             <div class="text-body-2 mb-1 text-medium-emphasis">Signed in as</div>
             <div class="text-body-1 font-weight-medium mb-4">{{ userEmail }}</div>
@@ -95,13 +96,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter, useRoute } from 'vue-router';
 import { useHead } from '@unhead/vue';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
-import { oauthReturnUrlIsAllowed, oauthRequestInfoUrl, oauthDestination } from '@/oauthConsent';
+import { oauthReturnUrlIsAllowed, oauthRequestInfoUrl, oauthDestination, oauthRequestInfoIsValid } from '@/oauthConsent';
 
 defineOptions({ name: 'OAuthConsentPage' });
 
@@ -122,54 +123,93 @@ const isValidRequest = computed(() =>
 );
 
 // Who the app is and where access goes come from the MCP Worker, by request id, never from this page's URL: anyone
-// can edit the link, and anyone can register an app called "Claude" (oxjob #2323).
+// can edit the link, and anyone can register an app called "Claude" (oxjob #2323). `shown` pins what is on screen
+// to the request it describes, so Allow can only approve the request whose details the person read.
 const info = ref(null);
+const shown = ref(null); // { requestId, returnUrl } of the request on screen
 const infoState = ref('loading'); // loading | ready | gone | error
 const clientName = computed(() => String(info.value?.client_name || 'This app').slice(0, 120));
 const destination = computed(() => oauthDestination(info.value));
+const isLocalApp = computed(() => info.value?.redirect_kind !== 'web');
+
+let loadSeq = 0;
+let expiryTimer = null;
+const MISS_RETRY_MS = [700, 2000]; // KV is eventually consistent: a just-parked request can miss for a moment.
+
+const fetchInfo = async (target) => {
+  for (let attempt = 0; ; attempt++) {
+    const resp = await fetch(oauthRequestInfoUrl(target.returnUrl, target.requestId),
+      { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout?.(10000) });
+    if (resp.status === 404 && attempt < MISS_RETRY_MS.length) {
+      await new Promise((r) => setTimeout(r, MISS_RETRY_MS[attempt]));
+      continue;
+    }
+    return resp;
+  }
+};
 
 const loadInfo = async () => {
-  if (!isValidRequest.value) return;
+  const seq = ++loadSeq;
+  clearTimeout(expiryTimer);
+  info.value = null;
+  shown.value = null;
   infoState.value = 'loading';
+  if (!isValidRequest.value) return;
+  const target = { requestId: requestId.value, returnUrl: returnUrl.value };
   try {
-    const resp = await fetch(oauthRequestInfoUrl(returnUrl.value, requestId.value), { credentials: 'omit', cache: 'no-store' });
+    const resp = await fetchInfo(target);
+    if (seq !== loadSeq) return; // the route moved on while this was loading
     if (resp.status === 404) {
       infoState.value = 'gone';
       return;
     }
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const body = await resp.json();
-    if (!['web', 'loopback', 'app'].includes(body?.redirect_kind)) throw new Error('unexpected answer');
+    if (seq !== loadSeq) return;
+    if (!oauthRequestInfoIsValid(body)) throw new Error('unexpected answer');
     info.value = body;
+    shown.value = target;
     infoState.value = 'ready';
+    if (body.expires_in > 0) expiryTimer = setTimeout(() => { if (seq === loadSeq) infoState.value = 'gone'; }, body.expires_in * 1000);
   } catch (e) {
+    if (seq !== loadSeq) return;
     console.warn('OAuth consent: could not load the request', e);
     infoState.value = 'error';
   }
 };
+watch([requestId, returnUrl], loadInfo);
 onMounted(loadInfo);
+onBeforeUnmount(() => { loadSeq++; clearTimeout(expiryTimer); });
+
+// The request on screen, or null if the URL no longer matches it (then nothing is approved or denied).
+const shownRequest = () => {
+  const t = shown.value;
+  return t && t.requestId === requestId.value && t.returnUrl === returnUrl.value && infoState.value === 'ready' ? t : null;
+};
 
 const userEmail = computed(() => store.getters['user/userEmail']);
 const isOrgOwner = computed(() => store.getters['user/isOrgOwner']);
 const organizationName = computed(() => store.getters['user/organizationName']);
 
-const goBack = (params) => {
-  const u = new URL(returnUrl.value);
-  u.searchParams.set('request', requestId.value);
+const goBack = (target, params) => {
+  const u = new URL(target.returnUrl);
+  u.searchParams.set('request', target.requestId);
   Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
   window.location.assign(u.toString());
 };
 
 const approve = async () => {
+  const target = shownRequest();
+  if (!target) return;
   isLoading.value = true;
   errorMessage.value = '';
   try {
     const resp = await axios.post(
       urlBase.userApi + '/oauth/consent',
-      { request_id: requestId.value, client_name: clientName.value },
+      { request_id: target.requestId, client_name: clientName.value },
       axiosConfig({ userAuth: true })
     );
-    goBack({ code: resp.data.code });
+    goBack(target, { code: resp.data.code });
   } catch (e) {
     isLoading.value = false;
     if (e.response?.status === 401) {
@@ -180,7 +220,10 @@ const approve = async () => {
   }
 };
 
-const deny = () => goBack({ error: 'access_denied' });
+const deny = () => {
+  const target = shownRequest();
+  if (target) goBack(target, { error: 'access_denied' });
+};
 
 const switchAccount = () => {
   store.commit('user/logout');
@@ -191,5 +234,10 @@ const switchAccount = () => {
 <style scoped lang="scss">
 .auth-page {
   min-height: 100vh;
+}
+// A long, attacker-chosen host must wrap, never clip: the end of a host is the part that says whose it is.
+.oauth-host {
+  overflow-wrap: anywhere;
+  direction: ltr;
 }
 </style>
