@@ -315,6 +315,13 @@
                     Cancel
                   </v-btn>
                 </div>
+                <div v-else-if="result.is_xpac" class="oa-cur-badge">
+                  <v-tooltip location="bottom" text="In the expansion corpus, which default searches and your public works list leave out">
+                    <template v-slot:activator="{ props: xpacTip }">
+                      <v-chip v-bind="xpacTip" size="x-small" variant="outlined">Expansion</v-chip>
+                    </template>
+                  </v-tooltip>
+                </div>
               </div>
             </div>
             <div v-else>
@@ -483,6 +490,7 @@ import AuthorDisplayNameEditor from '@/components/AuthorCuration/AuthorDisplayNa
 import ObservedNamesEditor from '@/components/AuthorCuration/ObservedNamesEditor.vue';
 import AddWorksModal from '@/components/AuthorCuration/AddWorksModal.vue';
 import { useAuthorWorksCuration } from '@/composables/useAuthorWorksCuration';
+import { entityWorksListParams } from '@/composables/useCurationDescriptor';
 import { useObservedNamesCuration } from '@/composables/useObservedNamesCuration';
 
 defineOptions({ name: 'EntityPage' });
@@ -813,15 +821,39 @@ async function fetchWorksPage(page) {
   // For awards, sort by publication year (most recent funded works first)
   // For other entities, sort by citation count (most cited works first)
   const sortOrder = isAward.value ? 'publication_year:desc' : 'cited_by_count:desc';
-  const apiUrl = api.makeUrl('works', {
+  // The owner of an author profile sees every corpus (#2976).
+  const owner = isAuthorOwner.value;
+  const apiUrl = api.makeUrl('works', entityWorksListParams({
     filter: filterString,
     sort: sortOrder,
-    'per-page': WORKS_PER_PAGE,
+    perPage: WORKS_PER_PAGE,
     page,
-  }, true);
+    owner,
+  }), true);
 
-  return api.getResultsList(apiUrl);
+  const resp = await api.getResultsList(apiUrl);
+  return resp ? { ...resp, allCorpora: owner } : resp;
 }
+
+// The server renders the default-corpus list (it can't know who is signed
+// in), and the signed-in user can arrive after the first page was asked for:
+// when the list on screen was asked for the other corpus, ask again (#2976).
+// At most once per record and owner state, so it can never loop.
+let worksCorpusSyncedFor = '';
+function syncWorksCorpus() {
+  if (import.meta.server) return;
+  const page = worksFirstPage.value;
+  if (!page?.meta || page.deferred) return;
+  const owner = isAuthorOwner.value;
+  if (!!page.allCorpora === owner) return;
+  const key = `${apiPath.value}|${owner}`;
+  if (worksCorpusSyncedFor === key) return;
+  worksCorpusSyncedFor = key;
+  worksMore.value = null;
+  worksPage.value = 1;
+  refreshWorksFirstPage();
+}
+watch(() => [isAuthorOwner.value, worksFirstPage.value], syncWorksCorpus);
 
 const getWorks = async () => {
   worksMore.value = null;
@@ -899,6 +931,7 @@ onMounted(() => {
   console.log('EntityPage mounted', route.params.entityType, route.params.entityId);
   store.state.entityType = route.params.entityType;
   if (worksFirstPage.value?.deferred) refreshWorksFirstPage();
+  else syncWorksCorpus();
 });
 
 watch(apiPath, async () => {

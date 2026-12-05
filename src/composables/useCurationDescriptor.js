@@ -182,6 +182,17 @@ export function worksByIdsUrl(apiBase, shortIds) {
   return `${apiBase}/works?filter=ids.openalex:${shortIds.join('|')}&include_xpac=true&per_page=50`;
 }
 
+// Query params for a record page's works list. On an author's own page the
+// owner sees every corpus (corpus=all), so Remove reaches expansion-corpus
+// (xpac) works too; before, only the default corpus listed, so an owner could
+// not remove the xpac works on their profile (oxjob #2976).
+// Everyone else keeps the default list.
+export function entityWorksListParams({ filter, sort, perPage, page, owner }) {
+  const params = { filter, sort, 'per-page': perPage, page };
+  if (owner) params.corpus = 'all';
+  return params;
+}
+
 // Human-readable name for the curated property. Grows as new properties ship —
 // extend PROPERTY_LABELS; the raw_author_name form needs the regex special-case.
 const PROPERTY_LABELS = {
