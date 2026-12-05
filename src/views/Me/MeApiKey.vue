@@ -62,6 +62,11 @@
       </SettingsRow>
     </SettingsSection>
 
+    <div v-if="showOrgPlanLine" class="mt-6 text-body-2 text-grey-darken-1">
+      Using OpenAlex for a lab, university or company?
+      <router-link to="/pricing#subscriptions">Ask about an organization plan</router-link>.
+    </div>
+
     <div class="mt-6 text-body-2 text-grey-darken-1">
       Learn more about the API in the
       <a href="https://developers.openalex.org" target="_blank" rel="noopener">OpenAlex documentation</a>.
@@ -84,6 +89,11 @@ useHead({ title: 'API Key' });
 const store = useStore();
 const apiKey = computed(() => store.state.user.apiKey);
 const retiredApiKey = computed(() => store.state.user.retiredApiKey);
+// Points free accounts to organization plans (#2993); hidden for anyone already on a paid plan.
+const showOrgPlanLine = computed(() => {
+  const { plan, organizationPlan } = store.state.user;
+  return !organizationPlan && (!plan || plan === 'free' || plan === 'throttled');
+});
 const activeBoost = computed(() => store.state.user.activeBoost);
 const boostUsd = computed(() => {
   const credits = activeBoost.value?.boosted_api_max_per_day;
