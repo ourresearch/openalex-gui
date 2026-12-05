@@ -173,6 +173,15 @@ export function latestCurationPerWork(curations, shortWorkId) {
   return latest;
 }
 
+// The works behind an author's open curations, fetched by id so the pending
+// view can show them. include_xpac=true: the list endpoint drops
+// expansion-corpus (xpac) works unless asked, while Add works finds and
+// submits them (AddWorksSearch.vue), so without it a registered add of an
+// xpac work never showed as pending and the owner re-added it (oxjob #2974).
+export function worksByIdsUrl(apiBase, shortIds) {
+  return `${apiBase}/works?filter=ids.openalex:${shortIds.join('|')}&include_xpac=true&per_page=50`;
+}
+
 // Human-readable name for the curated property. Grows as new properties ship —
 // extend PROPERTY_LABELS; the raw_author_name form needs the regex special-case.
 const PROPERTY_LABELS = {

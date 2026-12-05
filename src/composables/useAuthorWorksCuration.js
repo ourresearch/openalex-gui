@@ -2,7 +2,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useStore } from 'vuex';
 import axios from 'axios';
 import { urlBase } from '@/apiConfig';
-import { isOpenCuration, latestCurationPerWork } from '@/composables/useCurationDescriptor';
+import { isOpenCuration, latestCurationPerWork, worksByIdsUrl } from '@/composables/useCurationDescriptor';
 
 // Owner-only add/remove-works curation for the author entity page. Layers
 // pending state onto the EXISTING works list + selection store — it does not
@@ -94,9 +94,7 @@ export function useAuthorWorksCuration({ authorId, authorName, works }) {
     for (let i = 0; i < shortIds.length; i += 50) {
       const chunk = shortIds.slice(i, i + 50);
       try {
-        const resp = await axios.get(
-          `${urlBase.api}/works?filter=ids.openalex:${chunk.join('|')}&per_page=50`
-        );
+        const resp = await axios.get(worksByIdsUrl(urlBase.api, chunk));
         out.push(...(resp.data?.results || []));
       } catch (e) {
         console.warn('batch works fetch failed', e);
