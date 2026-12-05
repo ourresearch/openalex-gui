@@ -12,6 +12,8 @@ import {
   isAlreadyOnProfile,
   makeResultComparator,
   mergeSortPreflight,
+  isSeatOnOtherProfile,
+  dedupeWorksById,
 } from '../components/AuthorCuration/addWorksSearch.helpers.js';
 
 // Helpers — synth fixtures shaped like the real /works API response.
@@ -108,13 +110,28 @@ describe('detectSearchType', () => {
 });
 
 describe('buildLadderFilterValue', () => {
-  it('step 1 emits the typed phrase only', () => {
-    expect(buildLadderFilterValue(['jason', 'priem'], 1)).toBe('"jason priem"');
+  // oxjob #2962 (2026-12-04): the comma-reversed (catalogue) form is part
+  // of step 1. A phrase search for "jason priem" doesn't match a
+  // "Priem, Jason" byline, and when step 1 alone reached COUNT_THRESHOLD
+  // (a namesake with many works) the ladder stopped before step 2, so
+  // the owner's "Family, Given" works were never searched.
+  it('step 1 emits the typed phrase and its comma-reversed form', () => {
+    expect(buildLadderFilterValue(['jason', 'priem'], 1))
+      .toBe('"jason priem" OR "priem jason"');
   });
 
-  it('step 2 adds the comma-reversed form', () => {
+  it('step 1 with ≥3 tokens reverses on the last token only', () => {
+    expect(buildLadderFilterValue(['ana', 'costa', 'almeida'], 1))
+      .toBe('"ana costa almeida" OR "almeida ana costa"');
+  });
+
+  it('step 1 with one token emits it alone', () => {
+    expect(buildLadderFilterValue(['priem'], 1)).toBe('"priem"');
+  });
+
+  it('step 2 with 2 tokens equals step 1, so the ladder skips it', () => {
     expect(buildLadderFilterValue(['jason', 'priem'], 2))
-      .toBe('"jason priem" OR "priem jason"');
+      .toBe(buildLadderFilterValue(['jason', 'priem'], 1));
   });
 
   // BUG regression (oxjob #240, 2026-05-25):
@@ -439,6 +456,79 @@ describe('makeResultComparator (sort key)', () => {
       'high-cited-j-init-on',
       'low-cited-j-init',
     ]);
+  });
+});
+
+// oxjob #2962 (2026-12-04): a busy namesake's works sit on the namesake's
+// profile and used to fill the top of the list. Within a match tier, a
+// seat on no profile now comes first.
+describe('makeResultComparator: seat on another profile (name queries)', () => {
+  const row = (id, opts) => ({
+    id,
+    cited_by_count: opts.cites ?? 0,
+    _fullMatchCount: opts.full ?? 0,
+    _relevanceScore: opts.relevance ?? 0,
+    _seatOnOtherProfile: !!opts.other,
+  });
+  const sortIds = (rows, cmp) => [...rows].sort(cmp).map(r => r.id);
+
+  it('within a tier, a seat on no profile beats a more-cited seat on another profile', () => {
+    const cmp = makeResultComparator('author_name');
+    const rows = [
+      row('namesake-big', { full: 2, cites: 9000, other: true }),
+      row('free-small',   { full: 2, cites: 10 }),
+      row('namesake-mid', { full: 2, cites: 500, other: true }),
+      row('free-big',     { full: 2, cites: 800 }),
+    ];
+    expect(sortIds(rows, cmp)).toEqual(['free-big', 'free-small', 'namesake-big', 'namesake-mid']);
+  });
+
+  it('the full-match tier still comes first', () => {
+    const cmp = makeResultComparator('author_name');
+    const rows = [
+      row('initial-free',   { full: 1, cites: 5 }),
+      row('fullname-other', { full: 2, cites: 5, other: true }),
+    ];
+    expect(sortIds(rows, cmp)).toEqual(['fullname-other', 'initial-free']);
+  });
+
+  it('title queries ignore it', () => {
+    const cmp = makeResultComparator('title');
+    const rows = [
+      row('A', { relevance: 200, cites: 1, other: true }),
+      row('B', { relevance: 50, cites: 1 }),
+    ];
+    expect(sortIds(rows, cmp)).toEqual(['A', 'B']);
+  });
+});
+
+describe('isSeatOnOtherProfile', () => {
+  const ME = 'A5000000001';
+  it('a seat on no profile is false', () => {
+    expect(isSeatOnOtherProfile({ author: { id: null } }, ME)).toBe(false);
+    expect(isSeatOnOtherProfile({ author: {} }, ME)).toBe(false);
+    expect(isSeatOnOtherProfile({}, ME)).toBe(false);
+  });
+  it("a seat on the owner's profile is false, in any id form", () => {
+    expect(isSeatOnOtherProfile({ author: { id: 'https://openalex.org/A5000000001' } }, ME)).toBe(false);
+    expect(isSeatOnOtherProfile({ author: { id: 'a5000000001' } }, ME)).toBe(false);
+  });
+  it('a seat on another profile is true', () => {
+    expect(isSeatOnOtherProfile({ author: { id: 'https://openalex.org/A5000000002' } }, ME)).toBe(true);
+  });
+});
+
+describe('dedupeWorksById', () => {
+  it('keeps the first row per id, in order', () => {
+    const rows = [{ id: 'W1', n: 1 }, { id: 'W2' }, { id: 'W1', n: 2 }, { id: 'W3' }];
+    const out = dedupeWorksById(rows);
+    expect(out.map(w => w.id)).toEqual(['W1', 'W2', 'W3']);
+    expect(out[0].n).toBe(1);
+  });
+  it('drops rows with no id and takes empty input', () => {
+    expect(dedupeWorksById([{ id: null }, {}, { id: 'W1' }]).map(w => w.id)).toEqual(['W1']);
+    expect(dedupeWorksById([])).toEqual([]);
+    expect(dedupeWorksById(undefined)).toEqual([]);
   });
 });
 

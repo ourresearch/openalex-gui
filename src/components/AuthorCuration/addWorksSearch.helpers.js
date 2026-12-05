@@ -97,9 +97,8 @@ export function detectSearchType(query) {
 // the typed query has no name tokens. The phrase set grows in steps 1-3;
 // steps 4-5 re-fire the step-3 set with slop ~1 and ~2 respectively (see
 // oxjob #240 PLAN.md "Phase 2 — Adaptive progressive-ladder rule").
-//   step 1: <typed>
-//   step 2: + <last> <first> <middles...>            (comma-reversed)
-//          + <first> <last> AND <last> <first>       (drop-middles, ≥3 toks)
+//   step 1: <typed> + <last> <first> <middles...>    (comma-reversed)
+//   step 2: + <first> <last> AND <last> <first>       (drop-middles, ≥3 toks)
 //   step 3: + <first[0]> <last> AND <last> <first[0]> (first-initial form)
 //   step 4: same phrase set, slop=1
 //   step 5: same phrase set, slop=2
@@ -109,6 +108,15 @@ export function detectSearchType(query) {
 // "Jason Priem" hits. Step 3 dropped middles AND substituted the first
 // with its initial; step 2 needs the full-first / dropped-middles variant
 // to keep the higher-specificity tier in the result set.
+//
+// The comma-reversed form moved from step 2 into step 1 (oxjob #2962,
+// 2026-12-04). It is the same name in catalogue order ("Priem, Jason"),
+// not a widening, and a phrase search for "jason priem" does not match
+// a "Priem, Jason" byline. With it at step 2, a typed name whose step 1
+// already reached COUNT_THRESHOLD (a namesake with many works) never
+// searched the catalogue form at all, so the owner's own "Family, Given"
+// works never came back. For a 2-token name step 2 now equals step 1
+// and the ladder skips it.
 export function buildLadderFilterValue(tokens, step) {
   if (!tokens.length) return null;
   const phrases = [];
@@ -122,11 +130,15 @@ export function buildLadderFilterValue(tokens, step) {
 
   push(tokens.join(' '));
 
+  if (tokens.length >= 2) {
+    const last = tokens[tokens.length - 1];
+    const rest = tokens.slice(0, -1);
+    push([last, ...rest].join(' '));
+  }
+
   if (step >= 2 && tokens.length >= 2) {
     const last = tokens[tokens.length - 1];
     const first = tokens[0];
-    const rest = tokens.slice(0, -1);
-    push([last, ...rest].join(' '));
     // Drop-middles: <first> <last> + reverse. Only meaningful when
     // there ARE middles to drop (≥3 tokens); for 2-token names the
     // typed phrase already IS <first> <last>.
@@ -259,6 +271,30 @@ export function isAlreadyOnProfile(work, authorShortId) {
   });
 }
 
+// True if the authorship sits on an author profile other than the
+// owner's. A seat on no profile, or on the owner's own, is false. Drives
+// the name-query sort's second key (oxjob #2962).
+export function isSeatOnOtherProfile(authorship, authorShortId) {
+  const aid = (authorship?.author?.id || '')
+    .replace('https://openalex.org/', '')
+    .toUpperCase();
+  if (!aid) return false;
+  return aid !== (authorShortId || '').toUpperCase();
+}
+
+// Keep the first row for each work id, in order. The pre-fetch pages
+// overlap the leg's page 1, which was fetched on its own (oxjob #2962).
+export function dedupeWorksById(works) {
+  const seen = new Set();
+  const out = [];
+  for (const w of works || []) {
+    if (!w?.id || seen.has(w.id)) continue;
+    seen.add(w.id);
+    out.push(w);
+  }
+  return out;
+}
+
 // Merge name-leg + title-leg results into a single sorted stream.
 // Name rows are deduped first (priority) — if the same work id appears
 // in both legs, the name-source row wins, since the name path went
@@ -292,6 +328,13 @@ export function mergeSortPreflight(nameRows, titleRows, detectedType) {
 //      For title-typed queries: _relevanceScore desc (API relevance)
 //   2. cited_by_count desc     — within a tier, highly-cited rises
 //
+// For name-typed queries a third key sits between the two (oxjob #2962,
+// 2026-12-04): within a match tier, a row whose matched seat is on no
+// author profile (or on the owner's) comes before a row whose seat is on
+// another profile (`_seatOnOtherProfile`). The owner is here to add works
+// that sit on no profile; a busy namesake's works sit on the namesake's
+// profile and used to fill the top of the list.
+//
 // `_alreadyOnProfile` is INTENTIONALLY NOT a sort key — it's a visual
 // flag only (dim + "Already on your profile" badge). This matches
 // Google Scholar UX: already-on-profile rows interleave with not-on-
@@ -304,6 +347,9 @@ export function makeResultComparator(detectedType) {
     if (detectedType === 'author_name') {
       if ((b._fullMatchCount || 0) !== (a._fullMatchCount || 0)) {
         return (b._fullMatchCount || 0) - (a._fullMatchCount || 0);
+      }
+      if (!!a._seatOnOtherProfile !== !!b._seatOnOtherProfile) {
+        return a._seatOnOtherProfile ? 1 : -1;
       }
     } else if ((b._relevanceScore || 0) !== (a._relevanceScore || 0)) {
       return (b._relevanceScore || 0) - (a._relevanceScore || 0);

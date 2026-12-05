@@ -158,14 +158,15 @@
         </div>
 
         <!-- Top-N overshoot hint (oxjob #240 Phase 3.3): a leg overshot
-             MAX_PREFETCH_PER_LEG. Only relevant on the Not-in-profile
+             its pre-fetch cap (NAME_PREFETCH_MAX / TITLE_PREFETCH_MAX;
+             oxjob #2962). Only relevant on the Not-in-profile
              tab — the In-profile tab is read-only review, "try a more
              specific search to find others" doesn't apply there. -->
         <div
           v-if="overshootHint && !hasMore && selectedTab === 'not'"
           class="results-footer-hint text-caption text-medium-emphasis"
         >
-          Showing the top {{ MAX_PREFETCH_PER_LEG }} results. Try a more specific search to find others.
+          Showing the top {{ overshootCap }} results. Try a more specific search to find others.
         </div>
       </div>
     </div>
@@ -207,6 +208,8 @@ import {
   MIN_TITLE_SEARCH_WORDS,
   findMatchedAuthorshipCascade,
   findNameRowMatch,
+  isSeatOnOtherProfile,
+  dedupeWorksById,
 } from './addWorksSearch.helpers.js';
 import { hasNonLatinLetters } from './nameScripts.js';
 
@@ -242,12 +245,27 @@ function workHref(work) {
 }
 
 const PAGE_SIZE = 25;
-// Phase 3 (oxjob #240): pre-fetch all pages of each leg up to this cap,
-// then sort once and paginate client-side. Beyond this point, the
-// common-name / overshoot hints tell the user to refine — more results
-// won't help because they won't scroll past the top of a sorted-by-tier
-// list anyway.
-const MAX_PREFETCH_PER_LEG = 100;
+// Phase 3 (oxjob #240): pre-fetch all pages of each leg up to a cap,
+// then sort once and paginate client-side. Beyond the cap, the
+// common-name / overshoot hints tell the user to refine.
+//
+// The name leg's cap was 100 until oxjob #2962 (2026-12-04): when a
+// namesake with more works shares the name, the first 100 rows by API
+// relevance were nearly all the namesake's, and the owner's own works
+// were never fetched, so no sort could surface them (a claimed profile
+// reached 0 of its 36 works). The name leg now fetches up to 1000 rows
+// (= COMMON_NAME_THRESHOLD, above which the common-name hint shows), and
+// the sort puts seats on no profile first, so the owner still finds them
+// at the top. The title leg is relevance-ranked text search, so it keeps
+// 100. Every search-row request (ladder probes, page 1s, pre-fetch pages)
+// asks for SEARCH_SELECT only: a 200-row page is ~0.57 MB instead of
+// ~2.7 MB with full records, and a 25-row probe ~70 KB instead of ~350 KB.
+const NAME_PREFETCH_MAX = 1000;
+const TITLE_PREFETCH_MAX = 100;
+const PREFETCH_PAGE_SIZE = 200;
+// Every work field this dialog and the add-work payload read.
+const SEARCH_SELECT =
+  'id,display_name,type,publication_year,cited_by_count,relevance_score,primary_location,authorships';
 // Phase 2 ladder: progressively widen the name-search query until the API
 // reports ≥ COUNT_THRESHOLD hits (cap at LADDER_STEPS rungs). Each rung is
 // ONE OR'd-phrase request — see oxjob #240 PLAN.md for the locked spec.
@@ -288,10 +306,12 @@ function logStep(text) {
 // "<typed name> is a very common name" hint shown above results when step 1
 // of the ladder returns > COMMON_NAME_THRESHOLD hits.
 const commonNameHint = ref('');
-// "Showing top 100 — refine for more" — set when either leg's reported
-// total exceeds the MAX_PREFETCH_PER_LEG cap. Mutually-exclusive with
+// "Showing top N — refine for more" — set when either leg's reported
+// total exceeds its pre-fetch cap; `overshootCap` is the N shown (the
+// larger cap among the legs that overshot). Mutually-exclusive with
 // commonNameHint; the template prefers the more-specific common-name hint.
 const overshootHint = ref(false);
+const overshootCap = ref(0);
 
 // Used by transformWork — set inside doSearch before tagging.
 let matchName = '';
@@ -391,6 +411,7 @@ function transformWork(work, source) {
   work._searchSource = source;
   // Phase 3 sort-key tagging
   work._alreadyOnProfile = isAlreadyOnProfile(work, authorShortId);
+  work._seatOnOtherProfile = isSeatOnOtherProfile(a, authorShortId);
   const qTokens = source === 'name'
     ? nameTokens(matchName)
     : nameTokens(props.authorName);
@@ -403,21 +424,24 @@ function transformWorks(rawResults, source) {
   return rawResults.map(w => transformWork(w, source)).filter(Boolean);
 }
 
-// Pre-fetch pages 2..N of a leg, capped at MAX_PREFETCH_PER_LEG total
-// rows. Page 1 is fetched separately (it's the threshold-gate check for
-// the name leg, and the count-discovery hop for the title leg). Failures
-// on individual pages are swallowed — partial results are better than
-// no results, and the leg's "top N" framing already implies some
+// Pre-fetch a leg's rows up to `cap`. Page 1 (PAGE_SIZE rows) is
+// fetched separately (it's the threshold-gate check for the name leg, and
+// the count-discovery hop for the title leg) and passed in; its rows come
+// first. The rest arrive PREFETCH_PAGE_SIZE at a time with SEARCH_SELECT
+// fields only, overlap page 1, and are deduped by work id (oxjob #2962).
+// Failures on individual pages are swallowed — partial results are better
+// than no results, and the leg's "top N" framing already implies some
 // trimming is fine.
-async function fetchRestPages(baseUrl, total) {
-  const desired = Math.min(total, MAX_PREFETCH_PER_LEG);
-  const totalPages = Math.ceil(desired / PAGE_SIZE);
-  if (totalPages <= 1) return [];
+async function fetchLegRows(baseUrl, total, page1Results, cap) {
+  const desired = Math.min(total, cap);
+  if (desired <= page1Results.length) return page1Results;
+  const perPage = Math.min(PREFETCH_PAGE_SIZE, desired);
+  const totalPages = Math.ceil(desired / perPage);
   const requests = [];
-  for (let p = 2; p <= totalPages; p++) {
+  for (let p = 1; p <= totalPages; p++) {
     requests.push(
       axios
-        .get(`${baseUrl}&per_page=${PAGE_SIZE}&page=${p}`)
+        .get(`${baseUrl}&select=${SEARCH_SELECT}&per_page=${perPage}&page=${p}`)
         .then(r => r.data.results || [])
         .catch(e => {
           console.error(`Pre-fetch page ${p} failed for ${baseUrl}:`, e);
@@ -426,7 +450,7 @@ async function fetchRestPages(baseUrl, total) {
     );
   }
   const pages = await Promise.all(requests);
-  return pages.flat();
+  return dedupeWorksById([...page1Results, ...pages.flat()]).slice(0, desired);
 }
 
 async function doSearch() {
@@ -439,6 +463,7 @@ async function doSearch() {
   noMatchInAuthorList.value = false;
   commonNameHint.value = '';
   overshootHint.value = false;
+  overshootCap.value = 0;
   results.value = [];
   visibleCount.value = PAGE_SIZE;
   selectedTab.value = 'not';
@@ -492,8 +517,8 @@ async function doSearch() {
 
     // Text query — Phase 3 (oxjob #240): walk the ladder to PICK the leg
     // URL, then pre-fetch ALL pages of both name + title legs (capped at
-    // MAX_PREFETCH_PER_LEG) in parallel, merge, sort once, and reveal
-    // client-side. URLs no longer carry the
+    // NAME_PREFETCH_MAX / TITLE_PREFETCH_MAX) in parallel, merge, sort
+    // once, and reveal client-side. URLs no longer carry the
     // `authorships.author.id:!<me>` exclusion — already-on-profile rows
     // are kept and sorted to the bottom with a dimmed badge (Google
     // Scholar UX). #187 client name gate still runs first via
@@ -508,7 +533,7 @@ async function doSearch() {
       logStep(`Searching titles for "${query}"`);
       titleLeg.url = `${urlBase.api}/works?filter=title.search:${encodeURIComponent(query)},type:!paratext&include_xpac=true`;
       titlePromise = axios
-        .get(`${titleLeg.url}&per_page=${PAGE_SIZE}&page=1`)
+        .get(`${titleLeg.url}&select=${SEARCH_SELECT}&per_page=${PAGE_SIZE}&page=1`)
         .then(r => ({ ok: true, resp: r }))
         .catch(e => ({ ok: false, error: e }));
     }
@@ -545,7 +570,7 @@ async function doSearch() {
         const url = `${urlBase.api}/works?filter=raw_author_name.search:${encodeURIComponent(filterValue)},type:!paratext&include_xpac=true`;
         let resp;
         try {
-          resp = await axios.get(`${url}&per_page=${PAGE_SIZE}&page=1`);
+          resp = await axios.get(`${url}&select=${SEARCH_SELECT}&per_page=${PAGE_SIZE}&page=1`);
         } catch (e) {
           console.error(`Ladder step ${step} error:`, e);
           continue;
@@ -579,32 +604,29 @@ async function doSearch() {
       }
     }
 
-    // Pre-fetch pages 2..N for both legs in parallel.
+    // Pre-fetch the rest of both legs in parallel.
     const needsPrefetch =
       (nameLeg.url && nameLeg.total > PAGE_SIZE) ||
       (titleLeg.url && titleLeg.total > PAGE_SIZE);
     if (needsPrefetch) logStep('Loading top matches…');
 
-    const [nameRest, titleRest] = await Promise.all([
-      nameLeg.url ? fetchRestPages(nameLeg.url, nameLeg.total) : [],
-      titleLeg.url ? fetchRestPages(titleLeg.url, titleLeg.total) : [],
+    const [nameAll, titleAll] = await Promise.all([
+      nameLeg.url
+        ? fetchLegRows(nameLeg.url, nameLeg.total, nameLeg.page1Results, NAME_PREFETCH_MAX)
+        : [],
+      titleLeg.url
+        ? fetchLegRows(titleLeg.url, titleLeg.total, titleLeg.page1Results, TITLE_PREFETCH_MAX)
+        : [],
     ]);
 
-    const nameRows = transformWorks(
-      [...nameLeg.page1Results, ...nameRest],
-      'name'
-    );
-    const titleRows = transformWorks(
-      [...titleLeg.page1Results, ...titleRest],
-      'title'
-    );
+    const nameRows = transformWorks(nameAll, 'name');
+    const titleRows = transformWorks(titleAll, 'title');
 
-    if (
-      !commonNameHint.value &&
-      (nameLeg.total > MAX_PREFETCH_PER_LEG ||
-        titleLeg.total > MAX_PREFETCH_PER_LEG)
-    ) {
+    const nameOver = !!nameLeg.url && nameLeg.total > NAME_PREFETCH_MAX;
+    const titleOver = !!titleLeg.url && titleLeg.total > TITLE_PREFETCH_MAX;
+    if (!commonNameHint.value && (nameOver || titleOver)) {
       overshootHint.value = true;
+      overshootCap.value = nameOver ? NAME_PREFETCH_MAX : TITLE_PREFETCH_MAX;
     }
 
     results.value = mergeSortPreflight(nameRows, titleRows, detected.type);
@@ -654,6 +676,7 @@ function clearResults() {
   noMatchInAuthorList.value = false;
   commonNameHint.value = '';
   overshootHint.value = false;
+  overshootCap.value = 0;
   visibleCount.value = PAGE_SIZE;
   selectedTab.value = 'not';
   searchLog.value = [];
