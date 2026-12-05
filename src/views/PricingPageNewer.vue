@@ -95,6 +95,10 @@
               You'll be asked for your billing address and (optional) VAT/Tax ID at checkout so
               the invoice can be addressed to your company.
             </p>
+            <p class="text-caption text-medium-emphasis mb-3">
+              Using OpenAlex for a lab, university or company?
+              <a href="#subscriptions" @click="showQuantityDialog = false">Ask about an organization plan</a>.
+            </p>
 
             <v-alert v-if="purchaseError" type="error" variant="tonal" density="compact" class="mb-3">
               {{ purchaseError }}

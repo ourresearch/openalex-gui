@@ -47,6 +47,11 @@
     </SettingsRow>
   </SettingsSection>
 
+  <div v-if="!user.organization_plan" class="mt-6 text-body-2 text-grey-darken-1">
+    Using OpenAlex for a lab, university or company?
+    <router-link to="/pricing#subscriptions">Ask about an organization plan</router-link>.
+  </div>
+
   <div class="mt-6 text-body-2 text-grey-darken-1">
     Learn more about the API in the
     <a href="https://developers.openalex.org" target="_blank" rel="noopener">OpenAlex documentation</a>.
