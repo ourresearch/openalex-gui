@@ -80,7 +80,7 @@ function grantDescriptor({ entity, action, property, entityId, value, previousVa
   let targetRef;
   if (labels.target === 'text') targetRef = { type: 'text', text: value };
   else if (labels.target === 'reported') targetRef = { type: 'text', text: reportedText(value) };
-  else if (!value) targetRef = { type: 'text', text: entity === 'awards' && property === 'funder' ? '(not ours: release)' : '—' };
+  else if (!value || value === 'null') targetRef = { type: 'text', text: entity === 'awards' && property === 'funder' ? '(not ours: release)' : '—' };
   else targetRef = { type: labels.target, id: value };
   return {
     kindLabel: { funder: 'Funder', award: 'Grant', author: 'Author', work: 'Work' }[headerType],

@@ -183,7 +183,7 @@ import FunderPageHeader from '@/components/FunderView/FunderPageHeader.vue';
 import ApiNumber from '@/components/FunderView/ApiNumber.vue';
 import FunderAutocomplete from '@/components/Grants/FunderAutocomplete.vue';
 import { useFunderContext } from '@/grantCuration/useFunderContext';
-import { listCurations, postCuration, errorMessage } from '@/grantCuration/usersApi';
+import { listCurations, postCuration, getVariantCheck, errorMessage } from '@/grantCuration/usersApi';
 import { latestBySlot } from '@/grantCuration/curationState';
 import { countOf, serpRoute } from '@/grantCuration/publicApi';
 import { shortFunderId, fullId } from '@/grantCuration/ids';
@@ -266,14 +266,12 @@ async function previewVariant() {
     const phrase = encodeURIComponent(`"${text.replace(/"/g, '')}"`);
     const totalFilter = `fulltext.search:${phrase}`;
     const unlinkedFilter = `${totalFilter},funders.id:!${ctx.funderId.value}`;
-    const [total, unlinked, coll] = await Promise.all([
+    const [total, unlinked, collisions] = await Promise.all([
       countOf('works', totalFilter),
       countOf('works', unlinkedFilter),
-      api.get('funders', { search: encodeURIComponent(text), 'per-page': 10, select: 'id,display_name,alternate_titles' }).catch(() => null),
+      // users-api checks other funders' names in the API and the variants other funders have curated.
+      getVariantCheck(ctx.funderId.value, text).catch(() => []),
     ]);
-    const lower = text.toLowerCase();
-    const collisions = (coll?.results || []).filter((f) => shortFunderId(f.id) !== ctx.funderId.value
-      && [f.display_name, ...(f.alternate_titles || [])].some((n) => String(n || '').toLowerCase() === lower));
     preview.value = { text, total: total.count, totalApi: total.url, totalFilter, unlinked: unlinked.count, unlinkedApi: unlinked.url, unlinkedFilter, collisions };
   } finally {
     previewing.value = false;

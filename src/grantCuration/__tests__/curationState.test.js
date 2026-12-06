@@ -37,6 +37,7 @@ describe('curationState (oxjob #3033)', () => {
     const v = reportedAwardValue({ funder: 'https://openalex.org/F1', number: ' AB-1 ', title: 'T' });
     expect(v).toBe('{"funder":"https://openalex.org/F1","number":"AB-1","title":"T"}');
     expect(parseReportedAward(v).number).toBe('AB-1');
+    expect(reportedAwardValue({ funder: 'https://openalex.org/F1', number: 'AB-1', title: ' ' })).toBe('{"funder":"https://openalex.org/F1","number":"AB-1"}');
     expect(parseReportedAward('not json')).toBeNull();
   });
 });

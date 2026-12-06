@@ -20,16 +20,19 @@
         </div>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>Grant</th><th class="num">Investigators</th><th class="num">Claimed</th><th>Reviewed this year</th><th class="num">Confirmed</th><th class="num">Removed</th><th class="num">Added</th></tr></thead>
+            <thead><tr><th>Grant</th><th>Lead investigator</th><th>Profile claimed</th><th>Reviewed this year</th><th class="num">Confirmed</th><th class="num">Removed</th><th class="num">Added</th></tr></thead>
             <tbody>
               <tr v-for="b in byAward" :key="b.award">
                 <td class="c-grant">
                   <router-link :to="`/awards/${shortAwardId(b.award)}`">{{ b.title || b.funder_award_id || shortAwardId(b.award) }}</router-link>
                   <div class="text-caption text-medium-emphasis mono">{{ b.funder_award_id }}</div>
                 </td>
-                <td class="num">{{ b.investigators ?? '—' }}</td>
-                <td class="num">{{ b.claimed ?? '—' }}</td>
-                <td>{{ b.reviewed_this_year ? `Yes${b.last_reviewed ? `, ${b.last_reviewed}` : ''}` : 'No' }}</td>
+                <td>
+                  <router-link v-if="b.author_id" :to="`/authors/${shortAuthorId(b.author_id)}`">{{ b.investigator_name || shortAuthorId(b.author_id) }}</router-link>
+                  <span v-else>{{ b.investigator_name || '—' }}</span>
+                </td>
+                <td>{{ b.claimed ? 'Yes' : 'No' }}</td>
+                <td>{{ b.reviewed_this_year ? 'Yes' : 'No' }}</td>
                 <td class="num">{{ b.confirmations ?? 0 }}</td>
                 <td class="num">{{ b.rejections ?? 0 }}</td>
                 <td class="num">{{ b.additions ?? 0 }}</td>
@@ -45,16 +48,11 @@
           <span class="fv-h">Who hasn't reported</span>
           <v-spacer />
           <csv-button :rows="data.not_reported || []" :columns="NOT_REPORTED_COLUMNS" :filename="`not-reported-${F}.csv`" />
-          <v-tooltip :text="data.reminders_enabled ? 'Email a reminder through OpenAlex' : 'Coming soon: reminders sent through OpenAlex'" location="top">
-            <template #activator="{ props: tp }">
-              <span v-bind="tp">
-                <v-btn size="small" variant="flat" color="primary" prepend-icon="mdi-email-outline" class="text-none ml-2"
-                       :disabled="!data.reminders_enabled || !selected.length" :loading="sending" @click="remind">
-                  Send reminders{{ data.reminders_enabled ? '' : ' (coming soon)' }}
-                </v-btn>
-              </span>
-            </template>
-          </v-tooltip>
+          <v-btn size="small" variant="outlined" class="text-none ml-2" :loading="sending" @click="remind">
+            {{ data.reminders_enabled ? 'Send reminders' : 'Who would get a reminder?' }}
+          </v-btn>
+          <v-btn v-if="!data.reminders_enabled" size="small" variant="flat" color="primary" prepend-icon="mdi-email-outline"
+                 class="text-none ml-2" disabled>Send reminders (coming soon)</v-btn>
         </div>
         <div v-for="n in data.not_reported || []" :key="`${n.award}-${n.investigator_name}`" class="nr-row">
           <v-checkbox v-if="data.reminders_enabled" v-model="selected" :value="n" hide-details density="compact" class="flex-grow-0" />
@@ -66,8 +64,13 @@
           </div>
         </div>
         <div v-if="!(data.not_reported || []).length" class="text-body-2 text-medium-emphasis">Everyone has reported.</div>
+        <v-alert v-if="reminderNote" type="info" variant="tonal" density="compact" class="mt-2">{{ reminderNote }}</v-alert>
       </div>
-      <div class="text-caption text-medium-emphasis mt-2">Updated {{ data.generated_at ? new Date(data.generated_at).toLocaleString() : 'nightly' }}. Private to your organization.</div>
+      <div class="text-caption text-medium-emphasis mt-2">
+        Updated {{ updatedAt ? new Date(updatedAt).toLocaleString() : 'daily' }}<span v-if="data.complete === false">, from
+        {{ (data.awards_read || 0).toLocaleString() }} of {{ (data.awards_total || 0).toLocaleString() }} grants so far</span>.
+        Private to your organization.
+      </div>
     </template>
   </div>
 </template>
@@ -94,10 +97,12 @@ const error = ref('');
 const selected = ref([]);
 const sending = ref(false);
 const byAward = computed(() => data.value?.by_award || []);
+const updatedAt = computed(() => data.value?.generated_at || data.value?.computed_at || null);
+const reminderNote = ref('');
 const AWARD_COLUMNS = [
   { key: 'award', label: 'openalex_id' }, { key: 'funder_award_id', label: 'grant_number' }, { key: 'title', label: 'title' },
-  { key: 'investigators', label: 'investigators' }, { key: 'claimed', label: 'claimed' }, { key: 'reviewed_this_year', label: 'reviewed_this_year' },
-  { key: 'last_reviewed', label: 'last_reviewed' }, { key: 'confirmations', label: 'confirmed' }, { key: 'rejections', label: 'removed' },
+  { key: 'investigator_name', label: 'lead_investigator' }, { key: 'author_id', label: 'lead_author_id' }, { key: 'claimed', label: 'claimed' },
+  { key: 'reviewed_this_year', label: 'reviewed_this_year' }, { key: 'confirmations', label: 'confirmed' }, { key: 'rejections', label: 'removed' },
   { key: 'additions', label: 'added' },
 ];
 const NOT_REPORTED_COLUMNS = [
@@ -119,11 +124,15 @@ async function load() {
     loading.value = false;
   }
 }
+// POST /funders/F/reminders {awards?}: while sending is off, users-api answers with who they would go to.
 async function remind() {
   sending.value = true;
   try {
-    await sendReminders(F.value, { recipients: selected.value.map((n) => ({ award: n.award, author_id: n.author_id })) });
-    store.commit('snackbar', 'Reminders sent.');
+    const body = selected.value.length ? { awards: [...new Set(selected.value.map((n) => n.award))] } : {};
+    const r = await sendReminders(F.value, body);
+    reminderNote.value = r?.enabled === false
+      ? `${r.count} ${r.count === 1 ? 'awardee has' : 'awardees have'} an OpenAlex account and would get a reminder. Sending is off for now.`
+      : 'Reminders sent.';
     selected.value = [];
   } catch (e) {
     store.commit('snackbar', errorMessage(e));

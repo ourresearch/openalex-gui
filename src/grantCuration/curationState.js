@@ -82,7 +82,11 @@ export function parseReportedAward(value) {
   }
 }
 
-// Keys in a fixed order, so the same grant always serializes to the same text (the slot's value).
+// The text users-api stores (canonical JSON: sorted keys, no spaces, no empty title), so the same grant is always
+// the same slot value.
 export function reportedAwardValue({ funder, number, title }) {
-  return JSON.stringify({ funder, number: String(number || '').trim(), title: String(title || '').trim() });
+  const v = { funder, number: String(number || '').trim() };
+  const t = String(title || '').trim();
+  if (t) v.title = t;
+  return JSON.stringify(v);
 }

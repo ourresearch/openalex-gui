@@ -107,9 +107,9 @@
           </div>
           <div v-for="s in suggested" :key="s.award" class="claim-row">
             <div class="flex-grow-1 min-w-0">
-              <router-link :to="`/awards/${shortAwardId(s.award)}`" class="font-weight-medium">{{ s.title || s.funder_award_id }}</router-link>
+              <router-link :to="`/awards/${shortAwardId(s.award)}`" class="font-weight-medium">{{ s.title || s.number }}</router-link>
               <div class="text-caption text-medium-emphasis">
-                <span class="mono">{{ s.funder_award_id }}</span> · now under {{ s.current_funder_name || shortFunderId(s.current_funder) || 'no funder' }}
+                <span class="mono">{{ s.number }}</span> · {{ s.currentFunder ? `now under ${s.currentFunderName || shortFunderId(s.currentFunder)}` : 'no funder yet' }}
                 <span v-if="s.reason"> · {{ s.reason }}</span>
               </div>
             </div>
@@ -120,8 +120,11 @@
             <div class="font-weight-medium">Unresolved numbers that mention you</div>
             <div v-for="u in unresolved" :key="u.number" class="text-medium-emphasis">
               <span class="mono">{{ u.number }}</span> · in {{ u.works }} {{ u.works === 1 ? 'work' : 'works' }}
-              <router-link v-if="u.example_work" :to="`/works/${String(u.example_work).split('/').pop()}`" class="ml-1">example</router-link>
+              <router-link v-if="u.exampleWork" :to="`/works/${String(u.exampleWork).split('/').pop()}`" class="ml-1">example</router-link>
             </div>
+          </div>
+          <div v-if="inbox && inbox.walden_exports_available === false" class="text-caption text-medium-emphasis mt-2">
+            Suggestions come from our nightly export, which hasn't run for you yet.
           </div>
         </v-card>
 
@@ -173,6 +176,7 @@ import GrantFactsEditor from '@/components/Grants/GrantFactsEditor.vue';
 import { useFunderContext } from '@/grantCuration/useFunderContext';
 import { listCurations, postCuration, getFunderInbox, errorMessage } from '@/grantCuration/usersApi';
 import { openChangesBySlot } from '@/grantCuration/curationState';
+import { suggestion, unresolvedNumber } from '@/grantCuration/inboxItems';
 import { apiQueryUrl, serpRoute, fmt } from '@/grantCuration/publicApi';
 import { shortAwardId, shortAuthorId, shortFunderId, fullId } from '@/grantCuration/ids';
 import { grantDates, grantAmount } from '@/views/Settings/grantFormat';
@@ -260,7 +264,8 @@ function stateOf(g) {
   const out = { released: false, mergeInto: null, facts: [] };
   Object.values(open.value).forEach((c) => {
     if (c.row.entity_id !== id) return;
-    if (c.row.property === 'funder') out.released = !c.value;
+    // users-api stores a release ("not ours") as the text 'null'.
+    if (c.row.property === 'funder') out.released = !c.value || c.value === 'null';
     else if (c.row.property === 'merge_into') out.mergeInto = c.value;
     else out.facts.push(c.row.property.replace(/_/g, ' '));
   });
@@ -327,8 +332,11 @@ async function loadInbox() {
     inboxLoading.value = false;
   }
 }
-const suggested = computed(() => inbox.value?.suggested_claims || []);
-const unresolved = computed(() => inbox.value?.unresolved_numbers || []);
+const suggested = computed(() => (inbox.value?.suggested_claims || []).map(suggestion).filter((s) => s.award));
+const unresolved = computed(() => [
+  ...(inbox.value?.unresolved_numbers || []).map(unresolvedNumber),
+  ...(inbox.value?.suggested_claims || []).filter((s) => !s.award).map((s) => unresolvedNumber({ number: s.number, works_count: s.works_count })),
+]);
 
 const CSV_COLUMNS = [
   { key: 'id', label: 'openalex_id' }, { key: 'funder_award_id', label: 'grant_number' }, { key: 'display_name', label: 'title' },

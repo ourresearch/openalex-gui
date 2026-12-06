@@ -60,7 +60,7 @@
             A CSV with one link per row: a <b>DOI</b> or <b>PMID</b>, your <b>grant number</b> (leave it empty to link only
             your funder), and <b>add</b> or <b>remove</b>. We show what matched before anything is saved.
           </div>
-          <div class="text-caption text-medium-emphasis mb-3 mono">doi,grant_number,action<br>10.1234/abcd.5678,ABC-2024-001,add</div>
+          <div class="text-caption text-medium-emphasis mb-3 mono">doi,funder_award_id,action<br>10.1234/abcd.5678,ABC-2024-001,add</div>
           <div class="add-row">
             <v-file-input v-model="bulkFile" accept=".csv,text/csv" label="Links file (CSV)" variant="outlined" density="compact" hide-details
                           prepend-icon="" prepend-inner-icon="mdi-paperclip" />
@@ -70,16 +70,23 @@
 
         <v-card v-if="bulk" variant="outlined" class="rounded-o pa-4 mb-4 bg-white">
           <div class="font-weight-bold mb-2">What we found in {{ bulk.filename || 'your file' }}</div>
+          <v-alert v-if="bulk.preview?.complete === false" type="info" variant="tonal" density="compact" class="mb-3">
+            Matching your rows to works and grants in OpenAlex ({{ bulk.preview.pending }} left)…
+          </v-alert>
           <div class="tiles mb-3">
-            <stat-tile label="Links to add or remove" :value="bulk.preview?.counts?.new ?? null" />
-            <stat-tile label="Already as you say" :value="bulk.preview?.counts?.updates ?? null" />
+            <stat-tile label="Links to add" :value="bulk.preview?.counts?.new ?? null" />
+            <stat-tile label="Links to remove" :value="bulk.preview?.counts?.updates ?? null" />
             <stat-tile label="Repeated rows" :value="bulk.preview?.counts?.duplicates ?? null" />
             <stat-tile label="Rows we couldn't match" :value="bulk.preview?.counts?.unreadable ?? null" />
+          </div>
+          <div v-if="bulk.preview?.unreadable_rows?.length" class="text-body-2 text-medium-emphasis mb-3">
+            <div v-for="u in bulk.preview.unreadable_rows.slice(0, 5)" :key="u.row">Row {{ u.row }}: {{ u.reason }}</div>
           </div>
           <v-alert v-if="(bulk.rows || 0) >= 500" type="info" variant="tonal" density="compact" class="mb-3">
             Large files go on the OpenAlex staff watch list after they're saved. Nothing is held back.
           </v-alert>
-          <agree-box v-if="bulk.status === 'scanned'" :loading="agreeing" kind="links" @agree="agreeBulk" />
+          <agree-box v-if="bulk.status === 'scanned' && bulk.preview?.complete !== false" :loading="agreeing" kind="links" @agree="agreeBulk" />
+          <div v-else-if="bulk.status === 'scanned'" class="text-body-2 text-medium-emphasis">You can save once every row is checked.</div>
           <v-alert v-else type="success" variant="tonal" density="compact">Saved: the links apply the next night.</v-alert>
         </v-card>
 
@@ -123,7 +130,7 @@ import AgreeBox from '@/components/FunderView/AgreeBox.vue';
 import UploadStatusList from '@/components/FunderView/UploadStatusList.vue';
 import { useFunderContext } from '@/grantCuration/useFunderContext';
 import { useFundingCurations } from '@/composables/useFundingCurations';
-import { listCurations, createFunderUpload, agreeFunderUpload, errorMessage } from '@/grantCuration/usersApi';
+import { listCurations, createFunderUpload, agreeFunderUpload, waitForUploadChecks, errorMessage } from '@/grantCuration/usersApi';
 import { shortAwardId, shortWorkId } from '@/grantCuration/ids';
 import { statusMeta, formatRelativeDate } from '@/composables/useCurationDescriptor';
 
@@ -220,6 +227,7 @@ async function uploadBulk() {
     bulk.value = await createFunderUpload({ file: bulkFileObj.value, kind: 'links', funder: ctx.funderFull.value });
     bulk.value.filename = bulk.value.filename || bulkFileObj.value?.name;
     statusTick.value += 1;
+    waitForUploadChecks(bulk.value, (u) => { if (u.id === bulk.value?.id) bulk.value = { ...bulk.value, ...u }; }).catch(() => {});
   } catch (e) {
     store.commit('snackbar', errorMessage(e, "Couldn't read that file."));
   } finally {

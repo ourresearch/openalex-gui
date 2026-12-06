@@ -45,7 +45,10 @@
               </span>
               <span v-if="!ourAwards(w).length" class="text-medium-emphasis">none</span>
             </td>
-            <td class="nowrap">{{ sourceLabel(sources[shortWorkId(w.id)]) }}</td>
+            <td class="nowrap">
+              <template v-if="sources[shortWorkId(w.id)]">{{ sources[shortWorkId(w.id)] }}</template>
+              <a v-else href="#" class="text-caption" @click.prevent="loadSource(w)">{{ loadingSource === w.id ? 'Looking…' : 'Show' }}</a>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -82,9 +85,13 @@ const props = defineProps({ ctx: { type: Object, required: true } });
 const F = computed(() => props.ctx.funderId.value);
 const PER_PAGE = 50;
 const SELECT = 'id,display_name,publication_year,publication_date,type,open_access,best_oa_location,primary_location,awards';
+// walden's link sources (work_funding_links.source); unknown ones show as written.
 const SOURCE_LABELS = {
-  funder_data: 'Your data', funder_upload: 'Your upload', funder_curation: 'Added by you', publisher_metadata: 'Publisher metadata',
-  crossref: 'Publisher metadata', acknowledgement_text: 'Acknowledgement text', europe_pmc: 'Europe PMC', researcher: 'Confirmed by researcher',
+  funder_data: 'Your data', funder_upload: 'Your upload', funder_curation: 'Added by you', curation: 'A curation',
+  publisher_metadata: 'Publisher metadata', crossref: 'Publisher metadata', crossref_work_funders: 'Publisher metadata',
+  'crossref_work.grants': 'Grant DOI', datacite_work_funders: 'DataCite metadata', europepmc_work_funders: 'Europe PMC',
+  pubmed_work_funders: 'PubMed', acknowledgement_text: 'Acknowledgement text', europe_pmc: 'Europe PMC',
+  researcher: 'Confirmed by researcher',
 };
 const sourceLabel = (s) => (s ? SOURCE_LABELS[s] || s.replace(/_/g, ' ') : '—');
 
@@ -160,7 +167,6 @@ async function load() {
     loading.value = false;
   }
   loadEnds();
-  loadSources();
 }
 function reload() { page.value = 1; load(); }
 
@@ -176,16 +182,19 @@ async function loadEnds() {
   awardEnds.value = next;
 }
 
-async function loadSources() {
-  const ids = works.value.map((w) => shortWorkId(w.id)).filter((id) => !(id in sources.value));
-  if (!ids.length) return;
+// How a work's links to this funder were found: one users-api read per work, on request (walden's private export).
+const loadingSource = ref(null);
+async function loadSource(w) {
+  loadingSource.value = w.id;
+  const key = shortWorkId(w.id);
   try {
-    const r = await getLinkSources(F.value, { work: ids.join(',') });
-    const next = { ...sources.value };
-    (r?.results || r || []).forEach((x) => { if (x.work) next[shortWorkId(x.work)] = x.source; });
-    sources.value = next;
+    const r = await getLinkSources(F.value, { work: key });
+    const labels = [...new Set((r?.results || []).map((x) => sourceLabel(x.source)))];
+    sources.value = { ...sources.value, [key]: labels.length ? labels.join(', ') : (r?.available === false ? 'Not exported yet' : '—') };
   } catch {
-    // Private provenance isn't available: the column shows —.
+    sources.value = { ...sources.value, [key]: '—' };
+  } finally {
+    loadingSource.value = null;
   }
 }
 
@@ -195,7 +204,7 @@ const CSV_COLUMNS = [
   { key: 'grants', label: 'your_grants' }, { key: 'source', label: 'how_found' },
 ];
 const csvRows = computed(() => shownWorks.value.map((w) => ({ ...w, grants: ourAwards(w).map((a) => a.funder_award_id).join('; '),
-  source: sourceLabel(sources.value[shortWorkId(w.id)]) })));
+  source: sources.value[shortWorkId(w.id)] || '' })));
 
 watch(F, () => { loadCounts(); reload(); }, { immediate: true });
 </script>

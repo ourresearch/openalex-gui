@@ -11,8 +11,8 @@
           <div class="flex-grow-1 min-w-0 text-body-2">
             <span class="mono">{{ w.parsed.number }}</span><span v-if="w.parsed.title"> · {{ w.parsed.title }}</span>
             <div class="text-caption text-medium-emphasis">
-              Added by <router-link v-if="w.entity_id" :to="`/authors/${shortAuthorId(w.entity_id)}`">{{ w.by || 'a researcher' }}</router-link>
-              · {{ formatRelativeDate(w.at) }}
+              Added by <router-link v-if="w.entity_id" :to="`/authors/${shortAuthorId(w.entity_id)}`">the researcher</router-link>
+              · {{ formatRelativeDate(rowDate(w)) }}
             </div>
           </div>
           <template v-if="decided[w.value]"><v-chip size="small" variant="outlined" :color="decided[w.value] === 'add' ? 'success' : undefined">{{ decided[w.value] === 'add' ? 'Confirmed' : 'Marked not ours' }}</v-chip></template>
@@ -28,59 +28,67 @@
         <div v-for="c in inbox.claims_by_others || []" :key="c.curation_id || c.entity_id" class="ib-row">
           <div class="flex-grow-1 min-w-0 text-body-2">
             <router-link :to="`/awards/${shortAwardId(c.entity_id)}`" class="mono">{{ c.funder_award_id || shortAwardId(c.entity_id) }}</router-link>
-            claimed by <router-link v-if="c.value" :to="`/funders/${shortFunderId(c.value)}`">{{ c.claimant_name || shortFunderId(c.value) }}</router-link>
-            <span class="text-medium-emphasis"> · {{ formatRelativeDate(c.at) }}</span>
+            claimed by <router-link v-if="c.value" :to="`/funders/${shortFunderId(c.value)}`">{{ c.by_funder || c.claimant_name || shortFunderId(c.value) }}</router-link>
+            <span class="text-medium-emphasis"> · {{ formatRelativeDate(rowDate(c)) }}</span>
           </div>
           <v-btn size="small" variant="outlined" :loading="busy === c.entity_id" @click="claimBack(c)">Claim it back</v-btn>
         </div>
       </inbox-section>
 
-      <inbox-section title="Suggested grants to claim" :count="(inbox.suggested_claims || []).length"
+      <div v-if="inbox.walden_exports_available === false" class="text-caption text-medium-emphasis mb-2">
+        Suggested claims and unresolved numbers come from our nightly export, which hasn't run for you yet.
+      </div>
+      <inbox-section title="Suggested grants to claim" :count="suggestions.length"
                      hint="Grants filed under another funder, or numbers we couldn't resolve, that fit your formats or names.">
-        <div v-for="s in inbox.suggested_claims || []" :key="s.award" class="ib-row">
+        <div v-for="s in suggestions" :key="s.award || s.number" class="ib-row">
           <div class="flex-grow-1 min-w-0 text-body-2">
-            <router-link :to="`/awards/${shortAwardId(s.award)}`">{{ s.title || s.funder_award_id }}</router-link>
-            <div class="text-caption text-medium-emphasis"><span class="mono">{{ s.funder_award_id }}</span> · now under {{ s.current_funder_name || 'another funder' }}</div>
+            <router-link v-if="s.award" :to="`/awards/${shortAwardId(s.award)}`">{{ s.title || s.number }}</router-link>
+            <span v-else class="mono">{{ s.number }}</span>
+            <div class="text-caption text-medium-emphasis">
+              <span v-if="s.award" class="mono">{{ s.number }} · </span>{{ s.award ? (s.currentFunder ? `now under ${s.currentFunderName || shortFunderId(s.currentFunder)}` : 'no funder yet') : `unresolved, in ${s.worksCount || 0} works` }}
+              · {{ s.reason }}
+            </div>
           </div>
-          <v-btn size="small" variant="flat" color="primary" to="/settings/funder-grants?tab=claim">Review</v-btn>
+          <v-btn v-if="s.award" size="small" variant="flat" color="primary" to="/settings/funder-grants?tab=claim">Review</v-btn>
         </div>
       </inbox-section>
 
-      <inbox-section title="Unresolved grant numbers that mention you" :count="(inbox.unresolved_numbers || []).length"
+      <inbox-section title="Unresolved grant numbers that mention you" :count="unresolved.length"
                      hint="Numbers in funding statements that name you but match none of your grants.">
-        <div v-for="u in inbox.unresolved_numbers || []" :key="u.number" class="ib-row text-body-2">
+        <div v-for="u in unresolved" :key="u.number" class="ib-row text-body-2">
           <span class="mono">{{ u.number }}</span>
           <span class="text-medium-emphasis">· in {{ u.works }} {{ u.works === 1 ? 'work' : 'works' }}</span>
-          <router-link v-if="u.example_work" :to="`/works/${shortWorkId(u.example_work)}`">example</router-link>
+          <router-link v-if="u.exampleWork" :to="`/works/${shortWorkId(u.exampleWork)}`">example</router-link>
         </div>
       </inbox-section>
 
-      <inbox-section title="Links a researcher changed after you" :count="(inbox.links_changed_after_you || []).length"
+      <inbox-section title="Links someone changed after you" :count="changedAfter.length"
                      hint="The latest change wins. If you disagree, change it back on the Links page; the researcher sees it too.">
-        <div v-for="l in inbox.links_changed_after_you || []" :key="`${l.work}-${l.award}`" class="ib-row text-body-2">
+        <div v-for="l in changedAfter" :key="l.key" class="ib-row text-body-2">
           <div class="flex-grow-1 min-w-0">
-            You {{ l.your_action === 'add' ? 'linked' : 'unlinked' }}
+            {{ l.who }} {{ l.action === 'add' ? 'added' : 'removed' }} the link between
             <router-link :to="`/works/${shortWorkId(l.work)}`">{{ shortWorkId(l.work) }}</router-link>
-            {{ l.your_action === 'add' ? 'to' : 'from' }} <span class="mono">{{ l.funder_award_id || shortAwardId(l.award) }}</span>;
-            {{ l.by || 'a researcher' }} {{ l.their_action === 'add' ? 'linked it again' : 'removed it' }} {{ formatRelativeDate(l.at) }}.
+            and
+            <router-link :to="l.value.includes('/G') ? `/awards/${shortAwardId(l.value)}` : `/funders/${shortFunderId(l.value)}`" class="mono">{{ String(l.value).split('/').pop() }}</router-link>
+            after you {{ l.action === 'add' ? 'removed it' : 'added it' }} · {{ formatRelativeDate(l.date) }}.
           </div>
         </div>
       </inbox-section>
 
       <inbox-section title="Your claims" :count="(inbox.your_claims || []).length">
-        <div v-for="c in inbox.your_claims || []" :key="c.curation_id" class="ib-row text-body-2">
+        <div v-for="c in inbox.your_claims || []" :key="c.id || c.curation_id" class="ib-row text-body-2">
           <router-link :to="`/awards/${shortAwardId(c.entity_id)}`" class="mono">{{ shortAwardId(c.entity_id) }}</router-link>
-          <span class="text-medium-emphasis">· {{ c.status || 'pending' }} · {{ formatRelativeDate(c.at) }}</span>
+          <span class="text-medium-emphasis">· {{ c.value === 'null' ? 'released' : 'claimed' }} · {{ c.status || 'pending' }} · {{ formatRelativeDate(rowDate(c)) }}</span>
         </div>
       </inbox-section>
 
-      <inbox-section title="What happened to your changes" :count="(inbox.receipts || []).length"
+      <inbox-section title="What happened to your changes" :count="receipts.length"
                      hint="The nightly run's receipt for each of your curations and uploads.">
-        <div v-for="r in inbox.receipts || []" :key="r.curation_id || r.upload_id" class="ib-row text-body-2">
+        <div v-for="r in receipts" :key="r.key" class="ib-row text-body-2">
           <v-chip size="x-small" variant="tonal" :color="r.outcome === 'rejected' ? 'error' : (r.outcome === 'held_unchecked' ? 'warning' : 'success')">{{ r.outcome }}</v-chip>
-          <span>{{ r.property ? r.property.replace(/_/g, ' ') : 'upload' }} on <span class="mono">{{ String(r.entity_id || r.upload_id || '').split('/').pop() }}</span></span>
+          <span>{{ r.property ? r.property.replace(/_/g, ' ') : 'upload' }} on <span class="mono">{{ String(r.entityId || '').split('/').pop() }}</span></span>
           <span v-if="r.reason" class="text-medium-emphasis">· {{ r.reason }}</span>
-          <span class="text-medium-emphasis">· {{ r.run_date }}</span>
+          <span v-if="r.date" class="text-medium-emphasis">· {{ formatRelativeDate(r.date) }}</span>
         </div>
       </inbox-section>
     </template>
@@ -95,6 +103,7 @@ import { ref, computed, watch, h, defineComponent } from 'vue';
 import { useStore } from 'vuex';
 import { getFunderInbox, postCuration, errorMessage } from '@/grantCuration/usersApi';
 import { parseReportedAward } from '@/grantCuration/curationState';
+import { suggestion, unresolvedNumber, rowDate, receipt } from '@/grantCuration/inboxItems';
 import { shortAwardId, shortAuthorId, shortFunderId, shortWorkId } from '@/grantCuration/ids';
 import { formatRelativeDate } from '@/composables/useCurationDescriptor';
 
@@ -120,6 +129,14 @@ const InboxSection = defineComponent({
 });
 
 const waiting = computed(() => (inbox.value?.reported_awards_waiting || []).map((w) => ({ ...w, parsed: parseReportedAward(w.value) || {} })));
+const suggestions = computed(() => (inbox.value?.suggested_claims || []).map(suggestion));
+const unresolved = computed(() => (inbox.value?.unresolved_numbers || []).map(unresolvedNumber));
+// users-api lists the other person's change (the row), made after one of the org's own on the same link.
+const changedAfter = computed(() => (inbox.value?.links_changed_after_you || []).map((r) => ({
+  key: r.id || `${r.entity_id}-${r.value}`, work: r.work || r.entity_id, value: r.award || r.value || '', action: r.their_action || r.action,
+  who: r.by === 'staff' ? 'OpenAlex staff' : (r.by_funder || (r.by === 'funder' ? 'Another funder' : 'A researcher')), date: rowDate(r),
+})));
+const receipts = computed(() => (inbox.value?.receipts || []).map((r, i) => ({ key: r.id || r.curation_id || i, ...receipt(r) })));
 
 async function load() {
   loading.value = true;
@@ -128,7 +145,7 @@ async function load() {
     inbox.value = await getFunderInbox(F.value);
   } catch (e) {
     inbox.value = null;
-    error.value = e?.response?.status === 404 ? 'Your inbox is built overnight. Check back tomorrow.' : errorMessage(e, "Couldn't load the inbox.");
+    error.value = errorMessage(e, "Couldn't load the inbox.");
   } finally {
     loading.value = false;
   }

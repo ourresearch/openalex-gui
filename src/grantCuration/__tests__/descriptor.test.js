@@ -8,6 +8,7 @@ describe('curation descriptors for grant curation (oxjob #3033)', () => {
     expect(curationDescriptor(row('funders', 'alternate_names', 'add', 'ABC', 'https://openalex.org/F1')).actionLabel).toBe('Add name variant');
     expect(curationDescriptor(row('awards', 'funder', 'replace', 'https://openalex.org/F2', 'https://openalex.org/G1')).targetRef).toEqual({ type: 'funder', id: 'https://openalex.org/F2' });
     expect(curationDescriptor(row('awards', 'funder', 'replace', '', 'https://openalex.org/G1')).targetRef.text).toMatch(/release/);
+    expect(curationDescriptor(row('awards', 'funder', 'replace', 'null', 'https://openalex.org/G1')).targetRef.text).toMatch(/release/);
     expect(curationDescriptor(row('awards', 'amount', 'replace', '1000', 'https://openalex.org/G1')).actionLabel).toBe('Set amount');
     expect(curationDescriptor(row('authors', 'awards', 'remove', 'https://openalex.org/G1', 'https://openalex.org/A1')).actionLabel).toBe('Remove from grant');
     expect(curationDescriptor(row('works', 'awards', 'add', 'https://openalex.org/G1', 'https://openalex.org/W1')).targetRef.type).toBe('award');

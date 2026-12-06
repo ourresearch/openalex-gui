@@ -78,10 +78,16 @@
         <div v-if="!dupFunders.length" class="text-body-2 text-medium-emphasis">None found.</div>
       </div>
       <div class="issue">
-        <div class="issue-head">Likely duplicate grants <span class="issue-n">{{ dupGrants.length }}</span></div>
-        <div v-for="d in dupGrants.slice(0, 10)" :key="d.number" class="text-body-2">
-          <span class="mono">{{ d.number }}</span> ·
-          <router-link :to="serpRoute('awards', `funder.id:${F},funder_award_id:${encodeURIComponent(d.number)}`)">{{ d.count }} records</router-link>
+        <div class="issue-head">Likely duplicate grants <span class="issue-n">{{ dupGrantsCount }}</span></div>
+        <div v-for="d in dupGrants.slice(0, 10)" :key="d.key" class="text-body-2">
+          <template v-if="d.number">
+            <span class="mono">{{ d.number }}</span> ·
+            <router-link :to="serpRoute('awards', `funder.id:${F},funder_award_id:${encodeURIComponent(d.number)}`)">{{ d.count }} records</router-link>
+          </template>
+          <template v-else>
+            {{ d.reason }}:
+            <router-link v-for="g in d.awards" :key="g" :to="`/awards/${shortAwardId(g)}`" class="mono mr-1">{{ shortAwardId(g) }}</router-link>
+          </template>
           <router-link v-if="curator" :to="fixLink('grants')" class="fix ml-2">fix this</router-link>
         </div>
         <div v-if="!dupGrants.length" class="text-body-2 text-medium-emphasis">None found{{ exportData ? '' : ` in the ${fmt(dupSample)} most recent grants` }}.</div>
@@ -109,7 +115,7 @@ import StatTile from '@/components/FunderView/StatTile.vue';
 import ApiNumber from '@/components/FunderView/ApiNumber.vue';
 import { countOf, groupsOf, mapPool, apiQueryUrl, serpRoute, pct, fmt, fmtPct } from '@/grantCuration/publicApi';
 import { getFunderDataHealth } from '@/grantCuration/usersApi';
-import { shortFunderId } from '@/grantCuration/ids';
+import { shortFunderId, shortAwardId } from '@/grantCuration/ids';
 
 defineOptions({ name: 'DataHealthPanel' });
 const props = defineProps({
@@ -121,6 +127,10 @@ const props = defineProps({
 const F = computed(() => props.ctx?.funderId?.value || shortFunderId(props.funderId));
 const curator = computed(() => (props.curator === null ? !!props.ctx : props.curator));
 
+const SOURCE_BUCKETS = {
+  funder_data: "Funder's own data", funder_upload: "Funder's portal upload", researcher: 'Added by researchers',
+  grant_doi: 'Grant DOIs', paper_metadata: 'Publisher and repository funding metadata', aggregator: 'Aggregators',
+};
 const PROVENANCE_LABELS = {
   funder_upload: "Funder's portal upload", researcher: 'Added by researchers', curation: 'Curations',
   crossref_work_funders: 'Publisher funding metadata (Crossref)', 'crossref_work.grants': 'Crossref grant metadata',
@@ -130,15 +140,17 @@ const PROVENANCE_LABELS = {
 const provenanceLabel = (p) => PROVENANCE_LABELS[p] || (/(_opendata|_api|_portal|_data)$/.test(p) ? `Funder's open data (${p})` : p);
 
 // Field completeness: [field, label, public-API filter or null (sampled), fix target].
+// Field completeness: [walden export key, label, public-API filter or null (sampled), fix target]. The keys are the
+// data-health export's (walden funder_exports.FIELDS); the filters are the public API's nearest equivalent.
 const FIELDS = [
   ['title', 'Title', null, 'upload'], ['description', 'Description or abstract', null, 'upload'],
   ['amount', 'Amount', 'amount:!null', 'upload'], ['currency', 'Currency', 'currency:!null', 'upload'],
   ['start_date', 'Start date', 'start_year:!null', 'upload'], ['end_date', 'End date', 'end_year:!null', 'upload'],
   ['funder_scheme', 'Scheme', 'funder_scheme:!null', 'upload'], ['funding_type', 'Funding type', 'funding_type:!null', 'upload'],
   ['lead_investigator', 'Lead investigator', 'lead_investigator.family_name:!null', 'upload'],
-  ['lead_investigator.orcid', 'Lead investigator ORCID', 'lead_investigator.orcid:!null', 'upload'],
-  ['lead_investigator.author', 'Lead investigator linked to a profile', 'lead_investigator.author.id:!null', 'grants'],
-  ['institution', 'Institution', 'institution_awarded.id:!null', 'upload'], ['institution.ror', 'Institution ROR ID', 'institution_awarded.ror:!null', 'upload'],
+  ['investigator_orcid', 'Investigator ORCID', 'lead_investigator.orcid:!null', 'upload'],
+  ['investigator_author', 'Investigator linked to a profile', 'lead_investigator.author.id:!null', 'grants'],
+  ['institution', 'Institution', 'institution_awarded.id:!null', 'upload'], ['institution_ror', 'Institution ROR ID', 'institution_awarded.ror:!null', 'upload'],
   ['doi', 'Grant DOI', 'doi:!null', 'upload'], ['landing_page_url', 'Landing page', null, 'upload'],
 ];
 const SAMPLED = { title: (a) => !!a.display_name, description: (a) => !!a.description, landing_page_url: (a) => !!a.landing_page_url };
@@ -158,10 +170,14 @@ const dupGrants = ref([]);
 const dupSample = ref(0);
 const sampleSize = ref(0);
 const linkPct = computed(() => (worksNaming.value.count ? `${pct(worksWithNumber.value.count, worksNaming.value.count)}%` : null));
-const unresolved = computed(() => exportData.value?.unresolved_numbers?.count ?? null);
-const notFitting = computed(() => exportData.value?.numbers_not_fitting_patterns?.count ?? null);
-const exportInfo = computed(() => (exportData.value?.generated_at
-  ? `From our nightly export of ${new Date(exportData.value.generated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, plus live counts from the API.`
+// The export writes counts as numbers ({count} in older drafts).
+const countOfExport = (v) => (v === null || v === undefined ? null : (typeof v === 'object' ? v.count ?? null : v));
+const unresolved = computed(() => countOfExport(exportData.value?.unresolved_numbers));
+const notFitting = computed(() => countOfExport(exportData.value?.numbers_not_fitting_patterns));
+const dupGrantsCount = computed(() => exportData.value?.likely_duplicates_count ?? dupGrants.value.length);
+const asOf = computed(() => exportData.value?.as_of || exportData.value?.generated_at || exportData.value?.run_date || null);
+const exportInfo = computed(() => (asOf.value
+  ? `From our nightly export of ${new Date(asOf.value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, plus live counts from the API.`
   : 'Live counts from the OpenAlex API. Every number opens the query behind it.'));
 
 const FIX = { upload: '/settings/funder-upload', grants: '/settings/funder-grants', formats: '/settings/funder-record', merge: '/settings/funder-record' };
@@ -172,7 +188,9 @@ async function load() {
   if (!F.value) return;
   loading.value = true;
   const exp = await getFunderDataHealth(F.value);
-  exportData.value = exp && (exp.records_by_start_year || exp.by_provenance || exp.completeness) ? exp : null;
+  // users-api answers {available: false} until walden's export exists for this funder.
+  exportData.value = exp && exp.available !== false
+    && (exp.records_by_start_year || exp.by_provenance || exp.field_completeness || exp.completeness) ? exp : null;
   const base = `funder.id:${F.value}`;
   const [tot, years, prov, outYears, wn, ww] = await Promise.all([
     countOf('awards', base),
@@ -194,21 +212,34 @@ async function load() {
 
   const provList = exportData.value?.by_provenance?.map((r) => ({ key: r.provenance, count: r.count })) || prov.groups;
   sources.value = { url: prov.url, items: provList.map((g) => ({ key: g.key, name: provenanceLabel(g.key), count: g.count,
+    extra: SOURCE_BUCKETS[(exportData.value?.by_provenance || []).find((r) => r.provenance === g.key)?.source] || '',
     countTo: serpRoute('awards', `${base},provenance:${g.key}`) })) };
 
-  const withOut = Object.fromEntries(outYears.groups.map((g) => [+g.key, g.count]));
+  const exportOut = Object.fromEntries((exportData.value?.with_output_by_start_year || []).map((r) => [+r.year, r.with_output]));
+  const withOut = Object.keys(exportOut).length ? exportOut : Object.fromEntries(outYears.groups.map((g) => [+g.key, g.count]));
   withOutputs.value = byStartYear.value.buckets.map((b) => {
     const p = pct(withOut[+b.label] || 0, b.count) || 0;
     return { label: b.label, count: withOut[+b.label] || 0, value: p, pct: p, display: `${p}%`,
       to: serpRoute('awards', `${base},start_year:${b.label},funded_outputs_count:>0`) };
   });
+  const wnf = exportData.value?.works_naming_funder;
+  if (wnf && wnf.works) {
+    worksNaming.value = { ...wn, count: wnf.works };
+    worksWithNumber.value = { ...ww, count: wnf.with_number };
+  }
 
   await Promise.all([loadCompleteness(base, tot.count), loadIssues(base)]);
   loading.value = false;
 }
 
 async function loadCompleteness(base, n) {
-  const fromExport = Object.fromEntries((exportData.value?.completeness || []).map((c) => [c.field, c]));
+  // The export's field_completeness is {field: share 0-1} with field_completeness_counts and records_total.
+  const exp = exportData.value || {};
+  const fromExport = Object.fromEntries([
+    ...(exp.completeness || []).map((c) => [c.field, c]),
+    ...Object.entries(exp.field_completeness || {}).filter(([, v]) => v !== null && v !== undefined).map(([field, share]) => [field, {
+      field, pct: Math.round(share * 1000) / 10, count: exp.field_completeness_counts?.[field] ?? null, total: exp.records_total ?? null }]),
+  ]);
   const sample = await api.get('awards', { filter: base, sort: 'start_year:desc', 'per-page': 100, select: 'display_name,description,landing_page_url' }).catch(() => null);
   const rows = sample?.results || [];
   sampleSize.value = rows.length;
@@ -229,9 +260,10 @@ async function loadCompleteness(base, n) {
 async function loadIssues(base) {
   // Duplicate funder records: the export's list, else other records with this one's ROR ID or exact name.
   if (exportData.value?.duplicate_funder_records) {
-    const ids = exportData.value.duplicate_funder_records.map((d) => shortFunderId(d.id)).filter(Boolean);
+    // A list of F urls (with duplicate_funder_records_detail), or of {id}.
+    const ids = exportData.value.duplicate_funder_records.map((d) => shortFunderId(typeof d === 'string' ? d : d.id)).filter(Boolean);
     const r = ids.length ? await api.get('funders', { filter: `openalex:${ids.join('|')}`, select: 'id,display_name,awards_count,works_count' }).catch(() => null) : null;
-    dupFunders.value = r?.results || exportData.value.duplicate_funder_records;
+    dupFunders.value = r?.results || exportData.value.duplicate_funder_records_detail || ids.map((id) => ({ id }));
   } else {
     const me = await api.get(`funders/${F.value}`).catch(() => null);
     const r = me ? await api.get('funders', { search: encodeURIComponent(me.display_name), 'per-page': 25, select: 'id,display_name,ids,awards_count,works_count' }).catch(() => null) : null;
@@ -240,7 +272,9 @@ async function loadIssues(base) {
   }
   // Likely duplicate grants: the export's list, else the same number twice among the most recent grants.
   if (exportData.value?.likely_duplicates) {
-    dupGrants.value = exportData.value.likely_duplicates.map((d) => ({ number: d.number, count: (d.awards || []).length || d.count }));
+    const REASONS = { same_number: 'Same grant number', same_title_and_year: 'Same title and start year' };
+    dupGrants.value = exportData.value.likely_duplicates.map((d, i) => ({ key: i, number: d.number || null,
+      count: (d.awards || []).length || d.count, awards: d.awards || [], reason: REASONS[d.reason] || d.reason || 'Likely the same grant' }));
   } else {
     const nums = new Map();
     let fetched = 0;
@@ -251,7 +285,7 @@ async function loadIssues(base) {
       if (!r?.results?.length || fetched >= (r?.meta?.count || 0)) break;
     }
     dupSample.value = fetched;
-    dupGrants.value = [...nums.entries()].filter(([k, n]) => k && n > 1).map(([number, count]) => ({ number, count }));
+    dupGrants.value = [...nums.entries()].filter(([k, n]) => k && n > 1).map(([number, count]) => ({ key: number, number, count, awards: [] }));
   }
 }
 watch(F, load, { immediate: true });

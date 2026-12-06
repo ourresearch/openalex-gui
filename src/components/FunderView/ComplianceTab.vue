@@ -136,7 +136,8 @@ async function save() {
   saving.value = true;
   try {
     const p = normalizePolicy(policy);
-    await patchFunderPolicy(props.ctx.orgId.value, p);
+    // users-api types applies_from as an ISO date: no date is null, not ''.
+    await patchFunderPolicy(props.ctx.orgId.value, { ...p, applies_from: p.applies_from || null });
     saved.value = JSON.stringify(p);
     savedAt.value = Date.now();
     store.commit('snackbar', 'Policy saved.');

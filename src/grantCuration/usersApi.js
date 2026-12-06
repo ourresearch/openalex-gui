@@ -72,6 +72,36 @@ export async function createFunderUpload({ file, kind, funder }) {
   return resp.data;
 }
 
+export async function getFunderUpload(id) {
+  const resp = await axios.get(`${base()}/funder-uploads/${id}`, auth());
+  return resp.data;
+}
+
+// users-api looks a file's grant numbers and works up against OpenAlex a few seconds per request
+// (preview.complete false until done); each GET looks up more. Polls until complete, calling onUpdate each time.
+export async function waitForUploadChecks(upload, onUpdate, { tries = 40, everyMs = 1500 } = {}) {
+  let current = upload;
+  for (let i = 0; i < tries && current?.preview && current.preview.complete === false; i += 1) {
+    await new Promise((r) => setTimeout(r, everyMs));
+    current = await getFunderUpload(current.id);
+    onUpdate(current);
+  }
+  return current;
+}
+
+// Upload targets in words (users-api funder_upload.TARGETS).
+export const UPLOAD_TARGET_LABELS = {
+  funder_award_id: 'Grant number', title: 'Title', description: 'Description or abstract', amount: 'Amount',
+  currency: 'Currency', start_date: 'Start date', end_date: 'End date', funder_scheme: 'Scheme or programme',
+  funding_type: 'Funding type', lead_investigator_name: 'Lead investigator (full name)',
+  lead_investigator_given_name: 'Lead investigator: given name', lead_investigator_family_name: 'Lead investigator: family name',
+  lead_investigator_orcid: 'Lead investigator: ORCID', institution_name: 'Institution', institution_ror: 'Institution ROR ID',
+  doi: 'DOI', landing_page_url: 'Landing page', pmid: 'PMID', work_id: 'OpenAlex work ID', award_id: 'OpenAlex grant ID',
+  action: 'Add or remove',
+  // completeness keys
+  lead_investigator: 'Lead investigator', institution: 'Institution',
+};
+
 export async function patchFunderUpload(id, body) {
   const resp = await axios.patch(`${base()}/funder-uploads/${id}`, body, auth());
   return resp.data;
@@ -96,6 +126,12 @@ export async function getFunderReporting(funder) {
 export async function getFunderInbox(funder) {
   const resp = await axios.get(`${base()}/funders/${funder}/inbox`, auth());
   return resp.data;
+}
+
+// Other funders a name variant also matches: their names in the API and names other funders have curated.
+export async function getVariantCheck(funder, name) {
+  const resp = await axios.get(`${base()}/funders/${funder}/variant-check`, { ...auth(), params: { name } });
+  return resp.data?.collisions || [];
 }
 
 export async function getLinkSources(funder, { award, work } = {}) {

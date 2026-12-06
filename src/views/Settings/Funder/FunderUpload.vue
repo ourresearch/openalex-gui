@@ -49,11 +49,14 @@
           <table class="t">
             <thead><tr><th>Column</th><th>Why we flagged it</th><th>Example</th><th>Keep it</th></tr></thead>
             <tbody>
-              <tr v-for="f in flags" :key="f.column" :class="{ dropped: !keep.includes(f.column) }">
+              <tr v-for="f in flags" :key="f.column" :class="{ dropped: f.drop !== false && !keep.includes(f.column) }">
                 <td class="mono">{{ f.column }}</td>
-                <td>{{ f.reason }}</td>
-                <td class="mono text-medium-emphasis">{{ mask(f.sample) }}</td>
-                <td><v-checkbox v-model="keep" :value="f.column" hide-details density="compact" :aria-label="`Keep column ${f.column}`" /></td>
+                <td>{{ f.why || f.reason }}</td>
+                <td class="mono text-medium-emphasis">{{ f.reason === 'not_funded_status' ? f.sample : mask(f.sample) }}</td>
+                <td>
+                  <v-checkbox v-if="f.drop !== false" v-model="keep" :value="f.column" hide-details density="compact" :aria-label="`Keep column ${f.column}`" />
+                  <span v-else class="text-caption">Kept (GDPR note)</span>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -77,12 +80,18 @@
           <div class="mapping">
             <template v-for="c in mappableColumns" :key="c">
               <div class="map-col mono">{{ c }}</div>
-              <v-select :model-value="mapping[c] || null" :items="FIELD_OPTIONS" item-title="title" item-value="value" variant="outlined"
+              <v-select :model-value="mapping[c] || null" :items="fieldOptions" item-title="title" item-value="value" variant="outlined"
                         density="compact" hide-details :aria-label="`OpenAlex field for ${c}`" @update:model-value="setMapping(c, $event)" />
             </template>
           </div>
         </v-card>
 
+        <v-alert v-if="checking" type="info" variant="tonal" density="compact" class="mb-3">
+          Checking your grant numbers against OpenAlex ({{ upload_.preview?.pending }} left)…
+        </v-alert>
+        <div v-if="excludedNotFunded" class="text-body-2 text-medium-emphasis mb-2">
+          {{ excludedNotFunded.toLocaleString() }} {{ excludedNotFunded === 1 ? 'row is' : 'rows are' }} left out: the status says not funded.
+        </div>
         <div class="tiles mb-4">
           <stat-tile label="New grants" :value="counts.new ?? null" />
           <stat-tile label="Updates to grants we hold" :value="counts.updates ?? null" />
@@ -98,8 +107,8 @@
               <tbody>
                 <tr v-for="f in completenessRows" :key="f.field">
                   <td>{{ fieldLabel(f.field) }}</td>
-                  <td class="num">{{ f.before ?? '—' }}%</td>
-                  <td class="num"><b>{{ f.after ?? '—' }}%</b></td>
+                  <td class="num">{{ f.before == null ? '—' : `${f.before}%` }}</td>
+                  <td class="num"><b>{{ f.after == null ? '—' : `${f.after}%` }}</b></td>
                   <td class="bar-cell"><div class="cbar"><div class="cbar-b" :style="{ width: `${f.before || 0}%` }" /><div class="cbar-a" :style="{ width: `${Math.max(0, (f.after || 0) - (f.before || 0))}%` }" /></div></td>
                 </tr>
               </tbody>
@@ -118,14 +127,15 @@
               <template v-if="r.amount != null"><dt>Amount</dt><dd>{{ grantAmount(r) }}</dd></template>
               <template v-if="r.start_date || r.end_date"><dt>Dates</dt><dd>{{ grantDates(r) }}</dd></template>
               <template v-if="r.funding_type"><dt>Type</dt><dd>{{ r.funding_type }}</dd></template>
-              <template v-if="r.lead_investigator"><dt>Lead</dt><dd>{{ [r.lead_investigator.given_name, r.lead_investigator.family_name].filter(Boolean).join(' ') }}
-                <span v-if="r.lead_investigator.affiliation?.name" class="text-medium-emphasis">· {{ r.lead_investigator.affiliation.name }}</span></dd></template>
+              <template v-if="r.lead_investigator"><dt>Lead</dt><dd>{{ [r.lead_investigator.given_name, r.lead_investigator.family_name].filter(Boolean).join(' ') }}</dd></template>
+              <template v-if="r.institution?.name || r.lead_investigator?.affiliation?.name"><dt>Institution</dt><dd>{{ r.institution?.name || r.lead_investigator.affiliation.name }}</dd></template>
+              <template v-if="r.existing_award"><dt>Updates</dt><dd><router-link :to="`/awards/${String(r.existing_award).split('/').pop()}`">{{ String(r.existing_award).split('/').pop() }}</router-link></dd></template>
             </dl>
           </v-card>
           <div v-if="!records.length" class="text-body-2 text-medium-emphasis">No readable records. Check the grant number mapping.</div>
         </div>
         <div class="d-flex ga-2">
-          <v-btn variant="flat" color="primary" :disabled="!records.length" @click="step = 3">Looks right: continue</v-btn>
+          <v-btn variant="flat" color="primary" :disabled="!records.length || checking" @click="step = 3">Looks right: continue</v-btn>
           <v-btn variant="text" @click="step = 1">Back to the scan</v-btn>
         </div>
       </div>
@@ -168,24 +178,15 @@ import StatTile from '@/components/FunderView/StatTile.vue';
 import AgreeBox from '@/components/FunderView/AgreeBox.vue';
 import UploadStatusList from '@/components/FunderView/UploadStatusList.vue';
 import { useFunderContext } from '@/grantCuration/useFunderContext';
-import { createFunderUpload, patchFunderUpload, agreeFunderUpload, errorMessage } from '@/grantCuration/usersApi';
+import { createFunderUpload, patchFunderUpload, agreeFunderUpload, waitForUploadChecks, UPLOAD_TARGET_LABELS, errorMessage } from '@/grantCuration/usersApi';
 import { grantDates, grantAmount } from '@/views/Settings/grantFormat';
 
 defineOptions({ name: 'FunderUpload' });
 useHead({ title: 'Submit grant data' });
 
 const STEPS = ['Upload', 'Scan', 'Preview', 'Agree', 'Status'];
-const FIELDS = [
-  ['funder_award_id', 'Grant number'], ['title', 'Title'], ['description', 'Description or abstract'], ['amount', 'Amount'],
-  ['currency', 'Currency'], ['start_date', 'Start date'], ['end_date', 'End date'], ['funder_scheme', 'Scheme or programme'],
-  ['funding_type', 'Funding type'], ['lead_investigator.name', 'Lead investigator (full name)'],
-  ['lead_investigator.given_name', 'Lead investigator: given name'], ['lead_investigator.family_name', 'Lead investigator: family name'],
-  ['lead_investigator.orcid', 'Lead investigator: ORCID'], ['lead_investigator.affiliation.name', 'Institution'],
-  ['lead_investigator.affiliation.ror', 'Institution ROR ID'], ['doi', 'Grant DOI'], ['landing_page_url', 'Landing page'],
-];
-const FIELD_OPTIONS = [{ title: "Don't import", value: null }, ...FIELDS.map(([value, title]) => ({ value, title }))];
-const LABELS = Object.fromEntries([...FIELDS, ['lead_investigator', 'Lead investigator']]);
-const fieldLabel = (f) => LABELS[f] || f;
+// The mapping targets come from users-api (upload.targets); the labels are UPLOAD_TARGET_LABELS.
+const fieldLabel = (f) => UPLOAD_TARGET_LABELS[f] || String(f).replace(/_/g, ' ');
 
 const store = useStore();
 const ctx = useFunderContext();
@@ -201,8 +202,13 @@ const flags = computed(() => upload_.value.scan?.flags || []);
 const mapping = computed(() => upload_.value.mapping || {});
 const counts = computed(() => upload_.value.preview?.counts || {});
 const records = computed(() => upload_.value.preview?.records || []);
-const droppedCount = computed(() => flags.value.filter((f) => !keep.value.includes(f.column)).length);
-const mappableColumns = computed(() => (upload_.value.columns || []).filter((c) => !flags.value.some((f) => f.column === c) || keep.value.includes(c)));
+const droppable = computed(() => flags.value.filter((f) => f.drop !== false));
+const droppedCount = computed(() => droppable.value.filter((f) => !keep.value.includes(f.column)).length);
+const mappableColumns = computed(() => (upload_.value.columns || []).filter((c) => !droppable.value.some((f) => f.column === c) || keep.value.includes(c)));
+const fieldOptions = computed(() => [{ title: "Don't import", value: null },
+  ...(upload_.value.targets || []).map((t) => ({ value: t, title: fieldLabel(t) }))]);
+const checking = computed(() => upload_.value.preview?.complete === false);
+const excludedNotFunded = computed(() => upload_.value.preview?.excluded_not_funded || 0);
 const completenessRows = computed(() => {
   const c = upload_.value.completeness || {};
   const fields = [...new Set([...Object.keys(c.before || {}), ...Object.keys(c.after || {})])];
@@ -223,10 +229,17 @@ async function run(fn, fallback) {
   }
 }
 
+// Keep polling while users-api checks the file's grant numbers against OpenAlex.
+function waitChecks() {
+  const filename = upload_.value.filename;
+  waitForUploadChecks(upload_.value, (u) => { if (u.id === upload_.value.id) upload_.value = { ...u, filename: u.filename || filename }; })
+    .catch(() => {});
+}
+
 const upload = () => run(async () => {
   upload_.value = await createFunderUpload({ file: fileObj.value, kind: 'grants', funder: ctx.funderFull.value });
   upload_.value.filename = upload_.value.filename || fileObj.value?.name;
-  keep.value = flags.value.filter((f) => f.drop === false).map((f) => f.column);
+  keep.value = [...(upload_.value.keep_columns || [])];
   step.value = 1;
   tick.value += 1;
 }, "Couldn't read that file. Upload a CSV with a header row.");
@@ -235,11 +248,13 @@ const toPreview = () => run(async () => {
   const filename = upload_.value.filename;
   upload_.value = { ...(await patchFunderUpload(upload_.value.id, { keep_columns: keep.value })), filename };
   step.value = 2;
+  waitChecks();
 });
 
 const setMapping = (column, field) => run(async () => {
   const filename = upload_.value.filename;
   upload_.value = { ...(await patchFunderUpload(upload_.value.id, { mapping: { [column]: field } })), filename };
+  waitChecks();
 });
 
 const agree = (body) => run(async () => {

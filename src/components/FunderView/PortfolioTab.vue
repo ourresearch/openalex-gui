@@ -133,7 +133,8 @@ function reload() { page.value = 1; load(); }
 async function loadReviewed() {
   try {
     const r = await getFunderReporting(F.value);
-    reviewed.value = Object.fromEntries((r?.by_award || []).filter((b) => b.last_reviewed).map((b) => [shortAwardId(b.award), b.last_reviewed]));
+    reviewed.value = Object.fromEntries((r?.by_award || []).filter((b) => b.last_reviewed || b.reviewed_this_year)
+      .map((b) => [shortAwardId(b.award), b.last_reviewed || 'This year']));
   } catch {
     reviewed.value = {};
   }
