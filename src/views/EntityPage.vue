@@ -142,6 +142,28 @@
               </v-window-item>
             </v-window>
           </v-card>
+          <!-- Funders get Details | Data health during the grant curation beta (oxjob #3033); everyone else keeps
+               the flat details card until it launches. -->
+          <v-card v-else-if="showFunderDataHealth" variant="outlined" class="rounded-o bg-white">
+            <v-tabs v-model="activeTab" bg-color="transparent">
+              <v-tab value="details">Details</v-tab>
+              <v-tab value="data-health">Data health (beta)</v-tab>
+            </v-tabs>
+            <v-divider />
+            <v-window v-model="activeTab">
+              <v-window-item value="details">
+                <div class="py-6">
+                  <entity-new
+                    :data="entityData"
+                    :type="myEntityType"
+                  />
+                </div>
+              </v-window-item>
+              <v-window-item value="data-health">
+                <funder-data-health-tab v-if="activeTab === 'data-health'" :entity-data="entityData" />
+              </v-window-item>
+            </v-window>
+          </v-card>
           <v-card v-else variant="outlined" class="rounded-o py-6 bg-white">
             <entity-new
               :data="entityData"
@@ -413,6 +435,26 @@
               </v-window-item>
             </v-window>
           </v-card>
+          <v-card v-else-if="showFunderDataHealth" flat class="rounded-o">
+            <v-tabs v-model="activeTab" bg-color="transparent">
+              <v-tab value="details">Details</v-tab>
+              <v-tab value="data-health">Data health (beta)</v-tab>
+            </v-tabs>
+            <v-divider />
+            <v-window v-model="activeTab">
+              <v-window-item value="details">
+                <div class="py-6">
+                  <entity-new
+                    :data="entityData"
+                    :type="myEntityType"
+                  />
+                </div>
+              </v-window-item>
+              <v-window-item value="data-health">
+                <funder-data-health-tab v-if="activeTab === 'data-health'" :entity-data="entityData" />
+              </v-window-item>
+            </v-window>
+          </v-card>
           <v-card v-else flat class="rounded-o py-6">
             <entity-new
               :data="entityData"
@@ -459,7 +501,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, mergeProps, provide } from 'vue';
+import { ref, computed, watch, onMounted, mergeProps, provide, defineAsyncComponent } from 'vue';
 import { useStore } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
 import { useHead } from '@unhead/vue';
@@ -483,6 +525,8 @@ import SelectionToolbar from '@/components/SelectionToolbar.vue';
 import GroupBy from '@/components/GroupBy/GroupBy.vue';
 import SourceHarvestTab from '@/components/Entity/SourceHarvestTab.vue';
 import EntityAwardsList from '@/components/Entity/EntityAwardsList.vue';
+// The funder page's Data health tab (oxjob #3033) loads only for beta accounts that open it.
+const FunderDataHealthTab = defineAsyncComponent(() => import('@/components/Entity/FunderDataHealthTab.vue'));
 import { useSelectionContext } from '@/composables/useSelectionContext';
 
 // Author curation components (feature-flagged display-name editors only)
@@ -503,8 +547,9 @@ const myEntityType = ref(route.params.entityType);
 const worksPage = ref(1);
 const worksLoadingMore = ref(false);
 // Non-default tabs: 'locations' (works pages), 'harvest' (repository sources, #836),
-// 'awards' (the Works | Awards switch on author, topic and institution pages).
-const ENTITY_TABS = ['locations', 'harvest', 'awards'];
+// 'awards' (the Works | Awards switch on author, topic and institution pages),
+// 'data-health' (funder pages, grant curation beta, oxjob #3033).
+const ENTITY_TABS = ['locations', 'harvest', 'awards', 'data-health'];
 const activeTab = ref(ENTITY_TABS.includes(route.query.tab) ? route.query.tab : 'details');
 
 const WORKS_PER_PAGE = 25;
@@ -616,6 +661,11 @@ const isRepositorySource = computed(() =>
   myEntityType.value === 'sources' && entityData.value?.type === 'repository'
 );
 
+// Data health on funder pages, shown only with users-api's features.grant_curation during the beta (oxjob #3033).
+const showFunderDataHealth = computed(() =>
+  myEntityType.value === 'funders' && !!entityData.value && !!store.getters['user/grantCurationEnabled']
+);
+
 const groupByKeys = computed(() => ['publication_year', 'primary_topic.id', 'type']);
 
 const isAward = computed(() => myEntityType.value === 'awards');
@@ -673,6 +723,23 @@ const isAuthorOwner = computed(() => {
   const a = normalize(userAuthorId.value);
   return !!a && a === normalize(entityData.value.id);
 });
+// The pencil on a work's Funders and Grants rows (pathway B, oxjob #3033). Dark until launch: only with users-api's
+// features.grant_curation, and only for someone who may edit this work's funding. Everyone else gets the plain rows.
+const workFundingMode = computed(() => {
+  if (myEntityType.value !== 'works' || !entityData.value || !store.getters['user/grantCurationEnabled']) return null;
+  if (store.getters['user/hasSiteWideAccess']) return 'staff';
+  const mine = String(userAuthorId.value || '').match(/A\d+/i)?.[0]?.toUpperCase();
+  const onByline = !!mine && (entityData.value.authorships || [])
+    .some((a) => String(a?.author?.id || '').split('/').pop().toUpperCase() === mine);
+  if (onByline) return 'author';
+  if (store.getters['user/isFunderCurator']) return 'funder';
+  return null;
+});
+provide('workFundingCuration', {
+  mode: workFundingMode,
+  ownFunderIds: computed(() => store.getters['user/organizationFunderIds'] || []),
+});
+
 // Selection on author works powers the owner-curation flow. oxjob #187.
 // (Previously also gated by the now-decommissioned selectable_serp flag.)
 const worksSelectable = computed(() => isAuthorOwner.value);
@@ -947,6 +1014,11 @@ watch(apiPath, async () => {
 }, { immediate: true });
 watch(entityData, (d) => {
   if (d && activeTab.value === 'harvest' && !isRepositorySource.value) activeTab.value = 'details';
+});
+// ?tab=data-health without the beta (or off a funder page) falls back to details, as for harvest. Waits for the live
+// /users/me, since the flag comes from it.
+watch(() => [entityData.value, store.getters['user/userLive'], showFunderDataHealth.value], ([d, live, show]) => {
+  if (d && activeTab.value === 'data-health' && !show && (live || !store.getters['user/userId'])) activeTab.value = 'details';
 });
 
 // Sync activeTab to URL query parameter

@@ -18,6 +18,16 @@
           <v-icon size="x-small" class="ml-1">mdi-open-in-new</v-icon>
         </a>
       </div>
+      <!-- oxjob #3033: someone who may edit this work's funding gets the Funders and Grants rows with a pencil
+           (WorkFundingRows, loaded on demand); everyone else gets the plain rows below. -->
+      <work-funding-rows
+        v-else-if="fundingMode && filterKey === 'funders.id'"
+        :key="'data-funding-' + filterKey"
+        :work="data"
+        :mode="fundingMode"
+        :own-funder-ids="fundingCtx.ownFunderIds.value"
+      />
+      <template v-else-if="fundingMode && filterKey === 'awards.id'" />
       <!-- #2540: "N reviews" and the list, from the review links. -->
       <work-reviews
         v-else-if="filterKey === 'reviews'"
@@ -48,7 +58,7 @@
 
 
 <script setup>
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, inject } from 'vue';
 import { getEntityConfig } from '@/entityConfigs';
 import { getFacetConfig } from '@/facetConfigUtils';
 import EntityDatumRow from '@/components/Entity/EntityDatumRow.vue';
@@ -57,6 +67,8 @@ import { bareDoi } from '@/seo/recordHead.mjs';
 import { hasReviews } from '@/workReviews';
 // Loaded on demand: only works with reviews render it (about 1.3M of them).
 const WorkReviews = defineAsyncComponent(() => import('@/components/Entity/WorkReviews.vue'));
+// Only people who may edit a work's funding ever load it (oxjob #3033).
+const WorkFundingRows = defineAsyncComponent(() => import('@/components/Grants/WorkFundingRows.vue'));
 
 defineOptions({ name: 'EntityNew' });
 
@@ -66,6 +78,9 @@ const props = defineProps({
 });
 
 const type = computed(() => props.type || openalexId.getEntityType(props.data?.id));
+// EntityPage provides it on work pages (oxjob #3033); null elsewhere (the drawer, locations, other entities).
+const fundingCtx = inject('workFundingCuration', null);
+const fundingMode = computed(() => (type.value === 'works' ? fundingCtx?.mode?.value || null : null));
 const myEntityConfig = computed(() => type.value ? getEntityConfig(type.value) : null);
 
 // Check if a row has displayable data
@@ -73,6 +88,8 @@ const hasData = (filterKey) => {
   if (filterKey === null) return true; // Dividers are handled separately
   if (filterKey === 'doi' && type.value === 'works') return !!doi.value;
   if (filterKey === 'reviews') return type.value === 'works' && hasReviews(props.data);
+  // An editor sees the Funders row even when the work has none, so the pencil can add one (oxjob #3033).
+  if (filterKey === 'funders.id' && fundingMode.value) return true;
   const facetConfig = getFacetConfig(type.value, filterKey);
   if (!facetConfig?.extractFn) return false;
   try {
