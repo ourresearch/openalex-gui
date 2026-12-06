@@ -105,9 +105,10 @@
           :author-id="shortId"
           class="ml-2"
         />
-        <!-- Grant reporting (#2653): the owner of this profile reports what their grants produced. -->
+        <!-- Grant reporting (#2653): the owner of this profile reports what their grants produced. Dark until
+             launch (oxjob #3033): only accounts with users-api's features.grant_curation see it. -->
         <v-btn
-          v-if="isMyAuthorProfile"
+          v-if="isMyAuthorProfile && grantCurationEnabled"
           to="/settings/grants"
           size="small"
           variant="outlined"
@@ -276,6 +277,7 @@ const shortId = computed(() => openalexId.getShortId(id.value));
 const normalizedId = computed(() => openalexId.normalizeId(id.value));
 const isNative = computed(() => openalexId.isNativeEntityType(myEntityType.value));
 const myEntityType = computed(() => props.entityType || openalexId.getEntityType(id.value));
+const grantCurationEnabled = computed(() => !!store.getters?.['user/grantCurationEnabled']);
 const isMyAuthorProfile = computed(() => {
   if (myEntityType.value !== 'authors') return false;
   const mine = String(store.getters?.['user/userAuthorId'] || '').match(/A\d+/i)?.[0]?.toUpperCase();

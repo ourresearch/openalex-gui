@@ -260,20 +260,25 @@ export const routes = [
                 name: 'settings-usage',
                 component: MePlan,
             },
+            // Grant reporting ships dark (oxjob #3033): requiresGrantCuration sends anyone
+            // without users-api's features.grant_curation back to their profile.
             {
                 path: 'grants',
                 name: 'settings-grants',
                 component: SettingsGrants,
+                meta: { requiresGrantCuration: true },
             },
             {
                 path: 'grants/funders',
                 name: 'settings-work-funders',
                 component: SettingsWorkFunders,
+                meta: { requiresGrantCuration: true },
             },
             {
                 path: 'grants/:awardId(G\\d+|g\\d+)',
                 name: 'settings-grant',
                 component: SettingsGrant,
+                meta: { requiresGrantCuration: true },
             },
             {
                 path: 'labs',
@@ -875,6 +880,11 @@ router.beforeEach(async (to) => {
         if (!['owner', 'curator'].includes(role)) {
             return { name: 'settings-profile' };
         }
+    }
+
+    // Grant curation's dark launch (oxjob #3033): only accounts with users-api's features.grant_curation.
+    if (to.matched.some(record => record.meta.requiresGrantCuration) && !store.getters["user/grantCurationEnabled"]) {
+        return { name: 'settings-profile' };
     }
 });
 }

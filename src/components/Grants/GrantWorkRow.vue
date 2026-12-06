@@ -1,7 +1,7 @@
 <template>
   <div class="grant-work-row" :class="{ removed }">
     <div class="content">
-      <router-link :to="`/works/${shortId}`" class="title text-body-1 font-weight-medium">{{ work.display_name || shortId }}</router-link>
+      <router-link :to="`/works/${shortId}`" class="gwr-title text-body-1 font-weight-medium">{{ work.display_name || shortId }}</router-link>
       <div class="meta text-body-2 text-medium-emphasis">
         <span v-if="work.publication_year">{{ work.publication_year }}</span>
         <span v-if="authors"> · {{ authors }}</span>
@@ -42,9 +42,9 @@ const source = computed(() => workSource(props.work));
 .grant-work-row { display: flex; gap: 12px; padding: 14px 16px; border-top: 1px solid rgba(0, 0, 0, .06); align-items: flex-start; }
 .grant-work-row:first-child { border-top: none; }
 .content { flex: 1; min-width: 0; }
-.title { color: #2563eb; text-decoration: none; line-height: 1.35; }
-.title:hover { text-decoration: underline; }
-.removed .title { text-decoration: line-through; color: #8a8a8a; }
+.gwr-title { color: #2563eb; text-decoration: none; line-height: 1.35; }
+.gwr-title:hover { text-decoration: underline; }
+.removed .gwr-title { text-decoration: line-through; color: #8a8a8a; }
 .meta { margin-top: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .flag { color: #9a6700; margin-top: 6px; }

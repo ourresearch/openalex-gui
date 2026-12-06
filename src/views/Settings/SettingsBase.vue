@@ -134,12 +134,19 @@ const hasOrganization = computed(() => !!organizationId.value);
 const isOrgOwner = computed(() => organizationRole.value === 'owner');
 const isCuratorOrOwner = computed(() => ['owner', 'curator'].includes(organizationRole.value));
 const hasSiteWideAccess = computed(() => store.getters['user/hasSiteWideAccess']);
-const mySettingsItems = [
-  { title: 'General', route: '/settings/profile', icon: 'mdi-account-outline' },
-  { title: 'Usage', route: '/settings/usage', icon: 'mdi-chart-bar' },
-  { title: 'Grant reporting', route: '/settings/grants', icon: 'mdi-hand-coin-outline' },
-  { title: 'Labs', route: '/settings/labs', icon: 'mdi-flask-outline' },
-];
+// Grant curation ships dark (oxjob #3033): its pages show only with users-api's features.grant_curation.
+const grantCurationEnabled = computed(() => store.getters['user/grantCurationEnabled']);
+const mySettingsItems = computed(() => {
+  const items = [
+    { title: 'General', route: '/settings/profile', icon: 'mdi-account-outline' },
+    { title: 'Usage', route: '/settings/usage', icon: 'mdi-chart-bar' },
+    { title: 'Labs', route: '/settings/labs', icon: 'mdi-flask-outline' },
+  ];
+  if (grantCurationEnabled.value) {
+    items.splice(2, 0, { title: 'Grant reporting', route: '/settings/grants', icon: 'mdi-hand-coin-outline' });
+  }
+  return items;
+});
 
 const myStuffItems = computed(() => {
   const items = [

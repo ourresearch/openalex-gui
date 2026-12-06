@@ -60,6 +60,9 @@ export const ROLE_GATED_META = [
   'requiresOrgOwner',
   'requiresSiteWideAccess',
   'requiresOrgCuratorOrOwner',
+  // Grant curation's dark launch (oxjob #3033): the feature flag and funder ids come from the live /me.
+  'requiresGrantCuration',
+  'requiresFunderCurator',
 ];
 
 export function shouldAwaitLiveUser({ matched = [], haveUser = false }) {

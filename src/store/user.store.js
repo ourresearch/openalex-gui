@@ -9,6 +9,7 @@ import {searchQueryKey, savedSearchQueryKey} from "@/savedSearchIdentity";
 import {orcidAutoClaim} from "@/components/Entity/claimCopy.js";
 import {signupKeys} from "@/components/Orcid/orcidAuth.js";
 import {magicLoginConfig} from "@/store/magicLoginConfig.js";
+import {normalizeFunderIds} from "@/grantCuration/ids";
 
 import shortUuid from 'short-uuid';
 
@@ -41,6 +42,10 @@ export function signedOutUser() {
         organizationName: null,
         organizationRole: null,
         organizationPlan: null,
+        // The F-ids an organization curates as a funder (oxjob #3033); [] for every other org.
+        organizationFunderIds: [],
+        // Features users-api switches on per account (oxjob #3033): {grant_curation: bool} during the dark launch.
+        features: {},
         activeBoost: null,
         rateThrottled: false,
         orgRateThrottled: false,
@@ -149,6 +154,11 @@ export default {
             state.organizationName = apiResp.organization_name || null
             state.organizationRole = apiResp.organization_role || null
             state.organizationPlan = apiResp.organization_plan || null
+            // oxjob #3033: /users/me carries the org's funder ids as organization.funder_ids (or the flat
+            // organization_funder_ids), and the per-account features that gate grant curation.
+            state.organizationFunderIds = normalizeFunderIds(
+                apiResp.organization?.funder_ids ?? apiResp.organization_funder_ids)
+            state.features = apiResp.features && typeof apiResp.features === 'object' ? apiResp.features : {}
             state.activeBoost = apiResp.active_boost || null
             state.rateThrottled = !!apiResp.rate_throttled
             state.orgRateThrottled = !!apiResp.org_rate_throttled
@@ -993,6 +1003,14 @@ export default {
         isSiteCurator: (state) => state.isSiteCurator,
         hasSiteWideAccess: (state, getters) => getters.isAdmin || state.isSiteCurator,
         isOrgOwner: (state) => state.organizationRole === 'owner',
+        // Grant curation and the funder view ship dark (oxjob #3033): every new surface shows only when users-api
+        // says this account has the feature (staff, beta accounts, and members of funder organizations).
+        grantCurationEnabled: (state) => !!state.features?.grant_curation,
+        organizationFunderIds: (state) => state.organizationFunderIds || [],
+        // A funder curator: an owner or curator of an organization linked to funder records, with the feature on.
+        isFunderCurator: (state, getters) => getters.grantCurationEnabled
+            && (state.organizationFunderIds || []).length > 0
+            && ['owner', 'curator'].includes(state.organizationRole),
         organizationId: (state) => state.organizationId,
         organizationName: (state) => state.organizationName,
         isUserSaving: (state) => state.isSaving,
