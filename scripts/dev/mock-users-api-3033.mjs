@@ -11,7 +11,7 @@
 //   admin       staff
 //   plain       a claim owner of MOCK_AUTHOR_ID, NOT in the beta (every new endpoint answers 403 {"error":"beta"})
 // State lives in memory. MOCK_DATA_HEALTH=none makes GET /funders/F/data-health answer 404, to test the fallback.
-// Read the shapes in the job's CONTRACT.md; this mock follows it, not users-api's code.
+// Shapes follow users-api as built (checked against it on 6 Dec 2026, oxjob #3033) and walden's export payloads.
 import http from 'node:http';
 import crypto from 'node:crypto';
 
@@ -125,7 +125,9 @@ function watchReason(p, c) {
 function addCuration(p, c) {
   const err = authorize(p, c);
   if (err) return { status: err[0], error: err[1].message, body: err[1] };
-  const value = c.value === null || c.value === undefined ? null : String(c.value).trim();
+  let value = c.value === null || c.value === undefined ? null : String(c.value).trim();
+  // users-api stores a release ("not ours") as the text 'null'.
+  if (c.entity === 'awards' && c.property === 'funder' && !value) value = 'null';
   // A newer row supersedes the pending one in the same slot (last curation wins).
   curations.forEach((r) => {
     const sameSlot = r.entity === c.entity && r.entity_id === c.entity_id && r.property === c.property
@@ -151,25 +153,31 @@ function visibleRows(p) {
 }
 
 // --- funder uploads: a small deterministic scan, enough for the GUI's stepper ---
+const TARGETS = {
+  grants: ['funder_award_id', 'title', 'description', 'amount', 'currency', 'start_date', 'end_date', 'funder_scheme', 'funding_type',
+    'lead_investigator_given_name', 'lead_investigator_family_name', 'lead_investigator_orcid', 'institution_name', 'institution_ror', 'doi',
+    'landing_page_url', 'lead_investigator_name'],
+  links: ['doi', 'pmid', 'work_id', 'funder_award_id', 'award_id', 'action'],
+};
 const FIELD_GUESSES = [
-  [/^(pi|principal investigator|lead investigator|investigator|grant holder)( name)?$/i, 'lead_investigator.name'],
+  [/^(pi|principal investigator|lead investigator|investigator|grant holder)( name)?$/i, 'lead_investigator_name'],
   [/^(award|grant|project)[ _-]?(id|no|number|ref|reference)?$|grant ?number|award ?number/i, 'funder_award_id'],
   [/title/i, 'title'], [/abstract|summary|description/i, 'description'], [/amount|value|budget total|award ?size/i, 'amount'],
   [/currency/i, 'currency'], [/start/i, 'start_date'], [/end|finish/i, 'end_date'], [/scheme|programme|program/i, 'funder_scheme'],
-  [/type/i, 'funding_type'], [/orcid/i, 'lead_investigator.orcid'], [/(pi|investigator|holder).*(given|first)/i, 'lead_investigator.given_name'],
-  [/(pi|investigator|holder).*(family|last|surname)/i, 'lead_investigator.family_name'],
-  [/institution|organi[sz]ation|university/i, 'lead_investigator.affiliation.name'], [/ror/i, 'lead_investigator.affiliation.ror'],
+  [/type/i, 'funding_type'], [/orcid/i, 'lead_investigator_orcid'], [/(pi|investigator|holder).*(given|first)/i, 'lead_investigator_given_name'],
+  [/(pi|investigator|holder).*(family|last|surname)/i, 'lead_investigator_family_name'],
+  [/institution|organi[sz]ation|university/i, 'institution_name'], [/ror/i, 'institution_ror'],
   [/doi/i, 'doi'], [/url|link|landing/i, 'landing_page_url'],
 ];
 const SCAN_RULES = [
-  [/e-?mail/i, /@[\w-]+\./, 'Email addresses'],
-  [/phone|tel|mobile/i, /^(\+\d[\d ()-]{7,}|\(\d{2,4}\) ?[\d -]{6,})$/, 'Phone numbers'],
-  [/address|street|postcode|zip/i, null, 'Street addresses'],
-  [/birth|dob/i, null, 'Birth dates'],
-  [/gender|sex|ethnic/i, null, 'Gender or ethnicity'],
-  [/status|outcome|decision/i, /^(declined|rejected|unsuccessful|pending|withdrawn)$/i, "Application status values that mean 'not funded'"],
-  [/review(er)?|score|rating|panel/i, null, 'Reviewer names or scores'],
-  [/note|comment|budget line|internal/i, null, 'Free-text budget or notes'],
+  [/e-?mail/i, /@[\w-]+\./, 'email', 'Email addresses'],
+  [/phone|tel|mobile/i, /^(\+\d[\d ()-]{7,}|\(\d{2,4}\) ?[\d -]{6,})$/, 'phone', 'Phone numbers'],
+  [/address|street|postcode|zip/i, null, 'address', 'Street addresses'],
+  [/birth|dob/i, null, 'birth_date', 'Birth dates'],
+  [/gender|sex|ethnic/i, null, 'gender_ethnicity', 'Gender or ethnicity'],
+  [/status|outcome|decision/i, /^(declined|rejected|unsuccessful|pending|withdrawn)$/i, 'not_funded_status', "Application status values that mean 'not funded'"],
+  [/review(er)?|score|rating|panel/i, null, 'reviewer', 'Reviewer names or scores'],
+  [/note|comment|budget line|internal/i, null, 'notes', 'Free-text budget or notes'],
 ];
 
 function parseCsv(text) {
@@ -209,7 +217,7 @@ function multipart(req, buf) {
 }
 
 const COMPLETENESS_FIELDS = ['title', 'description', 'amount', 'currency', 'start_date', 'end_date', 'funder_scheme',
-  'funding_type', 'lead_investigator', 'lead_investigator.orcid', 'lead_investigator.affiliation.name', 'doi', 'landing_page_url'];
+  'funding_type', 'lead_investigator', 'lead_investigator_orcid', 'institution_name', 'doi', 'landing_page_url'];
 
 function computeUpload(u) {
   const [header, ...data] = u.table;
@@ -223,18 +231,18 @@ function computeUpload(u) {
     const get = (f) => { const i = idx(f); return i >= 0 ? (r[i] || '').trim() : ''; };
     const number = get('funder_award_id');
     if (!number) { unreadable += 1; return; }
-    const name = get('lead_investigator.name');
+    const name = get('lead_investigator_name');
     const [given, ...rest] = name.split(' ');
     records.push({
       funder_award_id: number, title: get('title') || null, description: get('description') || null,
       amount: get('amount') ? Number(String(get('amount')).replace(/[^\d.]/g, '')) : null, currency: get('currency') || null,
       start_date: get('start_date') || null, end_date: get('end_date') || null, funder_scheme: get('funder_scheme') || null,
       funding_type: get('funding_type') || null, doi: get('doi') || null, landing_page_url: get('landing_page_url') || null,
-      lead_investigator: (name || get('lead_investigator.family_name')) ? {
-        given_name: get('lead_investigator.given_name') || given || null,
-        family_name: get('lead_investigator.family_name') || rest.join(' ') || null,
-        orcid: get('lead_investigator.orcid') || null,
-        affiliation: { name: get('lead_investigator.affiliation.name') || null, ror: get('lead_investigator.affiliation.ror') || null },
+      lead_investigator: (name || get('lead_investigator_family_name')) ? {
+        given_name: get('lead_investigator_given_name') || given || null,
+        family_name: get('lead_investigator_family_name') || rest.join(' ') || null,
+        orcid: get('lead_investigator_orcid') || null,
+        affiliation: { name: get('institution_name') || null, ror: get('institution_ror') || null },
         note: 'gdpr',
       } : null,
     });
@@ -248,7 +256,10 @@ function computeUpload(u) {
   COMPLETENESS_FIELDS.forEach((f) => { after[f] = records.length ? Math.round((100 * records.filter((r) => has(r, f)).length) / records.length) : 0; });
   const before = {};
   COMPLETENESS_FIELDS.forEach((f, i) => { before[f] = Math.max(0, Math.min(after[f], [62, 4, 55, 55, 70, 31, 48, 40, 66, 3, 52, 0, 18][i])); });
-  u.preview = { records: records.slice(0, 20), counts: { new: records.length - updates - duplicates, updates, duplicates, unreadable } };
+  u.preview = { records: records.slice(0, 20), counts: { new: records.length - updates - duplicates, updates, duplicates, unreadable },
+    pending: 0, complete: true, unreadable_rows: [], excluded_not_funded: 0 };
+  u.targets = TARGETS[u.kind] || TARGETS.grants;
+  u.keep_columns = u.keep_columns || [];
   u.completeness = { before, after };
   u.rows = data.length;
   return u;
@@ -259,11 +270,11 @@ function scanUpload(u) {
   const flags = [];
   header.forEach((h, i) => {
     const values = data.map((r) => r[i] || '');
-    SCAN_RULES.forEach(([headerRe, valueRe, reason]) => {
+    SCAN_RULES.forEach(([headerRe, valueRe, reason, why]) => {
       const sample = valueRe ? values.find((v) => valueRe.test(v)) : null;
       if (headerRe.test(h) || sample) {
         if (!flags.some((f) => f.column === h)) {
-          flags.push({ column: h, reason, sample: (sample || values.find(Boolean) || '').slice(0, 40), drop: true });
+          flags.push({ column: h, reason, why, sample: (sample || values.find(Boolean) || '').slice(0, 40), drop: true });
         }
       }
     });
@@ -288,14 +299,11 @@ const uploadOut = (u) => {
 async function reporting(f) {
   const resp = await funderAwards(f, ',lead_investigator.author.id:!null');
   const awards = resp?.results || [];
-  const notReported = awards.slice(0, 8).map((a) => ({
-    award: a.id, funder_award_id: a.funder_award_id, title: a.display_name,
-    investigator_name: [a.lead_investigator?.given_name, a.lead_investigator?.family_name].filter(Boolean).join(' '),
-    author_id: a.lead_investigator?.author?.id || null,
-  }));
+  const name = (a) => [a.lead_investigator?.given_name, a.lead_investigator?.family_name].filter(Boolean).join(' ');
+  const notReported = awards.slice(0, 8).map((a) => ({ award: a.id, investigator_name: name(a), author_id: a.lead_investigator?.author?.id || null }));
   const byAward = awards.slice(0, 15).map((a, i) => ({
-    award: a.id, funder_award_id: a.funder_award_id, title: a.display_name, investigators: 1 + (i % 3),
-    claimed: i % 4 === 0 ? 0 : 1, reviewed_this_year: i % 3 === 0, last_reviewed: i % 3 === 0 ? '2026-11-20' : null,
+    award: a.id, funder_award_id: a.funder_award_id, title: a.display_name, investigator_name: name(a),
+    author_id: a.lead_investigator?.author?.id || null, claimed: i % 4 !== 0, reviewed_this_year: i % 3 === 0,
     confirmations: (i * 3) % 7, rejections: i % 2, additions: i % 3,
   }));
   const mine = curations.filter((r) => r.entity === 'authors' && r.property === 'award_reviews');
@@ -303,7 +311,8 @@ async function reporting(f) {
     funder: f, awardees: resp?.meta?.count || 0, awardees_claimed: Math.round((resp?.meta?.count || 0) * 0.18),
     grants_reviewed_this_year: byAward.filter((b) => b.reviewed_this_year).length + mine.length,
     confirmations: 41, rejections: 6, additions: 17, not_reported: notReported, by_award: byAward,
-    reminders_enabled: false, generated_at: '2026-12-06T02:00:00Z',
+    awards_read: awards.length, awards_total: resp?.meta?.count || 0, complete: true, computed_at: '2026-12-06T02:00:00Z',
+    reminders_enabled: false,
   };
 }
 
@@ -312,33 +321,37 @@ async function inbox(f) {
   const awards = resp?.results || [];
   const rec = await apiGet(`funders/${short(f)}`);
   const others = rec ? await apiGet(`awards?search=${encodeURIComponent(rec.display_name)}&filter=funder.id:!${short(f)}&per-page=5`) : null;
-  const toItem = (r) => ({ curation_id: r.id, entity_id: r.entity_id, property: r.property, value: r.value, action: r.action,
-    by: r.user_name, at: r.created, status: r.status });
+  const toItem = (r) => ({ id: r.id, entity: r.entity, entity_id: r.entity_id, property: r.property, value: r.value, action: r.action,
+    created: r.created, status: r.status, walden: null, by: 'you', by_funder: null, watch_reason: r.watch_reason });
   return {
     funder: f,
     claims_by_others: [],
     your_claims: curations.filter((r) => r.entity === 'awards' && r.property === 'funder' && r.value === f).map(toItem),
-    reported_awards_waiting: curations.filter((r) => r.entity === 'authors' && r.property === 'reported_awards'
-      && (() => { try { return JSON.parse(r.value).funder === f; } catch { return false; } })()).map(toItem),
-    links_changed_after_you: awards.slice(0, 2).filter((a) => a.funded_outputs?.length).map((a) => ({
-      work: a.funded_outputs[0], award: a.id, funder_award_id: a.funder_award_id, your_action: 'add', their_action: 'remove',
-      by: 'a researcher', at: '2026-12-04T10:00:00Z' })),
+    reported_awards_waiting: curations.filter((r) => r.entity === 'authors' && r.property === 'reported_awards' && r.action === 'add'
+      && (() => { try { return JSON.parse(r.value).funder === f; } catch { return false; } })())
+      .map((r) => ({ ...toItem(r), by: 'researcher', curation_id: r.id, author_id: r.entity_id, ...JSON.parse(r.value) })),
+    links_changed_after_you: awards.slice(0, 2).filter((a) => a.funded_outputs?.length).map((a, i) => ({
+      id: `chg-${i}`, entity: 'works', entity_id: a.funded_outputs[0], property: 'awards', action: 'remove', value: a.id,
+      created: '2026-12-04T10:00:00Z', status: 'pending', by: 'researcher', by_funder: null })),
     suggested_claims: (others?.results || []).slice(0, 5).map((a) => ({
-      award: a.id, funder_award_id: a.funder_award_id, title: a.display_name, current_funder: a.funder?.id,
-      current_funder_name: a.funder?.display_name, reason: 'Its number fits your grant-number format.' })),
-    unresolved_numbers: [{ number: `${(awards[0]?.funder_award_id || 'X-1').split('-')[0]}-UNMATCHED-1`, works: 3,
-      example_work: awards[0]?.funded_outputs?.[0] || null }],
-    receipts: curations.filter((r) => ['funders', 'awards'].includes(r.entity)).slice(-10).map((r) => ({
-      curation_id: r.id, entity_id: r.entity_id, property: r.property, outcome: 'applied', reason: null, run_date: '2026-12-06' })),
-    generated_at: '2026-12-06T02:00:00Z',
+      award: a.id, number: a.funder_award_id, title: a.display_name, current_funder: a.funder?.id, outputs: 0, works_count: null,
+      reason: 'fits_format', funder: f })),
+    unresolved_numbers: [{ number: `${(awards[0]?.funder_award_id || 'X-1').split('-')[0]}-UNMATCHED-1`, works_count: 3,
+      example_work: awards[0]?.funded_outputs?.[0] || null, funder: f }],
+    receipts: curations.filter((r) => ['funders', 'awards'].includes(r.entity)).slice(-10)
+      .map((r) => ({ ...toItem(r), walden: { outcome: 'applied', reason: null } })),
+    funders: [f], walden_exports_available: true,
   };
 }
 
 const SOURCES = ['funder_data', 'publisher_metadata', 'acknowledgement_text', 'europe_pmc', 'researcher', 'funder_curation'];
+// One grant (?award=G) or one work (?work=W), as users-api serves walden's export.
 function linkSources(url) {
-  const ids = [...(url.searchParams.get('work') || '').split(','), ...(url.searchParams.get('award') || '').split(',')].filter(Boolean);
+  const work = url.searchParams.get('work');
+  const award = url.searchParams.get('award');
+  const id = work || award || '';
   const pick = (s) => SOURCES[[...s].reduce((n, ch) => n + ch.charCodeAt(0), 0) % SOURCES.length];
-  return { results: ids.map((id) => ({ work: id.startsWith('W') || id.includes('/W') ? id : null, award: id.includes('G') ? id : null, source: pick(id) })) };
+  return { award, work, available: true, results: [{ work: work ? `https://openalex.org/${work}` : null, award: award ? `https://openalex.org/${award}` : null, source: pick(id) }] };
 }
 
 async function dataHealth(f) {
@@ -353,13 +366,15 @@ async function dataHealth(f) {
     const d = new Date(Date.UTC(2025, 6 + i, 1));
     months.push({ month: d.toISOString().slice(0, 7), count: i === 0 ? Math.round(total * 0.8) : Math.round((total * 0.2) / 17) });
   }
+  // walden's data_health payload (notebooks/funders/curations/funder_exports.py), as users-api passes it through.
   return {
-    funder: f, generated_at: '2026-12-06T02:00:00Z',
+    funder: f, as_of: '2026-12-06', run_date: '2026-12-06',
     records_by_start_year: (byYear?.group_by || []).map((g) => ({ year: +g.key, count: g.count })),
     records_by_created_month: months,
-    by_provenance: (byProv?.group_by || []).map((g) => ({ provenance: g.key, count: g.count })),
-    duplicate_funder_records: FUNDERS.filter((x) => x !== f).map((x) => ({ id: x })),
-    likely_duplicates: [], unresolved_numbers: { count: 12, examples: [] }, numbers_not_fitting_patterns: { count: 0, examples: [] },
+    by_provenance: (byProv?.group_by || []).map((g) => ({ provenance: g.key, source: g.key.endsWith('_opendata') ? 'funder_data' : 'paper_metadata', count: g.count })),
+    records_total: total, field_completeness: { title: 0.99, description: 0.04, amount: 0.97 }, field_completeness_counts: {},
+    duplicate_funder_records: FUNDERS.filter((x) => x !== f),
+    likely_duplicates: [], likely_duplicates_count: 0, unresolved_numbers: 12, numbers_not_fitting_patterns: 0,
   };
 }
 
@@ -484,7 +499,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'reporting') return send(res, 200, await reporting(f));
     if (m[2] === 'inbox') return send(res, 200, await inbox(f));
     if (m[2] === 'link-sources') return send(res, 200, linkSources(url));
-    if (m[2] === 'reminders') return send(res, 409, { error: true, message: 'Reminders are not switched on yet.' });
+    if (m[2] === 'reminders') return send(res, 200, { funder: f, enabled: false, sent: 0, count: 2, recipients: [], message: 'Reminders are off for now: this is who they would go to.' });
   }
 
   return send(res, 404, { error: true, message: `mock: no route for ${req.method} ${path}` });
