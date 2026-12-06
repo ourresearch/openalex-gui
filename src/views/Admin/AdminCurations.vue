@@ -91,6 +91,20 @@
         </template>
       </v-select>
 
+      <!-- Staff watch list (oxjob #3033): grant-curation rows to look at after the fact (cross-funder claims,
+           colliding name variants, researcher-reported grants, merges, large uploads, flip-flops). Never a gate. -->
+      <v-btn
+        v-if="showWatchFilter"
+        :variant="watchOnly ? 'flat' : 'outlined'"
+        :color="watchOnly ? 'primary' : undefined"
+        prepend-icon="mdi-eye-outline"
+        class="text-none watch-btn"
+        height="40"
+        @click="watchOnly = !watchOnly"
+      >
+        Watch list
+      </v-btn>
+
       <!-- Submitted-by filter (oxjob #435): "Me", the org's members when the
            viewer can list them, and anyone already shown in the table. -->
       <v-select
@@ -244,6 +258,7 @@
             </td>
 
             <!-- Created: short age, links to the curation detail page -->
+            <!-- (oxjob #3033) a watch-list row says why, under its age -->
             <td class="col-created">
               <v-tooltip location="bottom" :text="formatExactDate(curation.created)">
                 <template #activator="{ props: tipProps }">
@@ -254,6 +269,7 @@
                   >{{ formatRelativeShort(curation.created) }}</router-link>
                 </template>
               </v-tooltip>
+              <div v-if="curation.watch_reason" class="watch-reason">{{ watchReasonLabel(curation.watch_reason) }}</div>
             </td>
           </tr>
         </tbody>
@@ -293,17 +309,18 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
-import { curationDescriptor, useEntityResolver, actionMeta, entityMeta, refIcon, propertyLabel, formatRelativeShort, formatExactDate, statusMeta } from '@/composables/useCurationDescriptor';
+import { curationDescriptor, useEntityResolver, actionMeta, entityMeta, refIcon, propertyLabel, formatRelativeShort, formatExactDate, statusMeta, watchReasonLabel } from '@/composables/useCurationDescriptor';
 import CurationEntityRef from '@/components/CurationEntityRef.vue';
 import CurationTooltipBody from '@/components/CurationTooltipBody.vue';
 
 defineOptions({ name: 'AdminCurations' });
 
 const route = useRoute();
+const router = useRouter();
 
 // Context-awareness: detect route context for navigation paths
 const curationBasePath = computed(() => {
@@ -408,10 +425,18 @@ const statusOptions = [
   { title: 'Not seen live yet', value: 'timed_out', icon: 'mdi-clock-alert-outline' },
 ];
 
-const entityOptions = ['ras', 'authors', 'works'].map((value) => {
-  const m = entityMeta(value);
-  return { title: m.label, value, icon: m.icon };
-});
+// Funders and grants join the list for accounts in the grant curation beta (oxjob #3033).
+const grantCurationEnabled = computed(() => store.getters['user/grantCurationEnabled']);
+const entityOptions = computed(() => [...['ras', 'authors', 'works'], ...(grantCurationEnabled.value ? ['funders', 'awards'] : [])]
+  .map((value) => {
+    const m = entityMeta(value);
+    return { title: m.label, value, icon: m.icon };
+  }));
+
+// The watch list is staff-only (GET /curations?watch=true), on the site-wide pages, during the beta.
+const showWatchFilter = computed(() => grantCurationEnabled.value && store.getters['user/hasSiteWideAccess']
+  && curationBasePath.value !== '/settings/curations');
+const watchOnly = ref(route.query.watch === 'true');
 
 // Computed
 const showingStart = computed(() => {
@@ -463,6 +488,10 @@ async function fetchCurations() {
 
     if (submitterFilter.value) {
       params.set('user_id', submitterFilter.value);
+    }
+
+    if (watchOnly.value && showWatchFilter.value) {
+      params.set('watch', 'true');
     }
 
     // My Organization -> Curations lists the org's curations, also for a site
@@ -538,6 +567,14 @@ watch(statusFilter, () => {
 
 watch(submitterFilter, () => {
   page.value = 1;
+  fetchCurations();
+});
+
+watch(watchOnly, (on) => {
+  page.value = 1;
+  const query = { ...route.query };
+  if (on) query.watch = 'true'; else delete query.watch;
+  router.replace({ query });
   fetchCurations();
 });
 
@@ -640,6 +677,14 @@ onMounted(() => {
 /* "Not seen live yet" (oxjob #2009) wrapped to three lines at 150px. */
 .filter-select--status {
   max-width: 210px;
+}
+
+/* Watch list (oxjob #3033) */
+.watch-reason {
+  font-size: 11px;
+  line-height: 1.3;
+  color: #9a6700;
+  max-width: 110px;
 }
 
 /* Submitted by (oxjob #435): names are longer than the other filters' words. */

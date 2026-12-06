@@ -82,6 +82,13 @@
               <div class="dg-id">{{ curation.superseded_by }}</div>
             </template>
 
+            <!-- Staff watch list (oxjob #3033): why this row is on it. -->
+            <template v-if="curation.watch_reason">
+              <div class="dg-label">watch list</div>
+              <div class="dg-main">{{ watchReasonLabel(curation.watch_reason) }}</div>
+              <div class="dg-id"><code>{{ curation.watch_reason }}</code></div>
+            </template>
+
             <!-- owner -->
             <div class="dg-label">owner</div>
             <div class="dg-main">{{ curation.user_name || '—' }}</div>
@@ -148,6 +155,7 @@ import {
   formatRelativeDate,
   shortId,
   oxEntityUrl,
+  watchReasonLabel,
 } from '@/composables/useCurationDescriptor';
 
 defineOptions({ name: 'AdminCurationDetail' });
@@ -178,6 +186,8 @@ const ENTITY_ICON = {
   Work: 'mdi-file-document-outline',
   Author: 'mdi-account-outline',
   Affiliation: 'mdi-map-marker-outline',
+  Funder: 'mdi-cash-multiple',
+  Grant: 'mdi-hand-coin-outline',
 };
 const entityIcon = computed(
   () => ENTITY_ICON[descriptor.value.kindLabel] || 'mdi-shape-outline'
@@ -199,7 +209,7 @@ const headerShort = computed(() =>
   headerRef.value.type !== 'text' ? shortId(headerRef.value.id) : ''
 );
 
-const ENTITY_REF_TYPES = ['author', 'institution', 'work'];
+const ENTITY_REF_TYPES = ['author', 'institution', 'work', 'funder', 'award'];
 const newValueIsEntity = computed(
   () =>
     !isRemove.value &&

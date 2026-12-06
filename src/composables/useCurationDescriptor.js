@@ -12,6 +12,9 @@ const ENDPOINT_BY_TYPE = {
   institution: 'institutions',
   author: 'authors',
   work: 'works',
+  // Grant curation (oxjob #3033).
+  funder: 'funders',
+  award: 'awards',
 };
 
 export function oxEntityUrl(ref) {
@@ -33,8 +36,67 @@ function parseRawAuthorName(property) {
 // `previousTargetRef` is the live OpenAlex value snapshotted at submit time
 // (oxjob #241's `previous_value` column). Populated only for `replace`
 // actions where the prior state is a meaningful scalar; null otherwise.
+// Grant curation rows (oxjob #3033): readable verbs per (entity, property, action).
+const GRANT_LABELS = {
+  'works|awards': { add: 'Link grant', remove: 'Unlink grant', target: 'award' },
+  'works|funders': { add: 'Link funder', remove: 'Unlink funder', target: 'funder' },
+  'funders|alternate_names': { add: 'Add name variant', remove: 'Remove name variant', target: 'text' },
+  'funders|excluded_names': { add: 'Add name not to match', remove: 'Remove name not to match', target: 'text' },
+  'funders|award_id_patterns': { add: 'Add grant-number format', remove: 'Remove grant-number format', target: 'text' },
+  'funders|description': { replace: 'Set description', target: 'text' },
+  'funders|merge_into': { add: 'Request merge into', target: 'funder' },
+  'awards|funder': { replace: 'Move to funder', target: 'funder' },
+  'awards|merge_into': { replace: 'Merge into', target: 'award' },
+  'authors|awards': { add: 'Add grant to profile', remove: 'Remove from grant', target: 'award' },
+  'authors|reported_awards': { add: 'Report grant not in OpenAlex', remove: 'Withdraw reported grant', target: 'reported' },
+  'authors|award_reviews': { add: 'Mark grant reviewed', target: 'award' },
+};
+const AWARD_FACTS = ['amount', 'currency', 'title', 'description', 'start_date', 'end_date', 'funder_scheme', 'funding_type', 'lead_investigator'];
+
+function reportedText(value) {
+  try {
+    const v = JSON.parse(value);
+    return `${v.number || '?'}${v.title ? ` · ${v.title}` : ''} (${String(v.funder || '').split('/').pop()})`;
+  } catch {
+    return value;
+  }
+}
+
+function grantDescriptor({ entity, action, property, entityId, value, previousValue }) {
+  const headerType = { funders: 'funder', awards: 'award', authors: 'author', works: 'work' }[entity];
+  if (entity === 'awards' && AWARD_FACTS.includes(property)) {
+    const leadIsAuthor = property === 'lead_investigator' && /\/A\d+$|^A\d+$/i.test(String(value || ''));
+    return {
+      kindLabel: 'Grant',
+      headerRef: { type: 'award', id: entityId },
+      actionLabel: `Set ${property.replace(/_/g, ' ')}`,
+      targetRef: leadIsAuthor ? { type: 'author', id: value } : { type: 'text', text: value === null || value === '' ? '(cleared)' : String(value) },
+      previousTargetRef: previousValue ? { type: 'text', text: previousValue } : null,
+      rawAuthorName: null,
+    };
+  }
+  const labels = GRANT_LABELS[`${entity}|${property}`];
+  if (!labels) return null;
+  let targetRef;
+  if (labels.target === 'text') targetRef = { type: 'text', text: value };
+  else if (labels.target === 'reported') targetRef = { type: 'text', text: reportedText(value) };
+  else if (!value) targetRef = { type: 'text', text: entity === 'awards' && property === 'funder' ? '(not ours: release)' : '—' };
+  else targetRef = { type: labels.target, id: value };
+  return {
+    kindLabel: { funder: 'Funder', award: 'Grant', author: 'Author', work: 'Work' }[headerType],
+    headerRef: { type: headerType, id: entityId },
+    actionLabel: labels[action] || action,
+    targetRef,
+    previousTargetRef: previousValue && labels.target !== 'text' ? { type: labels.target, id: previousValue } : null,
+    rawAuthorName: null,
+  };
+}
+
 export function curationDescriptor(curation) {
   const { entity, action, property, entity_id: entityId, value, previous_value: previousValue } = curation || {};
+
+  const grant = grantDescriptor({ entity, action, property, entityId, value, previousValue });
+  if (grant) return grant;
 
   if (entity === 'ras') {
     return {
@@ -96,6 +158,9 @@ const ENTITY_META = {
   authors: { label: 'Author', icon: 'mdi-account-outline' },
   works: { label: 'Work', icon: 'mdi-file-document-outline' },
   institution: { label: 'Institution', icon: 'mdi-town-hall' },
+  // Grant curation (oxjob #3033).
+  funders: { label: 'Funder', icon: 'mdi-cash-multiple' },
+  awards: { label: 'Grant', icon: 'mdi-hand-coin-outline' },
 };
 export function entityMeta(entity) {
   return ENTITY_META[entity] || { label: entity || 'Curation', icon: 'mdi-help-circle-outline' };
@@ -107,6 +172,8 @@ const REF_TYPE_ICON = {
   institution: ENTITY_META.institution.icon,
   author: ENTITY_META.authors.icon,
   work: ENTITY_META.works.icon,
+  funder: ENTITY_META.funders.icon,
+  award: ENTITY_META.awards.icon,
 };
 export function refIcon(ref) {
   return REF_TYPE_ICON[ref?.type] || '';
@@ -199,6 +266,27 @@ const PROPERTY_LABELS = {
   institution_ids: 'institution',
   display_name: 'display name',
   'authorships.author.id': 'author',
+  // Grant curation (oxjob #3033).
+  alternate_names: 'name variant',
+  excluded_names: 'name not to match',
+  award_id_patterns: 'grant-number format',
+  merge_into: 'merge',
+  reported_awards: 'grant not in OpenAlex',
+  award_reviews: 'grant review',
+  funder_scheme: 'scheme',
+  funding_type: 'funding type',
+  start_date: 'start date',
+  end_date: 'end date',
+  lead_investigator: 'lead investigator',
+};
+
+// A curation's property in plain words, by entity where the same name means two things (works.awards are grant
+// links; authors.awards are grants on a profile).
+const ENTITY_PROPERTY_LABELS = {
+  'works|awards': 'grant',
+  'works|funders': 'funder',
+  'authors|awards': 'grant on profile',
+  'awards|funder': 'funder',
 };
 
 function singularize(word) {
@@ -216,6 +304,8 @@ function singularize(word) {
 //   anything unmapped → returned verbatim (col 3 shows the raw form too)
 export function propertyLabel(curation) {
   const p = curation?.property || '';
+  const byEntity = ENTITY_PROPERTY_LABELS[`${curation?.entity}|${p}`];
+  if (byEntity) return byEntity;
   if (PROPERTY_LABELS[p]) return PROPERTY_LABELS[p];
   // generic  prefix[key="value"].rest  notation
   const m = p.match(/^(\w+)\[(\w+)="([^"]*)"\]/);
@@ -280,7 +370,20 @@ const SELECT_BY_ENDPOINT = {
   institutions: 'id,display_name,geo',
   authors: 'id,display_name,last_known_institutions',
   works: 'id,display_name,publication_year',
+  funders: 'id,display_name,country_code',
+  awards: 'id,display_name,funder_award_id,funder',
 };
+
+// Why a staff watch-list row is there (oxjob #3033, CONTRACT.md §3).
+export const WATCH_REASONS = {
+  cross_funder_claim: 'Claimed from another funder',
+  variant_collision: "Name variant matches another funder",
+  reported_award: 'Researcher-reported grant',
+  merge_request: 'Merge request',
+  bulk_large: 'Large bulk upload',
+  flip: 'Changed 3+ times in 30 days',
+};
+export const watchReasonLabel = (r) => WATCH_REASONS[r] || r || '';
 
 // Resolves OX URLs in a list of curations to display names/subtitles, batched
 // by entity type (one request per type per page), same pattern the RAS card
@@ -289,7 +392,7 @@ export function useEntityResolver() {
   const entityMap = ref({}); // { fullOxUrl: { id, display_name, subtitle, type } }
 
   async function resolve(curationsList) {
-    const buckets = { institutions: [], authors: [], works: [] };
+    const buckets = { institutions: [], authors: [], works: [], funders: [], awards: [] };
 
     for (const c of curationsList || []) {
       const d = curationDescriptor(c);
@@ -304,8 +407,9 @@ export function useEntityResolver() {
     await Promise.all(Object.entries(buckets).map(async ([endpoint, ids]) => {
       if (!ids.length) return;
       try {
+        const idFilter = endpoint === 'awards' ? 'id' : 'openalex';
         const res = await axios.get(
-          `https://api.openalex.org/${endpoint}?filter=openalex:${ids.join('|')}` +
+          `https://api.openalex.org/${endpoint}?filter=${idFilter}:${ids.join('|')}` +
           `&select=${SELECT_BY_ENDPOINT[endpoint]}&per_page=${ids.length}`
         );
         for (const item of res.data.results || []) {
@@ -316,10 +420,14 @@ export function useEntityResolver() {
             subtitle = item.last_known_institutions?.[0]?.display_name || '';
           } else if (endpoint === 'works') {
             subtitle = item.publication_year ? String(item.publication_year) : '';
+          } else if (endpoint === 'funders') {
+            subtitle = item.country_code || '';
+          } else if (endpoint === 'awards') {
+            subtitle = [item.funder_award_id, item.funder?.display_name].filter(Boolean).join(' · ');
           }
           entityMap.value[item.id] = {
             id: item.id,
-            display_name: item.display_name,
+            display_name: item.display_name || item.funder_award_id,
             subtitle,
             type: endpoint,
           };
