@@ -41,6 +41,19 @@
           />
         </template>
 
+        <!-- Funder portal (oxjob #3033): curators of an organization linked to funder records, during the
+             grant curation beta. -->
+        <template v-if="isFunderCurator">
+          <div class="sidebar-section-header">Funder</div>
+          <v-list-item
+            v-for="item in funderItems"
+            :key="item.route"
+            :to="item.route"
+            :prepend-icon="item.icon"
+            :title="item.title"
+          />
+        </template>
+
         <!-- Member Benefits Section (only if user has an org) -->
         <template v-if="hasOrganization">
           <div class="sidebar-section-header">Member Benefits</div>
@@ -69,7 +82,7 @@
 
     <!-- Main content area -->
     <main class="settings-content">
-      <div class="settings-content-inner">
+      <div class="settings-content-inner" :class="{ 'settings-content-inner--wide': route.meta.wide }">
         <router-view />
       </div>
     </main>
@@ -136,6 +149,7 @@ const isCuratorOrOwner = computed(() => ['owner', 'curator'].includes(organizati
 const hasSiteWideAccess = computed(() => store.getters['user/hasSiteWideAccess']);
 // Grant curation ships dark (oxjob #3033): its pages show only with users-api's features.grant_curation.
 const grantCurationEnabled = computed(() => store.getters['user/grantCurationEnabled']);
+const isFunderCurator = computed(() => store.getters['user/isFunderCurator']);
 const mySettingsItems = computed(() => {
   const items = [
     { title: 'General', route: '/settings/profile', icon: 'mdi-account-outline' },
@@ -147,6 +161,14 @@ const mySettingsItems = computed(() => {
   }
   return items;
 });
+
+const funderItems = [
+  { title: 'Funder view', route: '/settings/funder-view', icon: 'mdi-view-dashboard-outline' },
+  { title: 'Funder record', route: '/settings/funder-record', icon: 'mdi-card-account-details-outline' },
+  { title: 'Grants', route: '/settings/funder-grants', icon: 'mdi-cash-multiple' },
+  { title: 'Links', route: '/settings/funder-links', icon: 'mdi-link-variant' },
+  { title: 'Submit grant data', route: '/settings/funder-upload', icon: 'mdi-upload-outline' },
+];
 
 const myStuffItems = computed(() => {
   const items = [
@@ -187,6 +209,8 @@ function applyRoleFilter(items) {
   return items.filter(item => {
     if (item.filter === 'ownerOnly' && !isOrgOwner.value) return false;
     if (item.filter === 'curatorOrOwner' && !isCuratorOrOwner.value) return false;
+    // A funder organization gets the funder pages in place of affiliation linking (oxjob #3033).
+    if (item.route === '/settings/affiliations' && isFunderCurator.value) return false;
     return true;
   });
 }
@@ -257,6 +281,11 @@ const filteredBenefitsItems = computed(() => applyRoleFilter(benefitsItems));
 
 .settings-content-inner {
   max-width: 680px;
+}
+
+/* Tables and dashboards (the funder portal, oxjob #3033) need more room than a settings form. */
+.settings-content-inner--wide {
+  max-width: 1120px;
 }
 
 @media (max-width: 768px) {

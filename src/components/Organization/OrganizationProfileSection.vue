@@ -54,6 +54,34 @@
       />
     </SettingsRow>
 
+    <!-- Funder IDs (admin view only, oxjob #3033): the funder records this organization curates. Shown during the
+         grant curation beta to staff who have it. -->
+    <SettingsRow
+      v-if="adminView && grantCurationEnabled"
+      label="Funder IDs"
+      description="OpenAlex funder records this organization curates (comma-separated F IDs)"
+    >
+      <div class="d-flex flex-column align-end">
+      <input
+        v-model="editableFunderIds"
+        type="text"
+        class="settings-text-input"
+        placeholder="F4320306076, F…"
+        @blur="saveFunderIds"
+        @keydown.enter="$event.target.blur()"
+      />
+      <div v-if="organization.funder_ids?.length" class="text-caption mt-1">
+        Open the funder view:
+        <router-link
+          v-for="f in organization.funder_ids"
+          :key="f"
+          :to="{ path: '/settings/funder-view', query: { funder: String(f).split('/').pop() } }"
+          class="mr-2"
+        >{{ String(f).split('/').pop() }}</router-link>
+      </div>
+      </div>
+    </SettingsRow>
+
     <!-- Created (admin view only) -->
     <SettingsRow v-if="adminView" label="Created" description="When this organization was created in our system">
       <v-tooltip v-if="organization.created" :text="formatDateTime(organization.created)" :aria-label="formatDateTime(organization.created)" location="top">
@@ -89,6 +117,7 @@ import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import SettingsSection from '@/components/Settings/SettingsSection.vue';
 import SettingsRow from '@/components/Settings/SettingsRow.vue';
+import { parseFunderIdList } from '@/grantCuration/ids';
 
 const props = defineProps({
   organization: {
@@ -124,10 +153,43 @@ function goToMembers() {
   }
 }
 
+const grantCurationEnabled = computed(() => store.getters['user/grantCurationEnabled']);
+
 // Editable fields
 const editableName = ref('');
 const editableDomains = ref('');
 const editableOpenalexId = ref('');
+const editableFunderIds = ref('');
+const funderIdsText = (ids) => (ids || []).map((id) => String(id).split('/').pop()).join(', ');
+
+watch(() => props.organization?.funder_ids, (newVal) => {
+  editableFunderIds.value = funderIdsText(newVal);
+}, { immediate: true });
+
+async function saveFunderIds() {
+  const typed = editableFunderIds.value.trim();
+  if (typed === funderIdsText(props.organization?.funder_ids)) return;
+  const ids = parseFunderIdList(typed);
+  if (typed && !ids.length) {
+    store.commit('snackbar', 'Invalid funder IDs. Use F IDs like F4320306076, separated by commas.');
+    editableFunderIds.value = funderIdsText(props.organization?.funder_ids);
+    return;
+  }
+  try {
+    await axios.patch(
+      `${urlBase.userApi}/organizations/${props.organization.id}`,
+      { funder_ids: ids },
+      axiosConfig({ userAuth: true })
+    );
+    editableFunderIds.value = funderIdsText(ids);
+    store.commit('snackbar', 'Funder IDs updated');
+    emit('updated');
+  } catch (err) {
+    console.error('Failed to update funder IDs:', err);
+    store.commit('snackbar', err?.response?.data?.message || 'Failed to update funder IDs');
+    editableFunderIds.value = funderIdsText(props.organization?.funder_ids);
+  }
+}
 
 watch(() => props.organization?.name, (newVal) => {
   editableName.value = newVal || '';

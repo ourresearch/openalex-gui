@@ -53,6 +53,12 @@ const SettingsLabs = () => import('@/views/Settings/SettingsLabs.vue');
 const SettingsGrants = () => import('@/views/Settings/SettingsGrants.vue');
 const SettingsGrant = () => import('@/views/Settings/SettingsGrant.vue');
 const SettingsWorkFunders = () => import('@/views/Settings/SettingsWorkFunders.vue');
+// Funder portal (oxjob #3033), for curators of an organization linked to funder records.
+const SettingsFunderRecord = () => import('@/views/Settings/Funder/FunderRecord.vue');
+const SettingsFunderGrants = () => import('@/views/Settings/Funder/FunderGrants.vue');
+const SettingsFunderLinks = () => import('@/views/Settings/Funder/FunderLinks.vue');
+const SettingsFunderUpload = () => import('@/views/Settings/Funder/FunderUpload.vue');
+const SettingsFunderView = () => import('@/views/Settings/Funder/FunderView.vue');
 const SettingsOrgProfile = () => import('@/views/Settings/SettingsOrgProfile.vue');
 const SettingsOrgPlan = () => import('@/views/Settings/SettingsOrgPlan.vue');
 const SettingsOrgUsage = () => import('@/views/Settings/SettingsOrgUsage.vue');
@@ -183,6 +189,11 @@ export const routes = [
         }
     },
     {
+        // The funder view (oxjob #3033) lives in Settings; /funders/F…/view is its short link.
+        path: '/funders/:funderId(F\\d+|f\\d+)/view',
+        redirect: (to) => ({ path: '/settings/funder-view', query: { ...to.query, funder: String(to.params.funderId).toUpperCase() } }),
+    },
+    {
         path: `/:entityType(${entityNames})/:entityId`,
         name: 'EntityPage',
         component: EntityPage,
@@ -260,7 +271,7 @@ export const routes = [
                 name: 'settings-usage',
                 component: MePlan,
             },
-            // Grant reporting ships dark (oxjob #3033): requiresGrantCuration sends anyone
+            // Grant reporting and the funder portal ship dark (oxjob #3033): requiresGrantCuration sends anyone
             // without users-api's features.grant_curation back to their profile.
             {
                 path: 'grants',
@@ -279,6 +290,36 @@ export const routes = [
                 name: 'settings-grant',
                 component: SettingsGrant,
                 meta: { requiresGrantCuration: true },
+            },
+            {
+                path: 'funder-record',
+                name: 'settings-funder-record',
+                component: SettingsFunderRecord,
+                meta: { requiresGrantCuration: true, requiresFunderCurator: true },
+            },
+            {
+                path: 'funder-grants',
+                name: 'settings-funder-grants',
+                component: SettingsFunderGrants,
+                meta: { requiresGrantCuration: true, requiresFunderCurator: true, wide: true },
+            },
+            {
+                path: 'funder-links',
+                name: 'settings-funder-links',
+                component: SettingsFunderLinks,
+                meta: { requiresGrantCuration: true, requiresFunderCurator: true },
+            },
+            {
+                path: 'funder-upload',
+                name: 'settings-funder-upload',
+                component: SettingsFunderUpload,
+                meta: { requiresGrantCuration: true, requiresFunderCurator: true, wide: true },
+            },
+            {
+                path: 'funder-view',
+                name: 'settings-funder-view',
+                component: SettingsFunderView,
+                meta: { requiresGrantCuration: true, requiresFunderCurator: true, wide: true },
             },
             {
                 path: 'labs',
@@ -884,6 +925,13 @@ router.beforeEach(async (to) => {
 
     // Grant curation's dark launch (oxjob #3033): only accounts with users-api's features.grant_curation.
     if (to.matched.some(record => record.meta.requiresGrantCuration) && !store.getters["user/grantCurationEnabled"]) {
+        return { name: 'settings-profile' };
+    }
+
+    // The funder portal: an owner or curator of an organization linked to funder records. Staff open it from
+    // the organization's admin page, which links here with ?funder=F… (the pages read that first).
+    if (to.matched.some(record => record.meta.requiresFunderCurator)
+        && !store.getters["user/isFunderCurator"] && !store.getters["user/hasSiteWideAccess"]) {
         return { name: 'settings-profile' };
     }
 });
