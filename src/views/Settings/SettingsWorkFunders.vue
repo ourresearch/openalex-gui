@@ -60,7 +60,7 @@
           <div v-if="adding === w.id" class="mt-2 add-box">
             <v-autocomplete v-model="picked" v-model:search="funderQuery" :items="funderOptions" item-title="display_name"
                             item-value="id" return-object :loading="funderLoading" no-filter autofocus hide-details
-                            variant="outlined" density="compact" placeholder="Search funders, e.g. Wellcome"
+                            variant="outlined" density="compact" placeholder="Search funders, e.g. National Science Foundation"
                             :no-data-text="funderQuery?.length >= 2 ? 'No funder found' : 'Type a funder name'"
                             @update:model-value="addPicked(w)">
               <template #item="{ props: itemProps, item }">

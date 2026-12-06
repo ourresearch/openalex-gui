@@ -53,7 +53,7 @@
       <div class="wf-add">
         <v-select v-if="mode === 'funder'" v-model="pickedFunder" :items="ownFunders" item-title="display_name" item-value="id"
                   return-object label="Add your funder" variant="outlined" density="compact" hide-details clearable />
-        <funder-autocomplete v-else v-model="pickedFunder" placeholder="Add funder: search, e.g. Wellcome" />
+        <funder-autocomplete v-else v-model="pickedFunder" placeholder="Add funder: search, e.g. National Science Foundation" />
         <v-btn size="small" variant="flat" color="primary" :disabled="!pickedFunder" @click="addFunder">Add funder</v-btn>
       </div>
 
