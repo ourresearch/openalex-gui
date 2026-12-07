@@ -165,7 +165,7 @@
             :indeterminate="masterIndeterminate"
             @update:model-value="onMasterClick"
           />
-          <span class="text-body-2 text-medium-emphasis">{{ resultsCountLabel }}</span>
+          <span class="results-count text-body-2 text-medium-emphasis">{{ resultsCountLabel }}</span>
           <!-- The order, in every tab (oxjob #1658): bound to the query, so a pick
                rewrites the OQL's ending and a typed order moves it; the column
                headers set the same order. -->
@@ -956,8 +956,9 @@ watch(
      row past the screen's right edge (#2605). */
   min-width: min(480px, 100%);
 }
-/* Phones (#2605): the tab row and the results head may take a second line
-   rather than run past the screen's edge. */
+/* Phones (#2605): nothing runs past the screen's edge. The tab row may take a
+   second line; the results head puts the count on its own line and the order +
+   icons below it, the order's label truncating only on the narrowest screens. */
 @media (max-width: 520px) {
   .serp-input-header {
     flex-wrap: wrap;
@@ -967,7 +968,21 @@ watch(
   }
   .results-card-head {
     flex-wrap: wrap;
-    row-gap: 2px;
+  }
+  .results-count {
+    flex: 1 0 calc(100% - 40px); /* leaves room for the select-all checkbox */
+  }
+  .results-card-head :deep(.sort-menu-btn) {
+    max-width: calc(100% - 72px); /* keeps download + kebab on its line */
+  }
+  .results-card-head :deep(.sort-menu-btn .v-btn__content) {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .results-card-head :deep(.sort-menu-label) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 /* The embedded query builder caps itself at 900px (its playground default) —
