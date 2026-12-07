@@ -49,7 +49,8 @@ export function savedSearchQueryKey(searchUrl, arrivalQuery) {
     try {
         const u = new URL(searchUrl, "https://openalex.org");
         const query = Object.fromEntries(u.searchParams);
-        return searchQueryKey(u.pathname, arrivalQuery?.(query) || query);
+        const entity = u.pathname.split("/").filter(Boolean)[0];
+        return searchQueryKey(u.pathname, arrivalQuery?.(query, entity) || query);
     } catch {
         return null;
     }

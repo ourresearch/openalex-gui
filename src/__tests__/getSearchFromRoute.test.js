@@ -23,7 +23,7 @@ vi.mock("@/store", () => ({ default: { state: {} } }));
 import { url } from "@/url";
 
 const get = (query) => url.getSearchFromRoute({ query });
-const redirect = (query) => url.filterSearchRedirectQuery(query);
+const redirect = (query, entityType) => url.filterSearchRedirectQuery(query, entityType);
 
 describe("getSearchFromRoute — top-level search params only (canonical)", () => {
     it("reads a plain ?search=", () => {
@@ -76,5 +76,27 @@ describe("filterSearchRedirectQuery — normalize single filter=*.search clause 
         expect(redirect({ filter: "title.search:" })).toBeNull();
         expect(redirect({})).toBeNull();
         expect(redirect({ search: "foo" })).toBeNull();
+    });
+});
+
+describe("filterSearchRedirectQuery on entities other than works (#2607)", () => {
+    // The API serves the scoped family (search.title…) on /works only; elsewhere it 400s.
+    it("maps a name search to the plain search the box emits, never search.title", () => {
+        expect(redirect({ filter: "display_name.search:university" }, "sources"))
+            .toEqual({ search: "university" });
+        expect(redirect({ filter: "display_name.search.exact:university" }, "institutions"))
+            .toEqual({ "search.exact": "university" });
+        expect(redirect({ filter: "text.search:smith" }, "authors")).toEqual({ search: "smith" });
+    });
+    it("keeps the plain-family mappings", () => {
+        expect(redirect({ filter: "default.search:foo" }, "topics")).toEqual({ search: "foo" });
+    });
+    it("leaves works-only scopes alone (no search.title on a non-works page)", () => {
+        expect(redirect({ filter: "title.search:foo" }, "sources")).toBeNull();
+        expect(redirect({ filter: "title_and_abstract.search:foo" }, "authors")).toBeNull();
+        expect(redirect({ filter: "title_abstract_keywords.search.exact:foo" }, "funders")).toBeNull();
+    });
+    it("keeps the works mapping on works", () => {
+        expect(redirect({ filter: "display_name.search:foo" }, "works")).toEqual({ "search.title": "foo" });
     });
 });

@@ -69,6 +69,16 @@ describe("searchFromCanonicalXQuery (#1245)", () => {
         expect(url.searchFromCanonicalXQuery(OQL_ROUTE)).toBeNull();
     });
 
+    it("lifts a non-works name search as the plain search, never search.title (#2607)", () => {
+        storeState.entityType = "sources";
+        storeState.resultsObject = xq("/sources?filter=display_name.search:university,type:journal");
+        expect(url.searchFromCanonicalXQuery(OQL_ROUTE)).toEqual({ type: "search", value: "university" });
+        storeState.resultsObject = xq("/sources?filter=text.search:university");
+        expect(url.searchFromCanonicalXQuery(OQL_ROUTE)).toEqual({ type: "search", value: "university" });
+        storeState.resultsObject = xq("/sources?filter=title.search:university");
+        expect(url.searchFromCanonicalXQuery(OQL_ROUTE)).toBeNull();
+    });
+
     it("getSearchFromRoute only consults the canonical query on an ?oql= route", () => {
         storeState.resultsObject = xq("/works?filter=title.search:foo");
         expect(url.getSearchFromRoute({ query: { filter: "type:article" } })).toBeNull();

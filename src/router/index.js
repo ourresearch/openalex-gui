@@ -771,7 +771,7 @@ export function scrollBehavior(to, from, savedPosition) {
 // Returns the redirect, or null to carry on (#1689: no next() in vue-router 5).
 const redirectFilterSearchToTopLevel = function (to) {
     if (to.name !== "Serp") return null
-    const newQuery = url.filterSearchRedirectQuery(to.query)
+    const newQuery = url.filterSearchRedirectQuery(to.query, to.params.entityType)
     if (!newQuery) return null
     return {...to, query: newQuery, replace: true}
 }

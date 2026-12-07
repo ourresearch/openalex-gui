@@ -142,7 +142,7 @@ const searchFromCanonicalXQuery = function (currentRoute) {
         if (idx === -1) continue;
         const key = clause.slice(0, idx);
         if (key.startsWith("!")) continue;
-        const type = filterSearchKeyToType[key];
+        const type = filterSearchTypeFor(key, xqRoute.params.entityType);
         const value = clause.slice(idx + 1);
         if (type && value) return {type, value};
     }
@@ -799,6 +799,26 @@ const filterSearchKeyToType = {
     'semantic.search': 'search.semantic',
 }
 
+// Every entity but works takes only the plain family (`search=`, `search.exact=`,
+// `search.semantic=`): the scoped family answers 400 "search.title is only supported for
+// /works.", and the box there always emits `search=` (SearchBox resolvedSearchType). So a
+// name search carried as a filter, `display_name.search` (or `text.search`, the server's
+// own fold of `search=` in x_query), maps to that box, never to `search.title`; the
+// works-only scopes map to nothing and the filter stays put (oxjob #2607: Basic on
+// `/sources?filter=display_name.search:university` landed on `?search.title=`, a 400).
+const WORKS_ONLY_SEARCH_TYPES = new Set([
+    'search.title', 'search.title.exact',
+    'search.title_and_abstract', 'search.title_and_abstract.exact',
+    'search.title_abstract_keywords', 'search.title_abstract_keywords.exact',
+])
+const filterSearchTypeFor = function (key, entityType) {
+    const type = filterSearchKeyToType[key] || null
+    if (!entityType || entityType === 'works') return type
+    if (key === 'display_name.search' || key === 'text.search') return 'search'
+    if (key === 'display_name.search.exact') return 'search.exact'
+    return WORKS_ONLY_SEARCH_TYPES.has(type) ? null : type
+}
+
 // The API refuses a GET whose request line is over 8,190 bytes (counted after its proxy
 // re-encodes the URL). encodeURIComponent over-counts that (a space is 3 bytes here), so
 // 7,000 leaves room for the path and the other params; a query just under the line
@@ -889,14 +909,15 @@ const getSearchFromRoute = function (currentRoute) {
 // which used to land on an empty-looking box + "No filters applied". Normalize that one
 // shape up front to the canonical `?search.*=` URL the box already hydrates, so the box
 // stays simple (it never reads the filter form). Returns the rewritten query object, or
-// null when no redirect applies.
+// null when no redirect applies. `entityType` is the page's (the scoped search family is
+// works-only, see filterSearchTypeFor; oxjob #2607).
 //
 // Deliberately handles ONLY the single, non-negated clause case. A multi-filter URL
 // (`filter=title_and_abstract.search:x,is_oa:true`) is left untouched — its non-search
 // clauses still render as chips, and expressing a search-plus-filters URL in the box is
 // what OQL is for. No redirect loop: the rewritten URL carries no `.search` filter clause,
 // so the guard won't re-fire.
-const filterSearchRedirectQuery = function (query) {
+const filterSearchRedirectQuery = function (query, entityType) {
     const filterStr = query?.filter
     if (!filterStr) return null
     const clauses = splitFilterString(filterStr)
@@ -906,7 +927,7 @@ const filterSearchRedirectQuery = function (query) {
     if (idx === -1) return null
     const key = clause.slice(0, idx)
     if (key.startsWith("!")) return null    // negated search — don't hydrate a positive box
-    const type = filterSearchKeyToType[key]
+    const type = filterSearchTypeFor(key, entityType)
     if (!type) return null
     const value = clause.slice(idx + 1)
     if (!value) return null
