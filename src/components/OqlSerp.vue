@@ -48,6 +48,11 @@ const isSemanticSearch = computed(() => !!route.query['search.semantic']);
 .oql-serp--stacked {
   flex-direction: column;
 }
+/* Stacked, the column must fill the screen's width: under align-items:
+   flex-start it sized itself to its content and ran past a phone's edge (#2605). */
+.oql-serp--stacked .oql-serp-main {
+  align-self: stretch;
+}
 .oql-serp--stacked :deep(.group-by-sidebar) {
   width: 100%;
   flex: 1 1 auto;

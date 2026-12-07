@@ -952,7 +952,23 @@ watch(
 .serp-input-container--basic .serp-results-region,
 .serp-input-container--oql .search-card {
   max-width: 970px; /* r10: 720px felt cramped — ~35% wider */
-  min-width: 480px;
+  /* Never wider than the column: on a phone a flat 480px pushed every results
+     row past the screen's right edge (#2605). */
+  min-width: min(480px, 100%);
+}
+/* Phones (#2605): the tab row and the results head may take a second line
+   rather than run past the screen's edge. */
+@media (max-width: 520px) {
+  .serp-input-header {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 40px;
+    row-gap: 4px;
+  }
+  .results-card-head {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
 }
 /* The embedded query builder caps itself at 900px (its playground default) —
    in Advanced mode it must span the full column, same as the results table

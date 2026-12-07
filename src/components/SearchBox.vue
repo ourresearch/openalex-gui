@@ -1513,6 +1513,14 @@ function focusSearchInput() {
 .search-box--single .search-input {
   padding: 8px 10px;
 }
+/* A narrow box (phones, #2605) clips the placeholder on its one line instead of
+   showing the top of a wrapped second line. The homepage's two-deck box
+   (no d-flex) keeps its wrap. */
+.search-row-single.d-flex .search-input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* Two-deck variant (#681 landing R22, Claude.ai-style): grid re-lays the shared
    single-row children — row 1 is the bare input (+ clear), row 2 is entity
    selector left, xpac pill / kebab / Search button right. */
