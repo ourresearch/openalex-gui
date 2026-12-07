@@ -318,6 +318,20 @@ const allowedExtensions = ['.txt', '.pdf', '.doc', '.docx'];
 // CV parse server URL — uses proxy server (local dev or production)
 const CV_PARSE_URL = `${urlBase.cvParseApi}/api/parse-cv`;
 
+// oxjob #2744: a long publication list (69 entries, most not in OpenAlex) took the parser past the old 2-minute
+// wait, and the timeout showed only "Failed to parse CV. Please try again." Wait 5 minutes, and say what happened
+// when even that runs out.
+const CV_PARSE_TIMEOUT_MS = 300000;
+
+function cvParseErrorMessage(err) {
+  if (err.response?.data?.error) return err.response.data.error;
+  if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+    return 'Checking your file took more than 5 minutes, usually because it lists many publications. '
+      + 'Please split it into smaller files (about 50 entries each) and upload them one at a time.';
+  }
+  return 'Failed to parse CV. Please try again.';
+}
+
 function isValidFile(file) {
   const ext = '.' + file.name.split('.').pop().toLowerCase();
   return allowedExtensions.includes(ext);
@@ -395,7 +409,7 @@ async function processFile() {
     const authHeaders = axiosConfig({ userAuth: true }).headers || {};
     const resp = await axios.post(CV_PARSE_URL, formData, {
       headers: { ...authHeaders, 'Content-Type': 'multipart/form-data' },
-      timeout: 120000, // 2 min timeout for large CVs
+      timeout: CV_PARSE_TIMEOUT_MS,
     });
 
     const data = resp.data;
@@ -433,7 +447,7 @@ async function processFile() {
     parseResults.value = data;
   } catch (err) {
     console.error('CV parse error:', err);
-    errorMessage.value = err.response?.data?.error || 'Failed to parse CV. Please try again.';
+    errorMessage.value = cvParseErrorMessage(err);
   } finally {
     stopLoadingMessages();
     isProcessing.value = false;
