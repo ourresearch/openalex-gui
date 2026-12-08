@@ -55,6 +55,15 @@
         >
           <v-progress-circular indeterminate size="20" width="2" color="grey" />
         </v-list-item>
+        <!-- Select all (oxjob #3120): ticks every value shown, e.g. all the profiles a name
+             search finds. Selection is still deferred to Apply. -->
+        <v-list-item v-if="canSelectAllShown" class="entity-value-row" @click="toggleAllShown">
+          <template #prepend>
+            <v-icon v-if="allShownSelected" color="primary">mdi-checkbox-marked</v-icon>
+            <v-icon v-else>mdi-checkbox-blank-outline</v-icon>
+          </template>
+          <v-list-item-title>Select all</v-list-item-title>
+        </v-list-item>
         <entity-value-row
           v-for="(row, i) in displayedEntities"
           :key="'e-' + row.value"
@@ -301,6 +310,26 @@ const showCollectionsToggle = computed(() =>
 // mixed with literal IDs in one clause).
 const entitiesDisabled = computed(() => !!selectedCollectionId.value);
 const collectionsDisabled = computed(() => selectedEntityIds.value.length > 0);
+
+// "Select all" for the values shown (oxjob #3120): two or more, and at most the API's 100
+// values in one OR filter.
+const canSelectAllShown = computed(() =>
+  !entitiesDisabled.value && displayedEntities.value.length > 1 && displayedEntities.value.length <= 100
+);
+const allShownSelected = computed(() =>
+  displayedEntities.value.every(r => selectedEntityIds.value.includes(r.value))
+);
+function toggleAllShown() {
+  const rows = [...displayedEntities.value];
+  if (allShownSelected.value) {
+    const shown = new Set(rows.map(r => r.value));
+    selectedEntityIds.value = selectedEntityIds.value.filter(v => !shown.has(v));
+    return;
+  }
+  for (const row of rows) {
+    if (!selectedEntityIds.value.includes(row.value)) toggleEntity(row.value, row);
+  }
+}
 
 // Total selected across both kinds (a collection is a single selection). Drives
 // the bottom-left "N selected" count (#353 B6).
