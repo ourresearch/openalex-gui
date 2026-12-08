@@ -443,7 +443,7 @@ const facetConfigs = function (entityType) {
             isManyOptions: true,
             category: "author",
             actions: ["filter", "group_by", "edit", "column"],
-            actionsPopular: ["column"],
+            actionsPopular: ["filter", "column"], // Author among the suggested filters (oxjob #3120)
             icon: "mdi-account-outline",
             semanticSearchAllowed: true,
             // entityList of author objects. itemLabelField/itemLinkField name the
