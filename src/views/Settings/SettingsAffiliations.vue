@@ -18,18 +18,22 @@
     <!-- Affiliation Panel -->
     <AffiliationMatchingPanel v-else :institution-id="selectedInstitutionId">
       <template #institution-selector>
-        <v-select
-          v-model="selectedInstitution"
+        <v-autocomplete
+          :model-value="selectedInstitution"
           :items="filteredInstitutionOptions"
           item-title="display_name"
           item-value="id"
           return-object
+          :custom-filter="institutionMatches"
           variant="outlined"
           density="compact"
           hide-details
+          autocomplete="off"
+          name="institution-search-nofill"
           style="min-width: 280px;"
           :menu-props="{ width: 575 }"
           class="institution-select"
+          @update:model-value="pickInstitution"
         >
           <template v-slot:prepend-item>
             <div style="display: flex; gap: 4px; padding: 6px 12px 8px; border-bottom: 1px solid #e0e0e0;">
@@ -59,7 +63,7 @@
               </template>
             </v-list-item>
           </template>
-        </v-select>
+        </v-autocomplete>
       </template>
     </AffiliationMatchingPanel>
   </div>
@@ -73,6 +77,7 @@ import { useHead } from '@unhead/vue';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import AffiliationMatchingPanel from '@/components/AffiliationMatchingPanel.vue';
+import { fold } from '@/utils/highlightTerms';
 
 defineOptions({ name: 'SettingsAffiliations' });
 
@@ -119,6 +124,20 @@ function normalizeInstitutionId(id) {
     normalized = normalized.substring('INSTITUTIONS/'.length);
   }
   return normalized.toUpperCase();
+}
+
+// Typing in the institution list keeps the institutions whose name, acronym or id holds every
+// typed word, case and accents aside ("irit", "physique lyon", "I4210088987"): an organization
+// can have 1,500 units (oxjob #3120).
+function institutionMatches(title, query, item) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const text = item?.raw?.searchText ?? '';
+  return words.every(word => text.includes(word));
+}
+
+// Erasing the typed text clears an autocomplete; keep the institution, as the old dropdown did.
+function pickInstitution(inst) {
+  if (inst) selectedInstitution.value = inst;
 }
 
 // Filtered options based on status toggle
@@ -198,7 +217,7 @@ async function fetchByLineage(rootIds) {
     while (cursor) {
       const res = await axios.get(
         `https://api.openalex.org/institutions?filter=lineage:${roots}` +
-        `&select=id,display_name,status&per_page=200&cursor=${cursor}`,
+        `&select=id,display_name,display_name_acronyms,status&per_page=200&cursor=${cursor}`,
         axiosConfig()
       );
       results.push(...(res.data.results || []));
@@ -281,6 +300,8 @@ async function fetchDescendants(institutionId) {
       display_name: inst.display_name,
       status: inst.status || 'active',
       related: !!inst.related,
+      // What typing in the list searches (institutionMatches)
+      searchText: fold([inst.display_name, ...(inst.display_name_acronyms || []), normalizeInstitutionId(inst.id)].join(' ')),
     }));
     // Sort: main institution first, then its own tree, then related
     // organizations, each alphabetically
