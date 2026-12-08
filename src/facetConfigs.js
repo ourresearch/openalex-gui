@@ -4419,6 +4419,18 @@ const facetConfigs = function (entityType) {
             icon: "mdi-tag-outline",
         },
         {
+            // a book's ISBNs as ISBN-13 (oxjob #3090); the filter reads any ISBN form; a column like PMID
+            key: "ids.isbn",
+            entityToFilter: "works",
+            type: "search",
+            category: "ids",
+            actions: ["filter", "column",],
+            column: { render: { kind: "stringList" } },
+            extractFn: (entity) => entity.ids?.isbn,
+            actionsPopular: [],
+            icon: "mdi-tag-outline",
+        },
+        {
             // the work's arXiv id, https://arxiv.org/abs/<id> (oxjob #2177); a column like PMID
             key: "ids.arxiv",
             entityToFilter: "works",
