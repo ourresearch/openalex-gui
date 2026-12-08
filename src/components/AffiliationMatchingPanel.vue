@@ -306,6 +306,7 @@ import { urlBase, axiosConfig } from '@/apiConfig';
 import RasWorksDialog from './RasWorksDialog.vue';
 import { statusMeta } from '@/composables/useCurationDescriptor';
 import { parseSearchTerms, highlightSegments } from '@/utils/highlightTerms';
+import { booleanWordsToSimpleQuery } from '@/utils/booleanWords';
 
 defineOptions({ name: 'AffiliationMatchingPanel' });
 
@@ -578,7 +579,8 @@ function debouncedSearch() {
 function searchParams() {
   const params = new URLSearchParams();
   if (searchQuery.value) {
-    params.set('q', searchQuery.value);
+    // AND, OR and NOT typed as words become the search's own operators (oxjob #3120).
+    params.set('q', booleanWordsToSimpleQuery(searchQuery.value));
   }
   if (matchingFilter.value === 'matching' && props.institutionId) {
     params.set('matched-institutions', props.institutionId);
