@@ -18,6 +18,7 @@
     <!-- Affiliation Panel -->
     <AffiliationMatchingPanel v-else :institution-id="selectedInstitutionId">
       <template #institution-selector>
+        <div style="display: contents;" @focusin="selectInstitutionText">
         <v-autocomplete
           :model-value="selectedInstitution"
           :items="filteredInstitutionOptions"
@@ -64,6 +65,7 @@
             </v-list-item>
           </template>
         </v-autocomplete>
+        </div>
       </template>
     </AffiliationMatchingPanel>
   </div>
@@ -138,6 +140,14 @@ function institutionMatches(title, query, item) {
 // Erasing the typed text clears an autocomplete; keep the institution, as the old dropdown did.
 function pickInstitution(inst) {
   if (inst) selectedInstitution.value = inst;
+}
+
+// On focus the box holds the current institution's name; select it so typing replaces it
+// instead of appending to it ("CNRSirit" finds nothing). The autocomplete never emits
+// update:focused, so this listens for the input's own focusin, after Vuetify fills the box.
+function selectInstitutionText(e) {
+  const input = e.target;
+  if (input?.tagName === 'INPUT') setTimeout(() => input.select(), 0);
 }
 
 // Filtered options based on status toggle
