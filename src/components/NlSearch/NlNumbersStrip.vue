@@ -28,7 +28,6 @@ import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api';
 import { url } from '@/url';
-import filters from '@/filters';
 import { STRIP_PARTS, stripOqos, stripNoun, readPart } from '@/components/NlSearch/nlNumbers';
 import { oqlForPageUrl } from '@/components/NlSearch/nlChat';
 
@@ -73,7 +72,8 @@ const noun = computed(() => stripNoun(props.base, worksN.value));
 
 function fmt(n, approx) {
   if (n == null) return '…';
-  return `${approx ? 'about ' : ''}${filters.toPrecision(n)}`;
+  // exact, never rounded: a rounded count reads as a different count (14,050 for 14,051)
+  return `${approx ? 'about ' : ''}${Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 }
 
 function open(oql) {
