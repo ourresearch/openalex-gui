@@ -118,8 +118,12 @@ describe('link checks: possibly missing (oxjob #3033)', () => {
 
   it("offers a co-author's grant weakly when the work lists no funder at all", () => {
     const w = work('W4', { publication_year: 2012, display_name: 'Climate change and kelp recruitment', authorships: by(['A1', 'A3']) });
-    const out = findMissing({ works: [w], coGrants: [grant('G6', '0752523', fr('F10', 'Science Agency', 'US'), 'A3', 2008, 2013, 'Ocean climate change and kelp recruitment')] });
-    expect(out).toHaveLength(1);
+    const other = work('W5', { display_name: 'Spider aggressiveness and temperature', authorships: by(['A1', 'A3']), publication_year: 2010 });
+    const corr = work('W6', { display_name: 'Corrigendum to "Climate change and kelp recruitment"', authorships: by(['A1', 'A3']), publication_year: 2012 });
+    const g = grant('G6', '0752523', fr('F10', 'Science Agency', 'US'), 'A3', 2008, 2013, 'Ocean climate change and kelp recruitment');
+    const late = grant('G7', '1352705', fr('F10', 'Science Agency', 'US'), 'A3', 2013, 2015, 'Kelp recruitment');
+    const out = findMissing({ works: [w, other, corr], coGrants: [g, late] });
+    expect(out.map((s) => [s.work.id.split('/').pop(), s.id])).toEqual([['W4', 'G6']]);
     expect(out[0].strong).toBe(false);
   });
 });

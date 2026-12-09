@@ -128,6 +128,8 @@ export function investigatorIds(award) {
 }
 const yearOf = (award, k) => award?.[`${k}_year`] || (award?.[`${k}_date`] ? +String(award[`${k}_date`]).slice(0, 4) : null);
 const workText = (w) => `${w.display_name || w.title || ''} ${abstractText(w.abstract_inverted_index)}`;
+const SKIP_WORK_TYPES = new Set(['erratum', 'retraction', 'peer-review', 'supplementary-materials', 'paratext']);
+const CORRECTION_TITLE = /^(corrigendum|erratum|correction|retraction)\b/i;
 const distinctive = (name) => normName(name).split(' ').filter((t) => t.length >= 3 && !GENERIC.has(t));
 
 // Funder links on my works that look wrong.
@@ -255,8 +257,9 @@ export function checkLinks({ works = [], funders = {}, awards = {}, deposits = {
 // fulltextHits: {F: Set(W)} works whose full text names candidate funder F.
 // candidateFunders: {F: funder record}, for full-text hits. coGrants: award records held by my co-authors (or me).
 // Returns [{work, kind:'funder'|'award'|'unmatched', id, name, score, strong, reasons}], best first.
-export function findMissing({ works = [], deposits = {}, resolved = {}, fulltextHits = {}, candidateFunders = {}, coGrants = [] }) {
+export function findMissing({ works = [], deposits = {}, resolved = {}, fulltextHits = {}, candidateFunders = {}, coGrants = [], myAuthorId = '' }) {
   const out = [];
+  const me = sid(myAuthorId);
   const docs = works.map((w) => tokens(workText(w)));
   const model = idfModel(docs);
 
@@ -306,8 +309,11 @@ export function findMissing({ works = [], deposits = {}, resolved = {}, fulltext
         reasons: [`OpenAlex's copy of the full text names ${f.display_name}, but the work doesn't link it.`] });
     });
 
-    // 3. Grants held by this work's own authors, running when it was written.
+    // 3. Grants held by this work's own authors, running when it was written (from the start year to 3 years after
+    // the end). Not on corrections. A work with no funder at all gets only my own grant, or a grant its holder led
+    // whose title is close to the work's.
     const y = w.publication_year;
+    if (SKIP_WORK_TYPES.has(w.type) || CORRECTION_TITLE.test(w.display_name || '')) return;
     const fundersNamed = new Set([...have, ...suggestedFunders.keys()]);
     const cands = [];
     coGrants.forEach((g) => {
@@ -318,42 +324,54 @@ export function findMissing({ works = [], deposits = {}, resolved = {}, fulltext
       if (!holder) return;
       const start = yearOf(g, 'start');
       const end = yearOf(g, 'end') || start;
-      if (!y || !start || y < start - 1 || y > (end || start) + 3) return;
+      if (!y || !start || y < start || y > (end || start) + 3) return;
       const F = sid(g.funder?.id);
       const reasons = [];
-      let score = 0.15;
       const lead = sid(g.lead_investigator?.author?.id) === sid(holder.author?.id);
-      if (lead) score += 0.05;
-      reasons.push(`${holder.author?.display_name || 'An author'} ${lead ? 'led' : 'was an investigator on'} this grant (${start}${end && end !== start ? `–${end}` : ''}), and the work came out in ${y}.`);
+      const mine = me && sid(holder.author?.id) === me;
+      const gt = tokens(`${g.display_name || ''} ${g.description || ''}`);
+      const sim = gt.length >= 3 ? cosine(model.vec(gt), model.vec(docs[wi])) : 0;
+      const who = mine ? 'You' : (holder.author?.display_name || 'An author');
+      reasons.push(`${who} ${lead ? 'led' : (mine ? 'were an investigator on' : 'was an investigator on')} this grant (${start}${end && end !== start ? `–${end}` : ''}), and the work came out in ${y}.`);
+      let score;
+      let named = false;
       if (fundersNamed.has(F)) {
-        score += 0.3;
+        named = true;
+        score = 0.45 + (lead ? 0.05 : 0);
         const how = have.has(F) ? 'names' : 'appears to name';
         reasons.push(`The work ${how} ${g.funder?.display_name || 'this funder'}${have.has(F) ? ', with no grant number from it' : ''}.`);
-      } else if (!have.size) {
-        score += 0.05;
+      } else if (!have.size && (mine || (lead && sim >= 0.1))) {
+        score = 0.25;
         reasons.push('OpenAlex lists no funder for this work, so its funding statement may not have been read.');
       } else {
         return;
       }
-      const gt = tokens(`${g.display_name || ''} ${g.description || ''}`);
-      if (gt.length >= 3) {
-        const sim = cosine(model.vec(gt), model.vec(docs[wi]));
-        if (sim >= 0.1) {
-          score += Math.min(0.15, sim);
-          reasons.push("The grant's title is close to this work's title and abstract.");
-        }
+      if (sim >= 0.1) {
+        score += Math.min(0.15, sim);
+        reasons.push("The grant's title is close to this work's title and abstract.");
       }
       cands.push({ work: w, kind: 'award', id: G, name: g.funder_award_id || g.display_name || G, funderName: g.funder?.display_name,
-        funderId: F, score, reasons });
+        funderId: F, score, reasons, named });
     });
-    // At most two grants per funder per work; duplicate records of one number count once.
-    const perFunder = {};
-    const numbers = [];
+    // Per funder: duplicate records of one number count once; when several grants fit, none is a strong match (the
+    // researcher picks), and at most two show. A work with no funder gets at most one suggestion.
+    const byFunder = {};
     cands.sort((a, b) => b.score - a.score).forEach((c) => {
-      if ((perFunder[c.funderId] || 0) >= 2 || numbers.some((n) => sameNumber(n, c.name))) return;
-      perFunder[c.funderId] = (perFunder[c.funderId] || 0) + 1;
-      numbers.push(c.name);
-      if (c.score >= MISSING_MIN) out.push({ ...c, score: round(c.score), strong: c.score >= MISSING_STRONG });
+      const list = (byFunder[c.funderId] = byFunder[c.funderId] || []);
+      if (!list.some((x) => sameNumber(x.name, c.name))) list.push(c);
+    });
+    let unnamedShown = 0;
+    Object.values(byFunder).forEach((list) => {
+      list.slice(0, 2).forEach((c) => {
+        if (!c.named && unnamedShown >= 1) return;
+        if (!c.named) unnamedShown += 1;
+        const reasons = list.length > 1
+          ? [...c.reasons, `${list.length} grants from ${c.funderName || 'this funder'} fit this work; pick the one that funded it.`]
+          : c.reasons;
+        if (c.score >= MISSING_MIN) {
+          out.push({ ...c, named: undefined, reasons, score: round(c.score), strong: list.length === 1 && c.score >= MISSING_STRONG });
+        }
+      });
     });
   });
   return out.sort((a, b) => b.score - a.score);

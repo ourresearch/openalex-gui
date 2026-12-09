@@ -214,7 +214,7 @@ async function run() {
     const seen = new Set();
     missing.value = [...myGrantSuggestions({ ...e, myAuthorId: authorId.value }), ...findMissing({
       works: e.works, deposits: e.deposits, resolved: e.resolved, fulltextHits: e.fulltextHits,
-      candidateFunders: e.candidates, coGrants: e.coGrants,
+      candidateFunders: e.candidates, coGrants: e.coGrants, myAuthorId: authorId.value,
     })].map((s) => ({ ...s, key: keyOf(s) }))
       .filter((s) => !seen.has(s.key) && seen.add(s.key))
       .sort((a, b) => b.score - a.score);
