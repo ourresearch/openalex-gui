@@ -17,6 +17,8 @@
         <v-tab value="groups" class="text-none nl-tab">{{ groupsLabel }}</v-tab>
         <v-tab value="works" class="text-none nl-tab">{{ worksLabel }}</v-tab>
       </v-tabs>
+      <!-- A plain works list says what its works add up to, from their records (oxjob #3093). -->
+      <nl-numbers-strip v-else-if="stripSet" :base="stripSet" :count="resultsObject?.meta?.count" />
       <span v-else class="nl-results-count">{{ countLabel }}</span>
       <v-spacer />
       <!-- One toggle per tab (keyed), so neither ever holds the other's value. -->
@@ -167,6 +169,8 @@ import SerpResultsKebab from '@/components/Serp/SerpResultsKebab.vue';
 import SerpDownloadButton from '@/components/Serp/SerpDownloadButton.vue';
 import OqlPipelineResults from '@/components/Serp/OqlPipelineResults.vue';
 import NlWorksList from '@/components/NlSearch/NlWorksList.vue';
+import NlNumbersStrip from '@/components/NlSearch/NlNumbersStrip.vue';
+import { stripBase } from '@/components/NlSearch/nlNumbers';
 import SortMenu from '@/components/Serp/SortMenu.vue';
 import { useQueryOrder } from '@/composables/useQueryOrder';
 
@@ -232,6 +236,8 @@ const countLabel = computed(() => {
   const about = Number(String(formatted).replace(/,/g, '')) !== count || meta.estimate ? 'about ' : '';
   return `${about}${formatted} ${name}`;
 });
+// The list's set of works for the numbers strip, or null when it isn't a plain works list (nlNumbers.js).
+const stripSet = computed(() => (isPipeline.value || props.searchError ? null : stripBase(props.resultsObject)));
 const listEstimateNote = computed(() => (isPipeline.value ? null : props.resultsObject?.meta?.estimate?.message || null));
 
 const showPagination = computed(() => (props.resultsObject?.meta?.count || 0) > url.getShownPerPage(props.resultsObject));
