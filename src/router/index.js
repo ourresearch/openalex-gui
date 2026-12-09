@@ -53,6 +53,7 @@ const SettingsLabs = () => import('@/views/Settings/SettingsLabs.vue');
 const SettingsGrants = () => import('@/views/Settings/SettingsGrants.vue');
 const SettingsGrant = () => import('@/views/Settings/SettingsGrant.vue');
 const SettingsWorkFunders = () => import('@/views/Settings/SettingsWorkFunders.vue');
+const SettingsGrantChecks = () => import('@/views/Settings/SettingsGrantChecks.vue');
 // Funder portal (oxjob #3033), for curators of an organization linked to funder records.
 const SettingsFunderRecord = () => import('@/views/Settings/Funder/FunderRecord.vue');
 const SettingsFunderGrants = () => import('@/views/Settings/Funder/FunderGrants.vue');
@@ -283,6 +284,12 @@ export const routes = [
                 path: 'grants/funders',
                 name: 'settings-work-funders',
                 component: SettingsWorkFunders,
+                meta: { requiresGrantCuration: true },
+            },
+            {
+                path: 'grants/check',
+                name: 'settings-grant-checks',
+                component: SettingsGrantChecks,
                 meta: { requiresGrantCuration: true },
             },
             {

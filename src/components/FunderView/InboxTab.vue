@@ -1,5 +1,6 @@
 <template>
   <div class="fv-tab">
+    <funder-suggestions :funder="ctx.funder.value" />
     <div v-if="loading" class="pa-6 text-center"><v-progress-circular indeterminate size="24" width="2" color="grey" /></div>
     <v-alert v-else-if="error" type="info" variant="tonal">{{ error }}</v-alert>
     <template v-else-if="inbox">
@@ -106,6 +107,7 @@ import { parseReportedAward } from '@/grantCuration/curationState';
 import { suggestion, unresolvedNumber, rowDate, receipt } from '@/grantCuration/inboxItems';
 import { shortAwardId, shortAuthorId, shortFunderId, shortWorkId } from '@/grantCuration/ids';
 import { formatRelativeDate } from '@/composables/useCurationDescriptor';
+import FunderSuggestions from '@/components/FunderView/FunderSuggestions.vue';
 
 defineOptions({ name: 'InboxTab' });
 const props = defineProps({ ctx: { type: Object, required: true } });

@@ -8,6 +8,18 @@
     <p v-if="authorId" class="text-body-2 mb-6 mt-n3">
       <router-link to="/settings/grants/funders">Check the funders on your works</router-link>, including funding with no grant number.
     </p>
+    <v-card v-if="authorId" variant="outlined" class="rounded-o pa-4 mb-6 checks-card" to="/settings/grants/check">
+      <div class="d-flex align-center ga-2">
+        <v-icon color="primary">mdi-lightbulb-on-outline</v-icon>
+        <div class="flex-grow-1">
+          <div class="font-weight-bold">Check my funding links <v-chip size="x-small" variant="outlined" color="warning" class="ml-1">Alpha</v-chip></div>
+          <div class="text-body-2 text-medium-emphasis">
+            Links on your works that look wrong, and funders or grants that look missing, each with the reason.
+          </div>
+        </div>
+        <v-icon>mdi-chevron-right</v-icon>
+      </div>
+    </v-card>
 
     <v-card v-if="!authorId" variant="outlined" class="rounded-o pa-5">
       <div class="font-weight-bold mb-1">Claim your author profile first</div>

@@ -32,7 +32,7 @@ export function abstractText(inv) {
 // Same title, ignoring case and punctuation: a preprint and its article.
 export const titleKey = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-function idfModel(docs) {
+export function idfModel(docs) {
   const df = new Map();
   docs.forEach((d) => new Set(d).forEach((t) => df.set(t, (df.get(t) || 0) + 1)));
   const n = docs.length;
