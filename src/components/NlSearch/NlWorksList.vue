@@ -16,6 +16,9 @@
       >{{ drill.label }}</v-chip>
       <!-- These works' own order (oxjob #1658): the Works query's, shown in its OQL. -->
       <sort-menu :x-query="xQuery" @pick="setSortBy" />
+      <v-spacer />
+      <!-- Download exactly these works (oxjob #3093): their own OQL, never the groups'. -->
+      <serp-download-button v-if="exportScope" :scope="exportScope" class="ml-1" />
     </div>
     <v-divider />
 
@@ -53,6 +56,7 @@ import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
 import ResultsTable from '@/components/Results/ResultsTable.vue';
 import SlidingPagination from '@/components/SlidingPagination.vue';
 import SortMenu from '@/components/Serp/SortMenu.vue';
+import SerpDownloadButton from '@/components/Serp/SerpDownloadButton.vue';
 
 defineOptions({ name: 'NlWorksList' });
 
@@ -87,6 +91,11 @@ const count = ref(0);
 const busy = ref(false);
 const loaded = ref(false);
 const error = ref('');
+// The OQL of exactly the works shown (filters, a clicked group, the order), from the echo.
+const worksOql = ref(null);
+// While a new page, group or order loads, the old OQL is withheld (the dialog waits for it).
+const exportScope = computed(() =>
+  worksOql.value ? { oql: busy.value ? null : worksOql.value, count: count.value } : null);
 
 // The fetched page in the response shape ResultsTable reads.
 const tableObject = computed(() => ({
@@ -136,7 +145,8 @@ async function load() {
   loaded.value = true;
   const xq = resp?.meta?.x_query;
   xQuery.value = failed ? null : xq || null;
-  emit('oql', failed ? null : xq?.x_new_oql || xq?.oql || null);
+  worksOql.value = failed ? null : xq?.x_new_oql || xq?.oql || null;
+  emit('oql', worksOql.value);
 }
 
 // A new answer or a new group starts over at page 1.

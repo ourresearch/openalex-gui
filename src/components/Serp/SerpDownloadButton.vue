@@ -20,7 +20,7 @@
     </v-tooltip>
 
     <!-- Hidden export button (dialogs are teleported, so they still work) -->
-    <serp-results-export-button ref="exportButtonRef" class="d-none" />
+    <serp-results-export-button ref="exportButtonRef" :scope="scope" class="d-none" />
   </div>
 </template>
 
@@ -41,6 +41,9 @@ defineOptions({ name: 'SerpDownloadButton' });
 
 const props = defineProps({
   resultsObject: Object,
+  // A fixed set to export instead of the page's results (SerpResultsExportButton's
+  // `scope`): a calculation's Works tab passes { oql, count } (oxjob #3093).
+  scope: { type: Object, default: null },
 });
 
 const store = useStore();
@@ -48,17 +51,20 @@ const route = useRoute();
 
 const exportButtonRef = ref(null);
 
-const entityType = computed(() => store.getters.entityType);
-const exportMode = computed(() => entityConfigs[entityType.value]?.exportMode || 'async');
+const entityType = computed(() =>
+  props.scope ? (props.scope.entityType || 'works') : store.getters.entityType);
+// a scope is always exported by the export service, which takes its OQL
+const exportMode = computed(() =>
+  props.scope ? 'async' : (entityConfigs[entityType.value]?.exportMode || 'async'));
 
 const formattedResultsCount = computed(() => {
-  const count = props.resultsObject?.meta?.count;
+  const count = props.scope ? props.scope.count : props.resultsObject?.meta?.count;
   return count ? filters.toPrecision(count) : '0';
 });
 
 const exportSelection = computed(() => resolveExportSelection(store.state.selection));
 const isSelectionScopedDownload = computed(
-  () => exportMode.value === 'async' && exportSelection.value.scoped
+  () => !props.scope && exportMode.value === 'async' && exportSelection.value.scoped
 );
 
 const tooltipText = computed(() =>

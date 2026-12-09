@@ -249,6 +249,9 @@ const props = defineProps({
   // includeXpac so expansion works in a works collection aren't dropped). When
   // set, the dialog exports the rows matching `filter` and ignores the route's
   // query, OQL, corpus and the row selection, which belong to the search page.
+  // Or { oql, count, ... } instead of `filter` (oxjob #3093: a calculation's Works tab):
+  // the OQL of exactly the works shown. An `oql` key that is still empty blocks the
+  // export; it never falls back to an unfiltered one.
   scope: { type: Object, default: null },
   // Only the entity fly-in sets this, to lift the dialogs above the drawer
   // (it forces z-index 10000).
@@ -323,8 +326,10 @@ const canonicalOql = computed(
 // Defensive: the dialog only opens once results (and their x_query echo) have
 // landed, so a missing canonical OQL should be unreachable — but if it ever
 // happens we must block rather than fall through to an unfiltered request.
+const isScopeOql = computed(() => !!props.scope && Object.hasOwn(props.scope, 'oql'));
 const isOqlExportBlocked = computed(
-  () => isOqlMode.value && !exportSelection.value.scoped && !canonicalOql.value
+  () => (isOqlMode.value && !exportSelection.value.scoped && !canonicalOql.value)
+    || (isScopeOql.value && !props.scope.oql)
 );
 const resultsCount = computed(() =>
   isCalculation.value
@@ -410,8 +415,8 @@ const isSearchQuery = computed(() => {
   // OQL exports page the root /?oql= endpoint, which the api proxy prices at
   // the 1-credit list rate regardless of search content — mirror that here
   // (the users-api credit pre-check applies the same rule).
-  if (isOqlMode.value) return false;
-  if (props.scope) return SEARCH_FILTERS.some(f => props.scope.filter.includes(f));
+  if (isOqlMode.value || isScopeOql.value) return false;
+  if (props.scope) return SEARCH_FILTERS.some(f => (props.scope.filter || '').includes(f));
   const effectiveQuery = route.query;
   // Check top-level search params
   const topLevelSearchKeys = [
@@ -563,7 +568,15 @@ async function startExport() {
     format: actualFormat,
     truncate: truncate,
   };
-  if (selection.scoped) {
+  if (isScopeOql.value || (props.scope && !props.scope.filter)) {
+    // A scope's own OQL (oxjob #3093). Bail if it's missing: never an unfiltered export.
+    if (!props.scope.oql) {
+      store.commit('snackbar', 'The works are still loading — please try again.');
+      closeExportDialog();
+      return;
+    }
+    body.oql = props.scope.oql;
+  } else if (selection.scoped) {
     body.filter = idsOpenAlexFilter(selection.ids);
   } else if (isOqlMode.value) {
     // OQL mode: send the canonical OQL echo. Bail if it's somehow missing —
