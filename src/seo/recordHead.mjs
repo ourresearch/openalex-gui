@@ -20,11 +20,12 @@ export const DESCRIPTION_MAX = 160;
 const MAX_LD_AUTHORS = 100;
 
 // One-letter id prefix -> the website's path for that entity type.
-const NATIVE = { W: 'works', A: 'authors', S: 'sources', I: 'institutions', P: 'publishers', F: 'funders', C: 'concepts', T: 'topics', G: 'awards' };
+const NATIVE = { W: 'works', A: 'authors', S: 'sources', I: 'institutions', P: 'publishers', F: 'funders', C: 'concepts', T: 'topics', G: 'awards', R: 'clinical-trials' };
 
 const SINGULAR = {
   works: 'work', authors: 'author', sources: 'source', institutions: 'institution', publishers: 'publisher',
   funders: 'funder', concepts: 'concept', topics: 'topic', awards: 'grant', keywords: 'keyword',
+  'clinical-trials': 'clinical trial',
   subfields: 'subfield', fields: 'field', domains: 'domain', sdgs: 'sustainable development goal',
   countries: 'country', continents: 'continent', languages: 'language', types: 'work type',
   'source-types': 'source type', 'institution-types': 'institution type', licenses: 'license',
@@ -245,6 +246,24 @@ function publisherDescription(p) {
   ]);
 }
 
+// Clinical trials (oxjob #3263): phase and design, registry number, status, size, place, sponsor.
+// Facts only: no registry-written prose.
+function trialDescription(t) {
+  const phases = (t.phases || []).map((p) => plain(p.display_name)).filter(Boolean).join('/');
+  const design = plain((t.study_designs || [])[0]?.display_name ?? '').toLowerCase();
+  const head = [phases, design || 'clinical trial'].filter(Boolean).join(' ');
+  const status = plain(t.status?.display_name ?? '').toLowerCase();
+  const countries = (t.countries || []).length;
+  const sponsor = plain(t.lead_sponsor?.institution?.display_name || t.lead_sponsor?.raw_institution_name || '');
+  return fit([`${cap(head)}${t.registration_number ? ` (${t.registration_number})` : ''}`], [
+    status,
+    typeof t.enrollment === 'number' ? plural(t.enrollment, 'participant') : '',
+    countries ? `in ${countries === 1 ? countryName(t.countries[0]) : `${num(countries)} countries`}` : '',
+    sponsor ? `sponsored by ${sponsor}` : '',
+    t.results_works_count ? plural(t.results_works_count, 'results paper') : '',
+  ]);
+}
+
 // Topics, keywords, concepts and the like: the facts, then their own description, cut to fit.
 function termDescription(type, r) {
   const where = [plain(r.subfield?.display_name), plain(r.field?.display_name)].filter(Boolean).join(', ');
@@ -266,6 +285,7 @@ export function recordDescription(type, r) {
     case 'institutions': return institutionDescription(r);
     case 'funders': return funderDescription(r);
     case 'publishers': return publisherDescription(r);
+    case 'clinical-trials': return trialDescription(r);
     default: return termDescription(type, r);
   }
 }
@@ -405,6 +425,38 @@ function orgLd(type, r, canonical) {
   });
 }
 
+// schema.org MedicalTrial (oxjob #3263): status maps to MedicalStudyStatus.
+const TRIAL_STATUS_LD = {
+  'not-yet-recruiting': 'NotYetRecruiting', recruiting: 'Recruiting', 'enrolling-by-invitation': 'EnrollingByInvitation',
+  'active-not-recruiting': 'ActiveNotRecruiting', completed: 'Completed', terminated: 'Terminated',
+  suspended: 'Suspended', withdrawn: 'Withdrawn',
+};
+function trialLd(t, canonical) {
+  const statusSlug = String(t.status?.id || '').split('/').pop();
+  const sponsor = t.lead_sponsor?.institution;
+  return compact({
+    '@context': 'https://schema.org',
+    '@type': 'MedicalTrial',
+    '@id': canonical,
+    url: canonical,
+    name: recordName('clinical-trials', t),
+    alternateName: plain(t.acronym ?? '') || undefined,
+    identifier: [
+      ...(t.registrations || []).map((reg) => reg.registration_number
+        ? { '@type': 'PropertyValue', propertyID: plain(reg.source?.display_name ?? '') || 'registry', value: reg.registration_number }
+        : null),
+      openalexIdentifier(t),
+    ].filter(Boolean),
+    phase: (t.phases || []).map((p) => plain(p.display_name)).filter(Boolean).join(', ') || undefined,
+    status: TRIAL_STATUS_LD[statusSlug] ? `https://schema.org/${TRIAL_STATUS_LD[statusSlug]}` : undefined,
+    healthCondition: (t.conditions || []).slice(0, 20).map((c) => ({ '@type': 'MedicalCondition', name: plain(c) })),
+    sponsor: sponsor?.display_name || t.lead_sponsor?.raw_institution_name
+      ? compact({ '@type': 'Organization', name: plain(sponsor?.display_name || t.lead_sponsor.raw_institution_name), url: sponsor?.id ? ref(sponsor).url : undefined })
+      : undefined,
+    sameAs: urls(t.primary_registration?.landing_page_url),
+  });
+}
+
 function termLd(type, r, canonical) {
   const set = { topics: 'OpenAlex topics', keywords: 'OpenAlex keywords', concepts: 'OpenAlex concepts', subfields: 'OpenAlex subfields', fields: 'OpenAlex fields', domains: 'OpenAlex domains' }[type];
   if (!set) return null;
@@ -430,6 +482,7 @@ export function recordJsonLd(type, r, { abstract } = {}) {
     case 'authors': return authorLd(r, canonical);
     case 'sources': return sourceLd(r, canonical);
     case 'institutions': case 'funders': case 'publishers': return orgLd(type, r, canonical);
+    case 'clinical-trials': return trialLd(r, canonical);
     default: return termLd(type, r, canonical);
   }
 }

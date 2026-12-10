@@ -5,7 +5,7 @@
 // schema changes, rerun scripts/gen-clinical-trials-fields.mjs: a new field gets a plain
 // facet, a dropped one disappears, and the unit test names any override left behind.
 import countryCodeLookup from 'country-code-lookup';
-import { CONTRACT_FIELDS } from './contractFields';
+import { CONTRACT_FIELDS, VIRTUAL_FIELDS } from './contractFields';
 import { CLINICAL_TRIALS_FLAG } from '@/featureFlags';
 
 export const TRIALS = 'clinical-trials';
@@ -173,6 +173,7 @@ export const FACET_OVERRIDES = {
         displayName: 'collaborator (with parents)', category: 'sponsor', entityToSelect: 'institutions', isManyOptions: true,
     },
     'collaborators[].institution.ror': { displayName: 'collaborator ROR', category: 'sponsor', type: 'search' },
+    'funders[].ror': { displayName: 'funder ROR', category: 'sponsor', type: 'search' },
     'funders[].id': {
         displayName: 'funder', category: 'sponsor', entityToSelect: 'funders', icon: 'mdi-cash-multiple',
         isManyOptions: true, extractFn: (t) => list(t.funders).filter((f) => f?.id || f?.display_name),
@@ -274,6 +275,9 @@ export const FACET_OVERRIDES = {
     'eligibility.accepts_female': { displayName: 'accepts women', category: 'eligibility' },
     'eligibility.accepts_male': { displayName: 'accepts men', category: 'eligibility' },
     'eligibility.accepts_healthy_volunteers': { displayName: 'accepts healthy volunteers', category: 'eligibility' },
+    'eligibility.accepts_children': { displayName: 'accepts children (under 18)', category: 'eligibility', popular: ['filter'] },
+    'eligibility.accepts_adults': { displayName: 'accepts adults (18-64)', category: 'eligibility' },
+    'eligibility.accepts_older_adults': { displayName: 'accepts older adults (65+)', category: 'eligibility' },
     'eligibility.minimum_age_years': { displayName: 'minimum age (years)', category: 'eligibility' },
     'eligibility.maximum_age_years': { displayName: 'maximum age (years)', category: 'eligibility' },
 
@@ -308,14 +312,28 @@ export const FACET_OVERRIDES = {
         extractFn: (t) => list(t.registrations).map((r) => r?.registration_number).filter(Boolean),
     },
     'registrations[].doi': { displayName: 'any registration DOI', category: 'ids', type: 'search' },
+    'registrations[].source.id': {
+        displayName: 'registry', category: 'ids', entityToSelect: 'sources', icon: 'mdi-database-outline',
+        extractFn: (t) => list(t.registrations).map((r) => r?.source).filter((src) => src?.display_name),
+    },
+    'registrations[].status.id': {
+        displayName: 'status in any registry', category: 'design', entityToSelect: 'trial-statuses', icon: 'mdi-progress-check',
+    },
 };
 
 // Registry numbers filter as ids.<registry>; the contract writes the key once.
 const REGISTRY_ID_KEYS = ['nct', 'isrctn', 'eudract', 'ctis', 'chictr'];
 const REGISTRY_LABELS = { nct: 'NCT number', isrctn: 'ISRCTN', eudract: 'EudraCT number', ctis: 'CTIS number', chictr: 'ChiCTR number' };
 
+// Filters the API serves that aren't fields (the contract's `virtual` list): labels for
+// the boolean ones. Date ranges (from_/to_) aren't facets; the year ranges cover them.
+const VIRTUAL_FACETS = {
+    has_posted_results: { displayName: 'has posted results', category: 'citation', icon: 'mdi-file-check-outline', popular: ['filter'] },
+    has_doi: { displayName: 'has DOI', category: 'ids', icon: 'mdi-identifier' },
+};
+
 // Search filters (SCHEMA § 10), beside the box's own `search=`.
-const SEARCH_FACETS = [
+export const SEARCH_FACETS = [
     { key: 'display_name.search', displayName: 'title search' },
     { key: 'conditions.search', displayName: 'conditions search' },
     { key: 'interventions.search', displayName: 'interventions search' },
@@ -332,17 +350,21 @@ const DEFAULT_ICONS = {
     ids: 'mdi-identifier', other: 'mdi-dots-horizontal',
 };
 
-// The facet type a contract field implies.
-function derivedType(field) {
+// The facet type a contract field implies: numbers are ranges, an id that picks an
+// entity (or anything the API groups by) is a select, the rest a text match.
+function derivedType(field, override) {
     if (field.type === 'integer' || field.type === 'number') return 'range';
     if (field.type === 'boolean') return 'boolean';
-    if (field.group_by) return 'selectEntity';
+    if (field.group_by || override.entityToSelect || override.isCountry) return 'selectEntity';
     return 'search';
 }
 
+// Exact dates sort and show; filtering by date runs through the year ranges.
+const isDatePath = (path) => /_date$/.test(path);
+
 function derivedActions(field) {
     const actions = [];
-    if (field.filter) actions.push('filter');
+    if (field.filter && !isDatePath(field.path)) actions.push('filter');
     if (field.sort) actions.push('sort');
     if (field.group_by) actions.push('group_by');
     return actions;
@@ -411,7 +433,7 @@ function buildTrialFacets() {
         out.push({
             key: facetKey(field.path),
             entityToFilter: TRIALS,
-            type: derivedType(field),
+            type: derivedType(field, rest),
             icon: DEFAULT_ICONS[category],
             displayName: humanize(field.path),
             ...rest,
@@ -420,6 +442,16 @@ function buildTrialFacets() {
             actionsPopular: (popular || []).filter((a) => actions.includes(a)),
             extractFn,
             contractPath: field.path,
+        });
+    }
+    for (const v of VIRTUAL_FIELDS) {
+        const label = VIRTUAL_FACETS[v.name];
+        if (!label || v.fills === 'later') continue;
+        const { popular, ...rest } = label;
+        const actions = v.kind.filter((k) => k === 'filter' || k === 'group_by');
+        out.push({
+            key: v.name, entityToFilter: TRIALS, type: 'boolean', ...rest, actions,
+            actionsPopular: (popular || []).filter((a) => actions.includes(a)),
         });
     }
     for (const s of SEARCH_FACETS) {
@@ -434,13 +466,14 @@ function buildTrialFacets() {
 // ---------- the works side ----------
 
 // One row per trial on a work page: "NCT01131676 (results, citation)", linked when
-// OpenAlex holds the trial.
+// OpenAlex holds the trial. The works field has one entry per (trial, link type).
 export function workTrialItems(work) {
     const byTrial = new Map();
     for (const link of list(work?.clinical_trials)) {
-        if (!link?.registration_number && !link?.id) continue;
-        const key = link.id || link.registration_number;
-        if (!byTrial.has(key)) byTrial.set(key, { id: link.id || null, number: link.registration_number || link.id, types: [] });
+        const number = list(link?.registration_numbers)[0];
+        if (!number && !link?.id) continue;
+        const key = link.id || number;
+        if (!byTrial.has(key)) byTrial.set(key, { id: link.id || null, number: number || link.id, types: [] });
         if (link.link_type && !byTrial.get(key).types.includes(link.link_type)) byTrial.get(key).types.push(link.link_type);
     }
     return [...byTrial.values()].map((t) => ({
@@ -460,10 +493,10 @@ export function worksClinicalTrialFacetConfigs() {
         },
         {
             ...base, key: 'clinical_trials.link_type', displayName: 'clinical trial link type', type: 'selectEntity',
-            entityToSelect: 'link-types', actions: ['filter', 'group_by'], actionsPopular: [], icon: 'mdi-link-variant',
+            actions: ['filter', 'group_by'], actionsPopular: [], icon: 'mdi-link-variant',
         },
         {
-            ...base, key: 'clinical_trials.registration_number', displayName: 'clinical trial registration number',
+            ...base, key: 'clinical_trials.registration_numbers', displayName: 'clinical trial registration number',
             type: 'search', category: 'ids', actions: ['filter'], actionsPopular: [], icon: 'mdi-identifier',
         },
         {

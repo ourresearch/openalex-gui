@@ -3,7 +3,7 @@
     <v-toolbar v-if="!hideToolbar" dense flat color="transparent" style="margin-bottom: -16px;" >
       <v-toolbar-title class="font-weight-bold">Stats</v-toolbar-title>
       <v-spacer/>
-      <action-menu v-if="['works', 'awards'].includes(entityType)" class="ml-2" action="group_by"/>
+      <action-menu v-if="['works', 'awards', 'clinical-trials'].includes(entityType)" class="ml-2" action="group_by"/>
       <v-btn icon :href="csvUrl" aria-label="Export as CSV">
         <v-icon color="grey-darken-2">mdi-tray-arrow-down</v-icon>
       </v-btn>

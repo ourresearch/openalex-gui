@@ -44,6 +44,14 @@ const isSemanticSearch = computed(() => !!route.query['search.semantic']);
 // Entity-specific sort options. If an entry is present here, it overrides
 // the facetConfigs-driven defaults so we can control collection + set for a page.
 const entitySortOverrides = {
+  // oxjob #3263
+  'clinical-trials': [
+    { key: 'cited_by_count', displayName: 'Cited by' },
+    { key: 'start_year', displayName: 'Start year' },
+    { key: 'enrollment', displayName: 'Enrollment' },
+    { key: 'results_works_count', displayName: 'Results works' },
+    { key: 'registration_year', displayName: 'Registration year' },
+  ],
   awards: [
     { key: 'start_year', displayName: 'Start year' },
     { key: 'funded_outputs_count', displayName: 'Funded outputs' },

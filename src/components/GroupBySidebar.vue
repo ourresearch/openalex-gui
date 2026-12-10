@@ -174,7 +174,7 @@ const route = useRoute();
 const entityType = computed(() => store.getters.entityType);
 // group_by widgets exist for works + awards + sources (#878: sources SERP
 // sidebar parity — same edit-facets + CSV-export controls as works).
-const canAddWidget = computed(() => ['works', 'awards', 'sources'].includes(entityType.value));
+const canAddWidget = computed(() => ['works', 'awards', 'sources', 'clinical-trials'].includes(entityType.value));
 
 // ---- widget picker (quick menu + Edit-facets dialog), #440 r6 / #626 --------
 const isMenuOpen = ref(false);

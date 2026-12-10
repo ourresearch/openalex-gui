@@ -1,9 +1,9 @@
 // Clinical trials in the app (oxjob #3263): facets built from the schema contract, the
 // feature flag that hides the entity until launch, ids and record routes.
 import { describe, it, expect, afterEach } from "vitest";
-import { CONTRACT_FIELDS } from "@/clinicalTrials/contractFields";
+import { CONTRACT_FIELDS, VIRTUAL_FIELDS } from "@/clinicalTrials/contractFields";
 import {
-    FACET_OVERRIDES, clinicalTrialFacetConfigs, facetKey, workTrialItems, orgItem, investigatorItem,
+    SEARCH_FACETS, FACET_OVERRIDES, clinicalTrialFacetConfigs, facetKey, workTrialItems, orgItem, investigatorItem,
 } from "@/clinicalTrials/facets";
 import { facetConfigs, facetCategories } from "@/facetConfigs";
 import { getFacetConfig } from "@/facetConfigUtils";
@@ -70,6 +70,20 @@ describe("trial facets come from the schema contract", () => {
         expect(keys.has("ids.nct")).toBe(true);
         expect(keys.has("cited_by_count")).toBe(true); // injected for every entity
         expect(keys.has("works_count")).toBe(false); // trials have no works_count
+    });
+
+    it("search and virtual filters are ones the contract serves", () => {
+        const virtual = new Set(VIRTUAL_FIELDS.map((v) => v.name));
+        const fieldSearches = new Set(CONTRACT_FIELDS.filter((f) => f.search).map((f) => `${facetKey(f.path)}.search`));
+        for (const { key } of SEARCH_FACETS) {
+            expect(virtual.has(key) || fieldSearches.has(key), `search filter ${key} not in the contract`).toBe(true);
+        }
+        const keys = new Set(facetConfigs(T).map((c) => c.key));
+        expect(keys.has("has_posted_results")).toBe(true);
+        expect(keys.has("eligibility.accepts_children")).toBe(true);
+        // exact dates sort and show; the year ranges filter
+        expect(getFacetConfig(T, "start_date").actions).not.toContain("filter");
+        expect(getFacetConfig(T, "start_year").actions).toContain("filter");
     });
 
     it("facets have a label, a known category and unique keys", () => {
@@ -145,9 +159,9 @@ describe("the clinical_trials flag hides trials until launch", () => {
 describe("a work's links to trials", () => {
     it("one item per trial with its link types; unheld trials stay text", () => {
         const items = workTrialItems({ clinical_trials: [
-            { id: "https://openalex.org/R1", registration_number: "NCT01131676", link_type: "results" },
-            { id: "https://openalex.org/R1", registration_number: "NCT01131676", link_type: "citation" },
-            { id: null, registration_number: "ACTRN12620000445976", link_type: "citation" },
+            { id: "https://openalex.org/R1", registration_numbers: ["NCT01131676"], link_type: "results" },
+            { id: "https://openalex.org/R1", registration_numbers: ["NCT01131676", "2009-016051-36"], link_type: "citation" },
+            { id: null, registration_numbers: ["ACTRN12620000445976"], link_type: "citation" },
         ] });
         expect(items).toEqual([
             { id: "https://openalex.org/R1", display_name: "NCT01131676 (results, citation)" },
@@ -173,5 +187,44 @@ describe("R ids and record routes", () => {
         expect(isUnderRecordPrefix("/clinical-trials/R1")).toBe(false);
         expect(canonicalRecordId(T, "r1000000002")).toBe("R1000000002");
         expect(pathFromApiId("https://openalex.org/R1000000002")).toBe("/clinical-trials/R1000000002");
+    });
+});
+
+describe("the trial page's facts, timeline and eligibility line", async () => {
+    const { trialFacts, trialTimeline, eligibilitySummary, formatTrialDate, trialStatus } = await import("@/clinicalTrials/trialPage");
+    const { recordDescription, recordJsonLd, apiUrl } = await import("@/seo/recordHead.mjs");
+
+    it("dates keep the registry's precision", () => {
+        expect(formatTrialDate("2020-03-19", "day")).toBe("19 Mar 2020");
+        expect(formatTrialDate("2020-03", "month")).toBe("Mar 2020");
+        expect(formatTrialDate("2020-03-01", "year")).toBe("2020");
+        expect(formatTrialDate(null)).toBe(null);
+    });
+
+    it("a status the registry stopped vouching for shows as last known", () => {
+        expect(trialStatus(trial)).toEqual({ value: "Recruiting", tone: "unknown", note: "last known" });
+        expect(trialStatus({ status: { id: "https://openalex.org/trial-statuses/completed", display_name: "Completed" } }).tone).toBe("done");
+        expect(trialStatus({}).value).toBe("Unknown");
+    });
+
+    it("facts, timeline and eligibility read the record", () => {
+        const t = { ...trial, start_date: "2030-01-01", start_date_precision: "month", start_date_is_estimated: true, registration_date: "2019-05-02" };
+        const labels = trialFacts(t).map((f) => f.label);
+        expect(labels).toEqual(["Registration", "Status", "Phases", "Design", "Enrollment", "Start"]);
+        const tl = trialTimeline(t, "2026-12-10");
+        expect(tl.map((r) => r.label)).toEqual(["Registered", "Starts"]);
+        expect(tl[1]).toMatchObject({ date: "Jan 2030", estimated: true, future: true });
+        expect(eligibilitySummary({ accepts_female: true, accepts_male: true, minimum_age_years: 18, maximum_age_years: null, accepts_healthy_volunteers: false }))
+            .toBe("All sexes · Ages 18 and over · No healthy volunteers");
+        expect(eligibilitySummary(null)).toBe("");
+    });
+
+    it("the head names the trial and its registry number, and links the API's trial path", () => {
+        expect(recordDescription(T, { ...trial, status: { display_name: "Completed" } }))
+            .toMatch(/^Phase 2\/Phase 3 randomized controlled trial \(NCT00000001\); completed; 120 participants; in 2 countries/);
+        const ld = recordJsonLd(T, trial);
+        expect(ld["@type"]).toBe("MedicalTrial");
+        expect(ld.url).toBe("https://openalex.org/clinical-trials/R123");
+        expect(apiUrl(trial)).toBe("https://api.openalex.org/clinical-trials/R123");
     });
 });

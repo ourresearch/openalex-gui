@@ -117,6 +117,14 @@
         </v-col>
       </v-row>
 
+      <!-- Clinical trials (oxjob #3263): their own body, like works -->
+      <clinical-trial-body
+        v-else-if="myEntityType === 'clinical-trials'"
+        v-model:tab="activeTab"
+        :trial="entityData"
+        :show-sidebar="showEntityPageStats"
+      />
+
       <!-- Generic entity page (non-works) -->
       <v-row v-else>
         <v-col v-if="showEntityPageStats" cols="12" :md="hasSidebar ? 7 : 12">
@@ -525,6 +533,7 @@ import SelectionToolbar from '@/components/SelectionToolbar.vue';
 import GroupBy from '@/components/GroupBy/GroupBy.vue';
 import SourceHarvestTab from '@/components/Entity/SourceHarvestTab.vue';
 import EntityAwardsList from '@/components/Entity/EntityAwardsList.vue';
+import ClinicalTrialBody from '@/components/ClinicalTrial/ClinicalTrialBody.vue';
 // The funder page's Data health tab (oxjob #3033) loads only for beta accounts that open it.
 const FunderDataHealthTab = defineAsyncComponent(() => import('@/components/Entity/FunderDataHealthTab.vue'));
 import { useSelectionContext } from '@/composables/useSelectionContext';
@@ -548,8 +557,10 @@ const worksPage = ref(1);
 const worksLoadingMore = ref(false);
 // Non-default tabs: 'locations' (works pages), 'harvest' (repository sources, #836),
 // 'awards' (the Works | Awards switch on author, topic and institution pages),
-// 'data-health' (funder pages, grant curation beta, oxjob #3033).
-const ENTITY_TABS = ['locations', 'harvest', 'awards', 'data-health'];
+// 'data-health' (funder pages, grant curation beta, oxjob #3033),
+// 'works', 'investigators', 'sites' (clinical trial pages, oxjob #3263).
+const TRIAL_TABS = ['works', 'investigators', 'sites'];
+const ENTITY_TABS = ['locations', 'harvest', 'awards', 'data-health', ...TRIAL_TABS];
 const activeTab = ref(ENTITY_TABS.includes(route.query.tab) ? route.query.tab : 'details');
 
 const WORKS_PER_PAGE = 25;
@@ -1014,6 +1025,7 @@ watch(apiPath, async () => {
 }, { immediate: true });
 watch(entityData, (d) => {
   if (d && activeTab.value === 'harvest' && !isRepositorySource.value) activeTab.value = 'details';
+  if (d && TRIAL_TABS.includes(activeTab.value) && myEntityType.value !== 'clinical-trials') activeTab.value = 'details';
 });
 // ?tab=data-health without the beta (or off a funder page) falls back to details, as for harvest. Waits for the live
 // /users/me, since the flag comes from it.

@@ -132,6 +132,7 @@ import languageEndonyms from '@/languageEndonyms';
 
 import WorkAuthorsString from '@/components/WorkAuthorsString.vue';
 import EntityCollectionsRow from '@/components/Collection/EntityCollectionsRow.vue';
+import { trialStatus } from '@/clinicalTrials/trialPage';
 
 defineOptions({
   name: 'SerpResultsListItem',
@@ -275,6 +276,15 @@ const unworkSubheader = computed(() => {
     institutions: [
       getLocationString(r),
       r.type,
+    ],
+    // oxjob #3263: registry number · status · phases · lead sponsor · years · enrollment
+    'clinical-trials': [
+      r.registration_number,
+      trialStatus(r).note ? `${trialStatus(r).value} (last known)` : r.status?.display_name,
+      (r.phases || []).map((p) => p.display_name).join('/'),
+      r.lead_sponsor?.institution?.display_name || r.lead_sponsor?.raw_institution_name,
+      formatAwardYears(r.start_year, r.completion_year),
+      typeof r.enrollment === 'number' ? `${r.enrollment.toLocaleString()} participants` : null,
     ],
     awards: [
       formatAwardAmount(r.amount, r.currency),
