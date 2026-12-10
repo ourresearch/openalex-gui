@@ -2,7 +2,7 @@
   <v-row class="clinical-trial">
     <v-col cols="12" :md="showSidebar ? 8 : 12">
       <v-card variant="outlined" rounded class="bg-white">
-        <v-tabs :model-value="tab" bg-color="transparent" @update:model-value="emit('update:tab', $event)">
+        <v-tabs v-model="tab" bg-color="transparent">
           <v-tab value="details">Details</v-tab>
           <v-tab value="works">
             Works<span v-if="linkedWorksCount" class="tab-count">{{ filters.toPrecision(linkedWorksCount) }}</span>
@@ -66,7 +66,7 @@
                 <div class="sub-title px-4 pt-4">
                   {{ group.label }}
                   <span class="tab-count">{{ filters.toPrecision(group.count) }}</span>
-                  <a v-if="group.link" class="see-all" @click.prevent="router.push(group.link)">View as search</a>
+                  <router-link v-if="group.link" class="see-all" :to="group.link">View as search</router-link>
                 </div>
                 <div v-if="group.loading" class="pa-4"><v-progress-circular indeterminate size="20" width="2" /></div>
                 <template v-else>
@@ -91,14 +91,12 @@
                 <tr><th>Investigator</th><th>Role</th><th>Institution</th></tr>
               </thead>
               <tbody>
-                <tr v-for="(inv, i) in investigators" :key="i">
+                <tr v-for="(inv, i) in investigatorRows" :key="i">
                   <td>
-                    <router-link v-if="inv.author?.id" :to="filters.entityZoomLink(inv.author.id)">
-                      {{ inv.author.display_name }}
-                    </router-link>
-                    <span v-else>{{ inv.raw_author_name || inv.author?.display_name }}</span>
+                    <router-link v-if="inv.item?.id" :to="filters.entityZoomLink(inv.item.id)">{{ inv.item.display_name }}</router-link>
+                    <span v-else>{{ inv.item?.display_name }}</span>
                   </td>
-                  <td>{{ (inv.contributor_roles || []).map(r => r.display_name).join(', ') }}</td>
+                  <td>{{ (inv.item?.contributor_roles || []).map(r => r.display_name).join(', ') }}</td>
                   <td>
                     <template v-if="inv.institutions?.length">
                       <span v-for="(inst, j) in inv.institutions" :key="inst.id || j">
@@ -118,7 +116,7 @@
             <div v-if="tab === 'sites'">
               <div class="country-summary px-4 pt-4 pb-2">
                 <span v-for="c in siteCountries" :key="c.code" class="country-pill">
-                  <router-link :to="filters.entityZoomLink(c.id)">{{ c.name }}</router-link>
+                  <router-link :to="filters.entityZoomLink(c.id)">{{ c.display_name }}</router-link>
                   <span v-if="c.count" class="tab-count">{{ c.count }}</span>
                 </span>
               </div>
@@ -132,10 +130,8 @@
                 <tbody>
                   <tr v-for="(site, i) in visibleSites" :key="i">
                     <td>
-                      <router-link v-if="site.institution?.id" :to="filters.entityZoomLink(site.institution.id)">
-                        {{ site.institution.display_name }}
-                      </router-link>
-                      <span v-else>{{ site.raw_institution_name || site.institution?.display_name || '—' }}</span>
+                      <router-link v-if="orgItem(site)?.id" :to="filters.entityZoomLink(orgItem(site).id)">{{ orgItem(site).display_name }}</router-link>
+                      <span v-else>{{ orgItem(site)?.display_name || '—' }}</span>
                     </td>
                     <td>{{ site.city || '' }}</td>
                     <td>{{ countryName(site.country_code) }}</td>
@@ -180,10 +176,12 @@
 // with a sidebar of counts and dates. Shown only behind the clinical_trials flag until
 // launch (the router 404s trial pages without it).
 import { ref, computed, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import filters from '@/filters';
 import { api } from '@/api';
-import { countryItem } from '@/clinicalTrials/facets';
+import { urlBase } from '@/apiConfig';
+import * as openalexId from '@/openalexId';
+import { worksByIdsUrl } from '@/composables/useCurationDescriptor';
+import { countryItem, orgItem, investigatorItem } from '@/clinicalTrials/facets';
 import { trialFacts, trialTimeline, eligibilitySummary, humanize } from '@/clinicalTrials/trialPage';
 import EntityNew from '@/components/Entity/EntityNew.vue';
 import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
@@ -192,14 +190,13 @@ defineOptions({ name: 'ClinicalTrialBody' });
 
 const props = defineProps({
   trial: { type: Object, required: true },
-  tab: { type: String, default: 'details' },
   showSidebar: { type: Boolean, default: true },
 });
-const emit = defineEmits(['update:tab']);
-const router = useRouter();
+const tab = defineModel('tab', { type: String, default: 'details' });
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const investigators = computed(() => list(props.trial.investigators));
+const investigatorRows = computed(() => investigators.value.map((inv) => ({ ...inv, item: investigatorItem(inv) })));
 const sites = computed(() => list(props.trial.sites));
 const arms = computed(() => list(props.trial.arms));
 const sitesShown = ref(200);
@@ -210,21 +207,18 @@ const timeline = computed(() => trialTimeline(props.trial));
 const eligibilityText = computed(() => eligibilitySummary(props.trial.eligibility));
 
 const countryName = (code) => (code ? countryItem(code)?.display_name : '');
+const countryPill = (code, count) => ({ code, count, ...countryItem(code) });
 // The record carries at most 100 sites (contract list_view_cap) beside sites_count.
 const sitesTruncated = computed(() => (props.trial.sites_count || 0) > sites.value.length);
 const siteCountries = computed(() => {
   // A truncated list can't count sites by country: list the trial's countries instead.
-  if (sitesTruncated.value) {
-    return list(props.trial.countries).map((code) => ({ code, count: null, ...countryItem(code), name: countryItem(code).display_name }));
-  }
+  if (sitesTruncated.value) return list(props.trial.countries).map((code) => countryPill(code, null));
   const counts = new Map();
   for (const s of sites.value) {
     const code = s.country_code || s.institution?.country_code;
     if (code) counts.set(code, (counts.get(code) || 0) + 1);
   }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([code, count]) => ({ code, count, ...countryItem(code), name: countryItem(code).display_name }));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([code, count]) => countryPill(code, count));
 });
 
 const metrics = computed(() => [
@@ -243,12 +237,14 @@ const WORK_LISTS = [
   { key: 'protocol', label: 'Protocol', field: 'protocol_works' },
   { key: 'registration', label: 'Registry records', field: 'registration_works' },
 ];
-const shortWorkId = (id) => String(id).replace(/^https?:\/\/openalex\.org\//i, '');
+const shortWorkId = (id) => openalexId.toDisplayFormat(id, 'short');
+const NO_CITING = { count: 0, results: [] };
 const loaded = ref({});
+const loadedFor = ref(null); // the trial id the works were fetched for
+const citing = ref(NO_CITING);
 // Each group shows its first 5 works until opened.
 const expanded = ref({});
 const shownResults = (group) => (expanded.value[group.key] ? group.results : group.results.slice(0, 5));
-const citing = ref({ count: 0, results: [], loading: false });
 
 // cited_by_count counts each linked work once (results, protocol or citation; contract v1).
 const linkedWorksCount = computed(() => props.trial.cited_by_count
@@ -264,53 +260,55 @@ const workGroups = computed(() => {
         label: g.label,
         count: ids.length,
         results: loaded.value[g.key] || [],
-        loading: !loaded.value[g.key],
+        loading: loadedFor.value !== props.trial.id,
         link: ids.length <= 100
-          ? { name: 'Serp', params: { entityType: 'works' }, query: { filter: `ids.openalex:${ids.map(shortWorkId).join('|')}` } }
+          ? { name: 'Serp', params: { entityType: 'works' }, query: { filter: `ids.openalex:${ids.map(shortWorkId).join('|')}`, include_xpac: 'true' } }
           : null,
       };
     });
   if (citing.value.count) {
     groups.push({
       key: 'citing', label: 'Cited by', count: citing.value.count, results: citing.value.results,
-      loading: citing.value.loading,
-      link: { name: 'Serp', params: { entityType: 'works' }, query: { filter: `clinical_trials.id:${shortWorkId(props.trial.id)}` } },
+      loading: false, link: filters.entityWorksLink(props.trial.id),
     });
   }
   return groups;
 });
 
-async function loadWorks() {
-  const next = {};
-  await Promise.all(WORK_LISTS.map(async (g) => {
+async function loadWorks(trialId) {
+  loadedFor.value = null;
+  const fetchList = async (g) => {
     // shortcut: the first 50 of each list; "View as search" shows them all.
     const ids = list(props.trial[g.field]).slice(0, 50).map(shortWorkId);
-    if (!ids.length) return;
+    if (!ids.length) return [g.key, []];
     try {
-      const resp = await api.getResultsList(`/works?filter=ids.openalex:${ids.join('|')}&per-page=50&sort=publication_date:desc`);
-      next[g.key] = resp?.results || [];
+      const resp = await api.getResultsList(`${worksByIdsUrl(urlBase.api, ids)}&sort=publication_date:desc`);
+      return [g.key, resp?.results || []];
     } catch (e) {
       console.warn('[clinical trial] works list', g.key, e);
-      next[g.key] = [];
+      return [g.key, []];
     }
-  }));
-  loaded.value = next;
-  try {
-    citing.value = { ...citing.value, loading: true };
-    const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(props.trial.id)}&per-page=10&sort=cited_by_count:desc`);
-    citing.value = { count: resp?.meta?.count || 0, results: resp?.results || [], loading: false };
-  } catch {
-    // Before launch the works filter isn't served: no "Cited by" group.
-    citing.value = { count: 0, results: [], loading: false };
-  }
+  };
+  const fetchCiting = async () => {
+    try {
+      const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trialId)}&per-page=10&sort=cited_by_count:desc`);
+      return { count: resp?.meta?.count || 0, results: resp?.results || [] };
+    } catch {
+      return NO_CITING; // before launch the works filter isn't served: no "Cited by" group
+    }
+  };
+  const [lists, cites] = await Promise.all([Promise.all(WORK_LISTS.map(fetchList)), fetchCiting()]);
+  if (props.trial.id !== trialId) return; // the page moved on to another trial
+  loaded.value = Object.fromEntries(lists);
+  citing.value = cites;
+  loadedFor.value = trialId;
 }
 
-watch(() => [props.tab, props.trial?.id], ([tab, id], old) => {
-  if (old && old[1] !== id) {
-    loaded.value = {};
-    citing.value = { count: 0, results: [], loading: false };
-  }
-  if (tab === 'works' && !Object.keys(loaded.value).length) loadWorks();
+let loadingFor = null;
+watch(() => [tab.value, props.trial?.id], ([t, id]) => {
+  if (t !== 'works' || !id || loadedFor.value === id || loadingFor === id) return;
+  loadingFor = id;
+  loadWorks(id).finally(() => { if (loadingFor === id) loadingFor = null; });
 }, { immediate: true });
 </script>
 
@@ -321,7 +319,7 @@ watch(() => [props.tab, props.trial?.id], ([tab, id], old) => {
 .fact-value { font-size: 14px; line-height: 1.4; }
 .fact-value a { color: inherit; text-decoration: underline; text-decoration-color: rgba(0, 0, 0, 0.25); }
 .fact-note { margin-left: 6px; font-size: 12px; color: rgba(0, 0, 0, 0.5); }
-.status-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 13px; background: #eef0f3; }
+.status-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 13px; }
 .status-active { background: #e6f4ea; color: #1e6b34; }
 .status-done { background: #e8eef9; color: #234a8a; }
 .status-stopped { background: #fbeaea; color: #8a2323; }

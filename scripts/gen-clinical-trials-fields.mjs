@@ -30,7 +30,6 @@ const fields = contract.fields.map((f) => ({
     group_by: !!f.group_by,
     search: !!f.search,
     fills: f.fills,
-    ...(f.list_view_cap ? { list_view_cap: f.list_view_cap.cap, count_field: f.list_view_cap.count_field } : {}),
 }));
 
 // Filters the API serves that aren't fields (has_posted_results, outcomes.search, …):
@@ -55,8 +54,6 @@ ${fields.map((f) => `    ${JSON.stringify(f)},`).join('\n')}
 export const VIRTUAL_FIELDS = [
 ${virtual.map((v) => `    ${JSON.stringify(v)},`).join('\n')}
 ];
-
-export const WORKS_SIDE_FIELDS = ${JSON.stringify((contract.works_side || []).map((f) => f.path))};
 `;
 writeFileSync(output, body);
 console.log(`wrote ${output}: ${fields.length} fields, ${virtual.length} virtual (contract ${contract.contract_version || '?'}, ${contract.generated})`);

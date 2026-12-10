@@ -432,8 +432,9 @@ const TRIAL_STATUS_LD = {
   suspended: 'Suspended', withdrawn: 'Withdrawn',
 };
 function trialLd(t, canonical) {
-  const statusSlug = String(t.status?.id || '').split('/').pop();
+  const statusSlug = tail(t.status?.id);
   const sponsor = t.lead_sponsor?.institution;
+  const sponsorName = plain(sponsor?.display_name || t.lead_sponsor?.raw_institution_name || '');
   return compact({
     '@context': 'https://schema.org',
     '@type': 'MedicalTrial',
@@ -450,8 +451,8 @@ function trialLd(t, canonical) {
     phase: (t.phases || []).map((p) => plain(p.display_name)).filter(Boolean).join(', ') || undefined,
     status: TRIAL_STATUS_LD[statusSlug] ? `https://schema.org/${TRIAL_STATUS_LD[statusSlug]}` : undefined,
     healthCondition: (t.conditions || []).slice(0, 20).map((c) => ({ '@type': 'MedicalCondition', name: plain(c) })),
-    sponsor: sponsor?.display_name || t.lead_sponsor?.raw_institution_name
-      ? compact({ '@type': 'Organization', name: plain(sponsor?.display_name || t.lead_sponsor.raw_institution_name), url: sponsor?.id ? ref(sponsor).url : undefined })
+    sponsor: sponsorName
+      ? compact({ '@type': 'Organization', name: sponsorName, url: sponsor?.id ? ref(sponsor).url : undefined })
       : undefined,
     sameAs: urls(t.primary_registration?.landing_page_url),
   });

@@ -94,9 +94,9 @@ const AdminCollections = () => import('@/views/Admin/AdminCollections.vue');
 //const entityNames = Object.keys(getConfigs()).join("|");
 const entityNames = getEntityConfigs()
     // Exclude entities without SERP pages (like locations). An entity behind a feature
-    // flag (clinical trials, oxjob #3263) is routed, and the guard below 404s it while
-    // the flag is off.
-    .filter(c => c.hasSerp !== false || c.featureFlag)
+    // flag (clinical trials, oxjob #3263) is routed; the guard below 404s it while the
+    // flag is off.
+    .filter(c => c.hasSerp !== false)
     .map(c => c.name)
     .join("|")
 
@@ -850,14 +850,22 @@ const externalIdRedirect = async function (to) {
     }
 }
 
-// The entity type of a search or record page whose entity is still behind its feature
-// flag (hasSerp false), or null.
-export function flaggedEntityTypeForRoute(to) {
+// The entity type of a search or record page whose entity is behind a feature flag, or null.
+function flaggedEntityTypeForRoute(to) {
     if (!['Serp', 'EntityPage', 'EntityPageShortcut'].includes(to.name)) return null;
     let type = to.params?.entityType;
     if (!type && to.params?.entityId) type = openalexId.getEntityType(to.params.entityId);
     const config = type ? getEntityConfig(type) : null;
-    return config?.featureFlag && config.hasSerp === false ? config.name : null;
+    return config?.featureFlag ? config.name : null;
+}
+
+// A flagged entity's page while its flag is off. Flags come with /users/me, so the live
+// fetch is awaited only when the cached flags don't already show it.
+async function isHiddenEntityRoute(to, liveUserBoot) {
+    const flaggedType = flaggedEntityTypeForRoute(to);
+    if (!flaggedType || isEntityTypeVisible(flaggedType)) return false;
+    if (liveUserBoot) await liveUserBoot;
+    return !isEntityTypeVisible(flaggedType);
 }
 
 // The 404 page at the URL the visitor asked for.
@@ -928,13 +936,8 @@ router.beforeEach(async (to) => {
     if (filterSearchRedirect) return filterSearchRedirect;
 
     // An entity behind a feature flag (clinical trials before launch, oxjob #3263): its
-    // search and record pages are a 404 unless the flag is on. Flags come with /users/me,
-    // so a signed-in visitor's live fetch is awaited first.
-    const flaggedType = flaggedEntityTypeForRoute(to);
-    if (flaggedType) {
-        if (liveUserBoot) await liveUserBoot;
-        if (!isEntityTypeVisible(flaggedType)) return notFoundAt(to);
-    }
+    // search and record pages are a 404 unless the flag is on.
+    if (await isHiddenEntityRoute(to, liveUserBoot)) return notFoundAt(to);
 
 
     // Enforce authentication for protected routes

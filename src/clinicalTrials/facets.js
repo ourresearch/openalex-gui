@@ -7,8 +7,9 @@
 import countryCodeLookup from 'country-code-lookup';
 import { CONTRACT_FIELDS, VIRTUAL_FIELDS } from './contractFields';
 import { CLINICAL_TRIALS_FLAG } from '@/featureFlags';
+import * as openalexId from '@/openalexId';
 
-export const TRIALS = 'clinical-trials';
+const TRIALS = 'clinical-trials';
 
 // ---------- reading a record ----------
 
@@ -52,38 +53,27 @@ export const investigatorItem = (inv) => {
 };
 
 // A works list on a trial is bare ids; a row shows how many and links each.
-const workIds = (ids) => list(ids).map((id) => ({ id, display_name: String(id).replace(/^https?:\/\/openalex\.org\//, '') }));
+const workIds = (ids) => list(ids).map((id) => ({ id, display_name: openalexId.toDisplayFormat(id, 'short') ?? String(id) }));
 
 // ---------- the overrides ----------
 
 // Keyed by the contract path. `skip` leaves a contract field without a facet (a
 // duplicate of another filter, or one the injected generic facets already cover).
-// Anything else is merged over the facet derived from the contract.
+// Anything else is merged over the facet derived from the contract, so list only what
+// the derivation can't give: the type, a label read off the path, the category's icon,
+// the actions and a reader for a filterable path are derived (buildTrialFacets).
 export const FACET_OVERRIDES = {
-    id: { displayName: 'OpenAlex ID', category: 'ids', type: 'search' },
-    doi: { displayName: 'DOI', category: 'ids', type: 'search', isId: true, extractFn: (t) => t.doi },
-    registration_number: {
-        displayName: 'registration number', category: 'ids', type: 'search',
-        extractFn: (t) => t.registration_number,
-    },
-    display_name: {
-        displayName: 'title', category: 'other', type: 'search', isIdentityColumn: true,
-        actions: ['sort', 'column'], extractFn: (t) => t.display_name,
-    },
-    scientific_title: {
-        displayName: 'scientific title', category: 'other', type: 'search', actions: ['column'],
-        extractFn: (t) => t.scientific_title,
-    },
-    acronym: { displayName: 'acronym', category: 'other', type: 'search', extractFn: (t) => t.acronym },
-    alternate_titles: {
-        displayName: 'other title', category: 'other', type: 'search', actions: [],
-        extractFn: (t) => list(t.alternate_titles),
-    },
+    id: { displayName: 'OpenAlex ID', category: 'ids' },
+    doi: { displayName: 'DOI', category: 'ids', isId: true },
+    registration_number: { category: 'ids' },
+    display_name: { displayName: 'title', isIdentityColumn: true },
+    scientific_title: { extractFn: (t) => t.scientific_title },
+    alternate_titles: { displayName: 'other title', extractFn: (t) => list(t.alternate_titles) },
 
     // design
     'study_designs[].id': {
         displayName: 'study design', category: 'design', entityToSelect: 'study-designs',
-        icon: 'mdi-flask-outline', popular: ['filter', 'group_by'],
+        popular: ['filter', 'group_by'],
         extractFn: (t) => list(t.study_designs).filter((d) => d?.display_name),
     },
     'phases[].id': {
@@ -91,12 +81,12 @@ export const FACET_OVERRIDES = {
         icon: 'mdi-stairs', popular: ['filter', 'group_by'], extractFn: (t) => names(t.phases),
     },
     'status.id': {
-        displayName: 'status', category: 'design', entityToSelect: 'trial-statuses',
+        category: 'design', entityToSelect: 'trial-statuses',
         icon: 'mdi-progress-check', popular: ['filter', 'group_by'],
         extractFn: (t) => t.status?.display_name ?? null,
     },
     'last_known_status.id': {
-        displayName: 'last known status', category: 'design', entityToSelect: 'trial-statuses',
+        category: 'design', entityToSelect: 'trial-statuses',
         icon: 'mdi-progress-question', extractFn: (t) => t.last_known_status?.display_name ?? null,
     },
     'interventions[].type.id': {
@@ -108,27 +98,27 @@ export const FACET_OVERRIDES = {
         displayName: 'arm type', category: 'design', icon: 'mdi-call-split',
         extractFn: (t) => uniq(list(t.arms).map((a) => a?.type)),
     },
-    registrations_count: { displayName: 'registrations count', category: 'ids', icon: 'mdi-counter' },
+    registrations_count: { category: 'ids', icon: 'mdi-counter' },
 
     // what it studies
     conditions: {
-        displayName: 'condition', category: 'aboutness', type: 'search', actions: ['column'],
+        displayName: 'condition', category: 'aboutness',
         icon: 'mdi-stethoscope', extractFn: (t) => list(t.conditions),
     },
     interventions: {
-        displayName: 'intervention', category: 'aboutness', type: 'search', actions: ['column'],
+        displayName: 'intervention', category: 'aboutness',
         icon: 'mdi-pill', extractFn: (t) => list(t.interventions).map((i) => i?.display_name).filter(Boolean),
     },
     primary_outcomes: {
-        displayName: 'primary outcome', category: 'aboutness', type: 'search', actions: [],
+        displayName: 'primary outcome', category: 'aboutness',
         icon: 'mdi-target', extractFn: (t) => list(t.primary_outcomes).map((o) => o?.measure).filter(Boolean),
     },
     secondary_outcomes: {
-        displayName: 'secondary outcome', category: 'aboutness', type: 'search', actions: [],
+        displayName: 'secondary outcome', category: 'aboutness',
         icon: 'mdi-target', extractFn: (t) => list(t.secondary_outcomes).map((o) => o?.measure).filter(Boolean),
     },
     other_outcomes: {
-        displayName: 'other outcome', category: 'aboutness', type: 'search', actions: [],
+        displayName: 'other outcome', category: 'aboutness',
         icon: 'mdi-target', extractFn: (t) => list(t.other_outcomes).map((o) => o?.measure).filter(Boolean),
     },
     'mesh[].descriptor_ui': {
@@ -139,7 +129,7 @@ export const FACET_OVERRIDES = {
     // sponsors, funders and grants
     'lead_sponsor.institution.id': {
         displayName: 'lead sponsor', category: 'sponsor', entityToSelect: 'institutions',
-        icon: 'mdi-domain', isManyOptions: true, popular: ['filter', 'group_by'],
+        isManyOptions: true, popular: ['filter', 'group_by'],
         extractFn: (t) => {
             const o = orgItem(t.lead_sponsor);
             return o ? [o] : [];
@@ -147,7 +137,7 @@ export const FACET_OVERRIDES = {
     },
     'lead_sponsor.institution.type': {
         displayName: 'lead sponsor type', category: 'sponsor', entityToSelect: 'institution-types',
-        icon: 'mdi-domain', popular: ['filter', 'group_by'],
+        popular: ['filter', 'group_by'],
         extractFn: (t) => t.lead_sponsor?.institution?.type ?? null,
     },
     'lead_sponsor.institution.country_code': {
@@ -156,9 +146,9 @@ export const FACET_OVERRIDES = {
     },
     'lead_sponsor.institution.lineage': {
         displayName: 'lead sponsor (with parents)', category: 'sponsor', entityToSelect: 'institutions',
-        icon: 'mdi-domain', isManyOptions: true,
+        isManyOptions: true,
     },
-    'lead_sponsor.institution.ror': { displayName: 'lead sponsor ROR', category: 'sponsor', type: 'search' },
+    'lead_sponsor.institution.ror': { displayName: 'lead sponsor ROR', category: 'sponsor' },
     'collaborators[].institution.id': {
         displayName: 'collaborator', category: 'sponsor', entityToSelect: 'institutions',
         icon: 'mdi-handshake-outline', isManyOptions: true, extractFn: (t) => orgItems(t.collaborators),
@@ -172,8 +162,8 @@ export const FACET_OVERRIDES = {
     'collaborators[].institution.lineage': {
         displayName: 'collaborator (with parents)', category: 'sponsor', entityToSelect: 'institutions', isManyOptions: true,
     },
-    'collaborators[].institution.ror': { displayName: 'collaborator ROR', category: 'sponsor', type: 'search' },
-    'funders[].ror': { displayName: 'funder ROR', category: 'sponsor', type: 'search' },
+    'collaborators[].institution.ror': { displayName: 'collaborator ROR', category: 'sponsor' },
+    'funders[].ror': { displayName: 'funder ROR', category: 'sponsor' },
     'funders[].id': {
         displayName: 'funder', category: 'sponsor', entityToSelect: 'funders', icon: 'mdi-cash-multiple',
         isManyOptions: true, extractFn: (t) => list(t.funders).filter((f) => f?.id || f?.display_name),
@@ -189,10 +179,10 @@ export const FACET_OVERRIDES = {
     // investigators
     'investigators[].author.id': {
         displayName: 'investigator', category: 'investigator', entityToSelect: 'authors',
-        icon: 'mdi-account-outline', isManyOptions: true, popular: ['filter'],
+        isManyOptions: true, popular: ['filter'],
         extractFn: (t) => list(t.investigators).map(investigatorItem).filter(Boolean),
     },
-    'investigators[].author.orcid': { displayName: 'investigator ORCID', category: 'investigator', type: 'search' },
+    'investigators[].author.orcid': { displayName: 'investigator ORCID', category: 'investigator' },
     'investigators[].contributor_roles[].id': {
         displayName: 'investigator role', category: 'investigator', entityToSelect: 'contributor-roles', icon: 'mdi-account-cog-outline',
     },
@@ -208,13 +198,13 @@ export const FACET_OVERRIDES = {
     'investigators[].institutions[].country_code': {
         displayName: 'investigator institution country', category: 'investigator', entityToSelect: 'countries', isCountry: true,
     },
-    'investigators[].institutions[].ror': { displayName: 'investigator institution ROR', category: 'investigator', type: 'search' },
+    'investigators[].institutions[].ror': { displayName: 'investigator institution ROR', category: 'investigator' },
     'investigators[].countries': {
         displayName: 'investigator country', category: 'investigator', entityToSelect: 'countries', isCountry: true,
     },
 
     // places
-    sites_count: { displayName: 'sites count', category: 'geo', icon: 'mdi-map-marker-multiple-outline', popular: ['sort'] },
+    sites_count: { category: 'geo', icon: 'mdi-map-marker-multiple-outline', popular: ['sort'] },
     'sites[].institution.id': {
         displayName: 'site', category: 'geo', entityToSelect: 'institutions', icon: 'mdi-hospital-building', isManyOptions: true,
     },
@@ -223,7 +213,7 @@ export const FACET_OVERRIDES = {
     },
     'sites[].institution.type': { displayName: 'site type', category: 'geo', entityToSelect: 'institution-types' },
     'sites[].institution.country_code': { skip: true }, // the same as sites[].country_code
-    'sites[].institution.ror': { displayName: 'site ROR', category: 'geo', type: 'search' },
+    'sites[].institution.ror': { displayName: 'site ROR', category: 'geo' },
     'sites[].country_code': {
         displayName: 'site country', category: 'geo', entityToSelect: 'countries', isCountry: true, icon: 'mdi-earth',
     },
@@ -234,7 +224,7 @@ export const FACET_OVERRIDES = {
     countries_distinct_count: { displayName: 'countries count', category: 'geo', icon: 'mdi-earth' },
     'institutions[].id': {
         displayName: 'institution (any role)', category: 'institution', entityToSelect: 'institutions',
-        icon: 'mdi-town-hall', isManyOptions: true,
+        isManyOptions: true,
         extractFn: (t) => list(t.institutions).filter((i) => i?.id),
     },
     'institutions[].lineage': {
@@ -244,34 +234,29 @@ export const FACET_OVERRIDES = {
     'institutions[].country_code': {
         displayName: 'institution country (any role)', category: 'institution', entityToSelect: 'countries', isCountry: true,
     },
-    'institutions[].ror': { displayName: 'institution ROR (any role)', category: 'institution', type: 'search' },
+    'institutions[].ror': { displayName: 'institution ROR (any role)', category: 'institution' },
     institutions_distinct_count: { displayName: 'institutions count', category: 'institution' },
 
     // dates: the year filters; the dates themselves sort and show
-    registration_year: { displayName: 'registration year', category: 'dates', isDate: true, popular: ['filter', 'sort'] },
-    registration_date: { displayName: 'registration date', category: 'dates', isDate: true, extractFn: (t) => t.registration_date },
-    start_year: { displayName: 'start year', category: 'dates', isDate: true, popular: ['filter', 'sort', 'group_by'] },
-    start_date: { displayName: 'start date', category: 'dates', isDate: true, extractFn: (t) => t.start_date },
-    start_date_is_estimated: { displayName: 'start date is estimated', category: 'dates' },
-    primary_completion_year: { displayName: 'primary completion year', category: 'dates', isDate: true },
-    primary_completion_date: {
-        displayName: 'primary completion date', category: 'dates', isDate: true, extractFn: (t) => t.primary_completion_date,
-    },
-    primary_completion_date_is_estimated: { displayName: 'primary completion date is estimated', category: 'dates' },
-    completion_year: { displayName: 'completion year', category: 'dates', isDate: true },
-    completion_date: { displayName: 'completion date', category: 'dates', isDate: true, extractFn: (t) => t.completion_date },
-    completion_date_is_estimated: { displayName: 'completion date is estimated', category: 'dates' },
-    results_posted_year: { displayName: 'results posted year', category: 'dates', isDate: true },
-    results_posted_date: {
-        displayName: 'results posted date', category: 'dates', isDate: true, extractFn: (t) => t.results_posted_date,
-    },
-    status_verified_date: { displayName: 'status verified date', category: 'dates', isDate: true },
-    created_date: { displayName: 'created date', category: 'dates', isDate: true, actions: ['sort'] },
-    updated_date: { displayName: 'updated date', category: 'dates', isDate: true, actions: ['sort'] },
+    registration_year: { category: 'dates', isDate: true, popular: ['filter', 'sort'] },
+    registration_date: { category: 'dates', isDate: true },
+    start_year: { category: 'dates', isDate: true, popular: ['filter', 'sort', 'group_by'] },
+    start_date: { category: 'dates', isDate: true },
+    start_date_is_estimated: { category: 'dates' },
+    primary_completion_year: { category: 'dates', isDate: true },
+    primary_completion_date: { category: 'dates', isDate: true },
+    primary_completion_date_is_estimated: { category: 'dates' },
+    completion_year: { category: 'dates', isDate: true },
+    completion_date: { category: 'dates', isDate: true },
+    completion_date_is_estimated: { category: 'dates' },
+    results_posted_year: { category: 'dates', isDate: true },
+    results_posted_date: { category: 'dates', isDate: true },
+    status_verified_date: { category: 'dates', isDate: true },
+    created_date: { category: 'dates', isDate: true },
+    updated_date: { category: 'dates', isDate: true },
 
     // size and who can join
-    enrollment: { displayName: 'enrollment', category: 'other', icon: 'mdi-account-group-outline', popular: ['sort'] },
-    enrollment_is_estimated: { displayName: 'enrollment is estimated', category: 'other' },
+    enrollment: { icon: 'mdi-account-group-outline', popular: ['sort'] },
     'eligibility.accepts_female': { displayName: 'accepts women', category: 'eligibility' },
     'eligibility.accepts_male': { displayName: 'accepts men', category: 'eligibility' },
     'eligibility.accepts_healthy_volunteers': { displayName: 'accepts healthy volunteers', category: 'eligibility' },
@@ -283,22 +268,22 @@ export const FACET_OVERRIDES = {
 
     // links to works
     cited_by_count: { skip: true }, // injected for every entity (facetConfigs.js citedByCountFilters)
-    results_works_count: { displayName: 'results works count', category: 'citation', icon: 'mdi-file-check-outline', popular: ['sort'] },
+    results_works_count: { category: 'citation', icon: 'mdi-file-check-outline', popular: ['sort'] },
     results_works: {
         displayName: 'results work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.results_works),
     },
-    protocol_works_count: { displayName: 'protocol works count', category: 'citation', icon: 'mdi-file-document-edit-outline' },
+    protocol_works_count: { category: 'citation', icon: 'mdi-file-document-edit-outline' },
     protocol_works: {
         displayName: 'protocol work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.protocol_works),
     },
-    registration_works_count: { displayName: 'registration works count', category: 'citation' },
+    registration_works_count: { category: 'citation' },
     registration_works: {
         displayName: 'registration work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.registration_works),
     },
-    referenced_works_count: { displayName: 'referenced works count', category: 'citation' },
+    referenced_works_count: { category: 'citation' },
     referenced_works: {
         displayName: 'referenced work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.referenced_works),
@@ -308,10 +293,10 @@ export const FACET_OVERRIDES = {
     'primary_registration.registration_number': { skip: true },
     'primary_registration.doi': { skip: true },
     'registrations[].registration_number': {
-        displayName: 'any registration number', category: 'ids', type: 'search',
+        displayName: 'any registration number', category: 'ids',
         extractFn: (t) => list(t.registrations).map((r) => r?.registration_number).filter(Boolean),
     },
-    'registrations[].doi': { displayName: 'any registration DOI', category: 'ids', type: 'search' },
+    'registrations[].doi': { displayName: 'any registration DOI', category: 'ids' },
     'registrations[].source.id': {
         displayName: 'registry', category: 'ids', entityToSelect: 'sources', icon: 'mdi-database-outline',
         extractFn: (t) => list(t.registrations).map((r) => r?.source).filter((src) => src?.display_name),
@@ -322,7 +307,6 @@ export const FACET_OVERRIDES = {
 };
 
 // Registry numbers filter as ids.<registry>; the contract writes the key once.
-const REGISTRY_ID_KEYS = ['nct', 'isrctn', 'eudract', 'ctis', 'chictr'];
 const REGISTRY_LABELS = { nct: 'NCT number', isrctn: 'ISRCTN', eudract: 'EudraCT number', ctis: 'CTIS number', chictr: 'ChiCTR number' };
 
 // Filters the API serves that aren't fields (the contract's `virtual` list): labels for
@@ -409,14 +393,14 @@ export function clinicalTrialFacetConfigs() {
 function buildTrialFacets() {
     const out = [];
     for (const field of CONTRACT_FIELDS) {
-        const override = FACET_OVERRIDES[field.path] || {};
-        if (override.skip) continue;
+        const override = FACET_OVERRIDES[field.path];
+        if (override?.skip) continue;
         // Classifier fields arrive later (topics, keywords, SDGs): no facet until they fill.
         if (field.fills === 'later') continue;
         if (field.path === 'ids.<registry>') {
-            for (const reg of REGISTRY_ID_KEYS) {
+            for (const [reg, label] of Object.entries(REGISTRY_LABELS)) {
                 out.push({
-                    key: `ids.${reg}`, entityToFilter: TRIALS, displayName: REGISTRY_LABELS[reg], type: 'search',
+                    key: `ids.${reg}`, entityToFilter: TRIALS, displayName: label, type: 'search',
                     category: 'ids', actions: ['filter'], actionsPopular: [], icon: 'mdi-identifier',
                     extractFn: (t) => t.ids?.[reg] ?? null,
                 });
@@ -424,8 +408,8 @@ function buildTrialFacets() {
             continue;
         }
         const offered = field.filter || field.sort || field.group_by;
-        if (!offered && !FACET_OVERRIDES[field.path]) continue;
-        const { popular, ...rest } = override;
+        if (!offered && !override) continue;
+        const { popular, ...rest } = override || {};
         const actions = [...(rest.actions ?? derivedActions(field))];
         const extractFn = rest.extractFn ?? (offered ? pathReader(field.path) : undefined);
         if (extractFn && !actions.includes('column')) actions.push('column');
@@ -441,7 +425,6 @@ function buildTrialFacets() {
             actions,
             actionsPopular: (popular || []).filter((a) => actions.includes(a)),
             extractFn,
-            contractPath: field.path,
         });
     }
     for (const v of VIRTUAL_FIELDS) {
@@ -484,24 +467,24 @@ export function workTrialItems(work) {
 
 /** The works filters and rows for a work's links to trials, behind the trials flag. */
 export function worksClinicalTrialFacetConfigs() {
-    const base = { entityToFilter: 'works', featureFlag: CLINICAL_TRIALS_FLAG, category: 'citation' };
+    const base = { entityToFilter: 'works', featureFlag: CLINICAL_TRIALS_FLAG, category: 'citation', actionsPopular: [] };
     return [
         {
             ...base, key: 'clinical_trials.id', displayName: 'clinical trial', type: 'selectEntity',
-            entityToSelect: TRIALS, isManyOptions: true, actions: ['filter', 'group_by', 'column'], actionsPopular: [],
+            entityToSelect: TRIALS, isManyOptions: true, actions: ['filter', 'group_by', 'column'],
             icon: 'mdi-clipboard-pulse-outline', extractFn: workTrialItems,
         },
         {
             ...base, key: 'clinical_trials.link_type', displayName: 'clinical trial link type', type: 'selectEntity',
-            actions: ['filter', 'group_by'], actionsPopular: [], icon: 'mdi-link-variant',
+            actions: ['filter', 'group_by'], icon: 'mdi-link-variant',
         },
         {
             ...base, key: 'clinical_trials.registration_numbers', displayName: 'clinical trial registration number',
-            type: 'search', category: 'ids', actions: ['filter'], actionsPopular: [], icon: 'mdi-identifier',
+            type: 'search', category: 'ids', actions: ['filter'], icon: 'mdi-identifier',
         },
         {
             ...base, key: 'cited_by_clinical_trial_count', displayName: 'cited by clinical trials count', type: 'range',
-            actions: ['filter', 'sort', 'column'], actionsPopular: [], icon: 'mdi-clipboard-pulse-outline',
+            actions: ['filter', 'sort', 'column'], icon: 'mdi-clipboard-pulse-outline',
             isDisplayedAsCount: true, extractFn: (w) => w.cited_by_clinical_trial_count ?? null,
         },
     ];

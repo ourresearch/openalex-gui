@@ -7,7 +7,7 @@ import {
 } from "@/clinicalTrials/facets";
 import { facetConfigs, facetCategories } from "@/facetConfigs";
 import { getFacetConfig } from "@/facetConfigUtils";
-import { getEntityConfig, getEntitiesForBrowser, hasSerpPage, isEntityTypeVisible } from "@/entityConfigs";
+import { getEntityConfig, getEntityConfigs, getEntitiesForBrowser, isEntityTypeVisible } from "@/entityConfigs";
 import { setFeatureFlagSource, CLINICAL_TRIALS_FLAG } from "@/featureFlags";
 import * as openalexId from "@/openalexId";
 import {
@@ -48,6 +48,8 @@ const trial = {
     funders: [], awards: [],
 };
 
+// What the search page's type menu offers (EntityTypeSelector.vue).
+const typeMenu = () => getEntityConfigs().filter((c) => c.hasSerp && isEntityTypeVisible(c)).map((c) => c.name);
 const withFlag = (on) => setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: on }));
 afterEach(() => withFlag(false));
 
@@ -135,7 +137,7 @@ describe("the clinical_trials flag hides trials until launch", () => {
     it("flag off: no trials in the entity lists, the type menu or the works filters", () => {
         withFlag(false);
         expect(isEntityTypeVisible(T)).toBe(false);
-        expect(hasSerpPage(getEntityConfig(T))).toBe(false);
+        expect(typeMenu()).not.toContain(T);
         expect(getEntitiesForBrowser().map((c) => c.name)).not.toContain(T);
         expect(getFacetConfig("works", "clinical_trials.id")).toBeFalsy();
         expect(facetConfigs("works").some((c) => c.key.startsWith("clinical_trials"))).toBe(false);
@@ -144,7 +146,7 @@ describe("the clinical_trials flag hides trials until launch", () => {
     it("flag on: trials show, and works gain their trial filters and row", () => {
         withFlag(true);
         expect(isEntityTypeVisible(T)).toBe(true);
-        expect(hasSerpPage(getEntityConfig(T))).toBe(true);
+        expect(typeMenu()).toContain(T);
         expect(getEntitiesForBrowser().map((c) => c.name)).toContain(T);
         expect(getFacetConfig("works", "clinical_trials.id")?.extractFn).toBeTypeOf("function");
     });
@@ -152,7 +154,7 @@ describe("the clinical_trials flag hides trials until launch", () => {
     it("launched entities are never hidden by a flag", () => {
         withFlag(false);
         expect(isEntityTypeVisible("works")).toBe(true);
-        expect(hasSerpPage(getEntityConfig("awards"))).toBe(true);
+        expect(typeMenu()).toContain("awards");
     });
 });
 

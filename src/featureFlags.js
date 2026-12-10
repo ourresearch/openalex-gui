@@ -13,6 +13,24 @@ export const CLINICAL_TRIALS_FLAG = 'clinical_trials';
 
 let flagSource = null;
 
+// This browser's own list, parsed once per change of the stored string (read in hot
+// paths: facetConfigs, entity visibility).
+let localRaw = null;
+let localList = [];
+function localFlags() {
+    const raw = localStorage.getItem('localFeatureFlags') || '[]';
+    if (raw !== localRaw) {
+        localRaw = raw;
+        try {
+            const parsed = JSON.parse(raw);
+            localList = Array.isArray(parsed) ? parsed : [];
+        } catch {
+            localList = [];
+        }
+    }
+    return localList;
+}
+
 /** The store calls this once with a function returning its featureFlags getter. */
 export function setFeatureFlagSource(fn) {
     flagSource = fn;
@@ -27,8 +45,8 @@ export function isFeatureFlagOn(name) {
     }
     if (typeof localStorage === 'undefined') return false;
     try {
-        return JSON.parse(localStorage.getItem('localFeatureFlags') || '[]').includes(name);
+        return localFlags().includes(name);
     } catch {
-        return false;
+        return false; // storage blocked
     }
 }

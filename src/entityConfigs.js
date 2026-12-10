@@ -149,9 +149,9 @@ const entityConfigs = reactive({
         ],
     },
     // oxjob #3263: clinical trials, a native entity (R ids) that rhymes with works and awards.
-    // Hidden until launch: hasSerp false, and the `clinical_trials` feature flag shows the
-    // pages, search and work-page links (isEntityTypeVisible). Facets come from the schema
-    // contract (src/clinicalTrials/facets.js).
+    // Hidden until launch: `featureFlag` shows the pages, search and work-page links only
+    // while the `clinical_trials` flag is on (isEntityTypeVisible). Launch = delete it (and
+    // recordRoutes' `hidden`). Facets come from the schema contract (src/clinicalTrials/facets.js).
     "clinical-trials": {
         icon: "mdi-clipboard-pulse-outline",
         name: "clinical-trials",
@@ -183,7 +183,7 @@ const entityConfigs = reactive({
         color: "teal",
         hasAutocomplete: true,
         isNative: true,
-        hasSerp: false,
+        hasSerp: true,
         defaultSort: "cited_by_count",
         rowsToShowOnEntityPage: [
             "scientific_title",
@@ -1142,19 +1142,11 @@ const entityCategories = [
 ];
 
 // An entity behind a feature flag (clinical trials before launch, oxjob #3263) shows
-// only while the flag is on; once launched (hasSerp true) it shows for everyone.
+// only while its flag is on; launching it deletes the config's `featureFlag`.
 const isEntityTypeVisible = function (configOrName) {
     const c = typeof configOrName === 'string' ? getEntityConfig(configOrName) : configOrName;
     if (!c) return false;
-    if (!c.featureFlag || c.hasSerp !== false) return true;
-    return isFeatureFlagOn(c.featureFlag);
-}
-
-// The entities the search page's type menu offers: hasSerp, or a flagged entity whose
-// flag is on.
-const hasSerpPage = function (config) {
-    if (!config) return false;
-    return config.hasSerp === true || (!!config.featureFlag && isEntityTypeVisible(config));
+    return !c.featureFlag || isFeatureFlagOn(c.featureFlag);
 }
 
 const getEntitiesForBrowser = function () {
@@ -1270,7 +1262,6 @@ export {
     getEntityConfigs,
     getEntitiesForBrowser,
     isEntityTypeVisible,
-    hasSerpPage,
     getLocationString,
     nativeEntityTypeFromId,
     externalEntityTypeFromId,

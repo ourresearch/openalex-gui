@@ -533,7 +533,6 @@ import SelectionToolbar from '@/components/SelectionToolbar.vue';
 import GroupBy from '@/components/GroupBy/GroupBy.vue';
 import SourceHarvestTab from '@/components/Entity/SourceHarvestTab.vue';
 import EntityAwardsList from '@/components/Entity/EntityAwardsList.vue';
-import ClinicalTrialBody from '@/components/ClinicalTrial/ClinicalTrialBody.vue';
 // The funder page's Data health tab (oxjob #3033) loads only for beta accounts that open it.
 const FunderDataHealthTab = defineAsyncComponent(() => import('@/components/Entity/FunderDataHealthTab.vue'));
 import { useSelectionContext } from '@/composables/useSelectionContext';
@@ -547,6 +546,8 @@ import { entityWorksListParams } from '@/composables/useCurationDescriptor';
 import { useObservedNamesCuration } from '@/composables/useObservedNamesCuration';
 
 defineOptions({ name: 'EntityPage' });
+// Loaded only on trial pages (oxjob #3263).
+const ClinicalTrialBody = defineAsyncComponent(() => import('@/components/ClinicalTrial/ClinicalTrialBody.vue'));
 
 const store = useStore();
 const route = useRoute();

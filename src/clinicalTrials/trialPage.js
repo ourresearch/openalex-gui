@@ -40,6 +40,21 @@ export function trialStatus(t) {
     };
 }
 
+/** A search result's line: registry number · status · phases · lead sponsor · years · enrollment. */
+export function trialSubheaderParts(t) {
+    const status = trialStatus(t);
+    const years = t.start_year && t.completion_year && t.completion_year !== t.start_year
+        ? `${t.start_year}-${t.completion_year}` : (t.start_year ? String(t.start_year) : null);
+    return [
+        t.registration_number,
+        status.note ? `${status.value} (${status.note})` : t.status?.display_name,
+        list(t.phases).map((p) => p.display_name).join('/'),
+        t.lead_sponsor?.institution?.display_name || t.lead_sponsor?.raw_institution_name,
+        years,
+        typeof t.enrollment === 'number' ? `${t.enrollment.toLocaleString('en-US')} participants` : null,
+    ];
+}
+
 /** The facts strip at the top of the Details tab. */
 export function trialFacts(t) {
     if (!t) return [];

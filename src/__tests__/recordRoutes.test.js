@@ -82,9 +82,10 @@ describe('works list', () => {
             if (t === 'works') continue;
             expect(RECORD_TYPES[t].filterKey, t).toBe(configs[t].filterKey);
         }
-        // Every entity-page type in the router is covered, except locations (stay SPA).
+        // Every entity-page type in the router is covered, except locations (stay SPA) and
+        // types hidden until launch (clinical trials, oxjob #3263).
         const routed = getEntityConfigs().filter((c) => c.hasSerp !== false).map((c) => c.name);
-        expect(routed.filter((t) => !RECORD_TYPE_NAMES.includes(t))).toEqual(['locations']);
+        expect(routed.filter((t) => !RECORD_TYPE_NAMES.includes(t) && !RECORD_TYPES[t]?.hidden)).toEqual(['locations']);
     });
 
     it('plans a fixed-shape list', () => {

@@ -58,6 +58,7 @@
 
 
 <script setup>
+import { isFeatureFlagOn, CLINICAL_TRIALS_FLAG } from '@/featureFlags';
 import { computed, defineAsyncComponent, inject } from 'vue';
 import { getEntityConfig } from '@/entityConfigs';
 import { getFacetConfig } from '@/facetConfigUtils';
@@ -108,6 +109,11 @@ const rowsToShow = computed(() => {
   // Hide "In DOAJ" for repositories — it's not relevant
   if (type.value === 'sources' && props.data.type === 'repository') {
     rows = rows.filter(row => row !== 'is_in_doaj');
+  }
+  // A work's trials row waits for the clinical_trials flag (oxjob #3263); its facet
+  // doesn't exist without it.
+  if (type.value === 'works' && !isFeatureFlagOn(CLINICAL_TRIALS_FLAG)) {
+    rows = rows.filter(row => row !== 'clinical_trials.id');
   }
 
   // Filter out rows that don't have data (but keep nulls for now)

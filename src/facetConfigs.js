@@ -5192,8 +5192,9 @@ const facetConfigs = function (entityType) {
 
     const allConfigs = [
         ...ret,
-        ...clinicalTrialFacetConfigs(),
-        ...worksClinicalTrialFacetConfigs(),
+        // oxjob #3263: only for the entity they filter (or a lookup across all entities).
+        ...(!entityType || entityType === 'clinical-trials' ? clinicalTrialFacetConfigs() : []),
+        ...(!entityType || entityType === 'works' ? worksClinicalTrialFacetConfigs() : []),
         ...worksCountFilters,
         ...citedByCountFilters,
         ...institutionFamilyCountFilters,
