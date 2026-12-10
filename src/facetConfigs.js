@@ -3481,6 +3481,21 @@ const facetConfigs = function (entityType) {
             icon: "mdi-calendar-end",
             extractFn: (entity) => entity.end_date,
         },
+        // oxjob #2933: awards whose funded proposal can be read in the open
+        // (`proposals`, from Open Grants, Zenodo deposits and curated links).
+        // displayName equals the registry display_name.
+        {
+            key: "has_proposal",
+            entityToFilter: "awards",
+            displayName: "has proposal",
+            type: "boolean",
+            booleanValues: ["No public proposal", "Has a public proposal"],
+            category: "other",
+            actions: ["filter", "group_by"],
+            actionsPopular: [],
+            icon: "mdi-file-document-outline",
+            extractFn: (entity) => (entity.proposals || []).length > 0,
+        },
         {
             key: "funded_outputs_count",
             entityToFilter: "awards",

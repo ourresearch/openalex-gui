@@ -187,6 +187,9 @@
       <work-linkouts v-if="myEntityType === 'works'" :data="entityData"/>
       <location-linkouts v-else :data="entityData"/>
     </div>
+    <!-- Awards: "Read the proposal" and the funder's page; renders nothing,
+         and takes no space, on an award with neither (oxjob #2933). -->
+    <award-linkouts v-else-if="myEntityType === 'awards'" :data="entityData" class="mt-3"/>
   </div>
 </template>
 
@@ -205,6 +208,7 @@ import { authorTypeTag } from '@/authorType';
 import LinkEntityRolesList from '@/components/LinkEntityRolesList.vue';
 import WorkLinkouts from '@/components/WorkLinkouts.vue';
 import LocationLinkouts from '@/components/LocationLinkouts.vue';
+import AwardLinkouts from '@/components/AwardLinkouts.vue';
 import EntityHeaderClaimProfileButton from '@/components/Entity/EntityHeaderClaimProfileButton.vue';
 import EntityCollectionsRow from '@/components/Collection/EntityCollectionsRow.vue';
 import EntityCollectionButton from '@/components/Entity/EntityCollectionButton.vue';
