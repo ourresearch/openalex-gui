@@ -246,7 +246,8 @@ export function checkLinks({ works = [], funders = {}, awards = {}, deposits = {
       }
       if (numberInDeposit) score -= 0.5;
       if ([...inv].some((i) => byline.has(i))) score -= 0.2;
-      if (score >= FLAG_MIN) out.push({ work: w, kind: 'award', id: sid(a.id), name: label, funderName: g.funder?.display_name || a.funder_display_name, score: round(score), strong: score >= FLAG_STRONG, reasons });
+      if (score >= FLAG_MIN) out.push({ work: w, kind: 'award', id: sid(a.id), name: label, funderName: g.funder?.display_name || a.funder_display_name,
+        funderId: sid(g.funder?.id || a.funder_id) || undefined, score: round(score), strong: score >= FLAG_STRONG, reasons });
     });
   });
   return out.sort((a, b) => b.score - a.score);

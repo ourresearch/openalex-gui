@@ -209,7 +209,7 @@ export function myGrantSuggestions({ works, coGrants, myAuthorId }) {
     const linkedWorks = works.filter((w) => (w.awards || []).some((a) => sid(a.id) === sid(g.id)));
     suggestWorks({ award: g, works, linkedWorks, myAuthorId: me }).filter((s) => s.strong).forEach((s) => out.push({
       work: s.work, kind: 'award', id: sid(g.id), name: g.funder_award_id || g.display_name, funderName: g.funder?.display_name,
-      score: Math.min(0.9, s.score), strong: true, reasons: ['You are an investigator on this grant.', ...s.reasons.map((r) => r.text)],
+      funderId: sid(g.funder?.id) || undefined, score: Math.min(0.9, s.score), strong: true, reasons: ['You are an investigator on this grant.', ...s.reasons.map((r) => r.text)],
     }));
   });
   return out;

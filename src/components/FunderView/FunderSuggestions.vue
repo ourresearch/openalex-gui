@@ -11,14 +11,21 @@
     <template v-else-if="res">
       <div class="fs-sub">Links to you that look wrong <span class="fs-count">{{ openFlags.length }}</span></div>
       <div class="fs-hint mb-2">From your {{ res.sampled }} most recent linked works ({{ res.depositsRead }} with a publisher funding record read).</div>
+      <link-check-filters v-model="filters" :items="openFlags" :levels="FLAG_LEVELS" />
       <div v-if="!openFlags.length" class="fs-empty">Nothing looks wrong in this sample.</div>
-      <div v-for="s in openFlags" :key="s.key" class="fs-row">
+      <div v-else-if="!shownFlags.length" class="fs-empty">None match these filters.</div>
+      <div v-for="s in pagedFlags" :key="s.key" class="fs-row">
         <div class="flex-grow-1 min-w-0 text-body-2">
           <v-chip size="x-small" variant="flat" :color="s.strong ? 'error' : 'warning'" class="mr-1">{{ s.strong ? 'Likely wrong' : 'Worth a check' }}</v-chip>
           <span v-if="s.kind === 'award'" class="mono">{{ s.name }}</span> on
           <router-link :to="`/works/${shortWorkId(s.work.id)}`">{{ s.work.display_name || shortWorkId(s.work.id) }}</router-link>
           <span class="text-medium-emphasis"> · {{ s.work.publication_year }}</span>
-          <ul class="fs-reasons"><li v-for="(r, i) in s.reasons" :key="i">{{ r }}</li></ul>
+          <div>
+            <a href="#" class="fs-why" :aria-expanded="expanded.has(s.key)" @click.prevent="toggle(s)">
+              {{ expanded.has(s.key) ? 'Hide why' : `Why? (${s.reasons.length})` }}
+            </a>
+          </div>
+          <ul v-if="expanded.has(s.key)" class="fs-reasons"><li v-for="(r, i) in s.reasons" :key="i">{{ r }}</li></ul>
         </div>
         <template v-if="cur(s).changeFor(s.work.id, s.id)?.action === 'remove'">
           <v-chip size="small" variant="outlined" color="success">Removed</v-chip>
@@ -27,6 +34,11 @@
         <v-btn v-else size="small" variant="outlined" :loading="cur(s).isBusy(s.work.id, s.id)" @click="remove(s)">
           Remove link
         </v-btn>
+      </div>
+
+      <div v-if="shownFlags.length > pagedFlags.length" class="fs-hint mt-2">
+        Showing {{ pagedFlags.length }} of {{ shownFlags.length }} ·
+        <a href="#" @click.prevent="limit += PAGE_SIZE">Show {{ Math.min(PAGE_SIZE, shownFlags.length - pagedFlags.length) }} more</a>
       </div>
 
       <div class="fs-sub mt-4">Other records that may be you <span class="fs-count">{{ res.lookalikes.length }}</span></div>
@@ -63,6 +75,8 @@ import { gatherFunderChecks } from '@/grantCuration/funderChecks';
 import { serpRoute, fmt } from '@/grantCuration/publicApi';
 import { useFundingCurations } from '@/composables/useFundingCurations';
 import { FUNDERS_PROPERTY, AWARDS_PROPERTY, shortWorkId } from '@/composables/fundingCurations';
+import { filterSuggestions, FLAG_LEVELS, EMPTY_FILTERS, PAGE_SIZE } from '@/grantCuration/linkFilters';
+import LinkCheckFilters from '@/components/Grants/LinkCheckFilters.vue';
 
 defineOptions({ name: 'FunderSuggestions' });
 const props = defineProps({ funder: { type: Object, default: null } });
@@ -76,6 +90,20 @@ const loading = ref(false);
 const res = ref(null);
 const openFlags = computed(() => (res.value?.flags || []).map((s) => ({ ...s, key: `${s.kind}|${shortWorkId(s.work.id)}|${s.id}` })));
 
+// Grant and likelihood filters (the funder filter hides itself: every link here is to this funder), a page at a
+// time, reasons behind "Why?" (oxjob #3033).
+const filters = ref({ ...EMPTY_FILTERS });
+const limit = ref(PAGE_SIZE);
+const shownFlags = computed(() => filterSuggestions(openFlags.value, filters.value));
+const pagedFlags = computed(() => shownFlags.value.slice(0, limit.value));
+watch(filters, () => { limit.value = PAGE_SIZE; });
+const expanded = ref(new Set());
+const toggle = (s) => {
+  const next = new Set(expanded.value);
+  if (!next.delete(s.key)) next.add(s.key);
+  expanded.value = next;
+};
+
 const remove = (s) => cur(s).change(s.work.id, s.id, 'remove', { done: 'Link removed. Live in 1–2 days.' });
 const undo = (s) => cur(s).undo(s.work.id, s.id, { done: { remove: 'Undone: the link stays.' } });
 
@@ -84,6 +112,7 @@ async function load() {
   loading.value = true;
   try {
     res.value = await gatherFunderChecks(props.funder);
+    filters.value = { ...EMPTY_FILTERS };
   } catch (e) {
     console.warn('funder suggestions failed', e);
     res.value = null;
@@ -104,6 +133,8 @@ awardCur.reconcile();
 .fs-hint { font-size: 13px; color: #666; }
 .fs-empty { font-size: 13px; color: #888; padding: 4px 0; }
 .fs-row { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.06); flex-wrap: wrap; }
+.fs-why { font-size: 12px; color: #555; text-decoration: none; }
+.fs-why:hover { text-decoration: underline; }
 .fs-reasons { margin: 4px 0 0 18px; font-size: 12.5px; color: #555; }
 .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
 </style>

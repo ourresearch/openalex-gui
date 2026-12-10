@@ -36,9 +36,11 @@
           Check these links <span class="count">{{ openFlags.length }}</span>
         </div>
         <div class="text-body-2 text-medium-emphasis mb-3">Funders and grants on your works that probably don't belong there.</div>
+        <link-check-filters v-model="flagFilters" :items="openFlags" :levels="FLAG_LEVELS" />
         <v-card v-if="!openFlags.length" variant="outlined" class="rounded-o pa-4 text-body-2">Nothing looks wrong.</v-card>
-        <v-card v-else variant="outlined" class="rounded-o list">
-          <div v-for="s in openFlags" :key="s.key" class="row">
+        <v-card v-else-if="!shownFlags.length" variant="outlined" class="rounded-o pa-4 text-body-2">None match these filters.</v-card>
+        <v-card v-else variant="outlined" class="rounded-o list" data-test="flag-list">
+          <div v-for="s in pagedFlags" :key="s.key" class="row">
             <div class="d-flex flex-wrap align-center ga-2 mb-1">
               <v-chip size="x-small" variant="flat" :color="s.strong ? 'error' : 'warning'">{{ s.strong ? 'Likely wrong' : 'Worth a check' }}</v-chip>
               <span class="text-body-2 font-weight-bold">
@@ -51,7 +53,11 @@
               on <router-link :to="`/works/${shortWorkId(s.work.id)}`">{{ s.work.display_name || 'Untitled' }}</router-link>
               <span class="text-medium-emphasis"> · {{ s.work.publication_year }}</span>
             </div>
-            <ul class="reasons">
+            <a href="#" class="why text-caption" :aria-expanded="isOpen(s)" @click.prevent="toggle(s)">
+              {{ isOpen(s) ? 'Hide why' : `Why? (${s.reasons.length} ${s.reasons.length === 1 ? 'reason' : 'reasons'})` }}
+              <v-icon size="14">{{ isOpen(s) ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+            </a>
+            <ul v-if="isOpen(s)" class="reasons">
               <li v-for="(r, i) in s.reasons" :key="i">{{ r }}</li>
             </ul>
             <div class="d-flex flex-wrap ga-2 align-center">
@@ -68,6 +74,10 @@
             </div>
           </div>
         </v-card>
+        <div v-if="shownFlags.length > pagedFlags.length" class="more">
+          Showing {{ pagedFlags.length }} of {{ shownFlags.length }} ·
+          <a href="#" @click.prevent="flagLimit += PAGE_SIZE">Show {{ Math.min(PAGE_SIZE, shownFlags.length - pagedFlags.length) }} more</a>
+        </div>
       </section>
 
       <section class="mb-8">
@@ -78,9 +88,11 @@
           Funders and grants that may belong on your works: named in their funding records or full text, or held by
           an author while the work was written.
         </div>
+        <link-check-filters v-model="missingFilters" :items="openMissing" :levels="MISSING_LEVELS" />
         <v-card v-if="!openMissing.length" variant="outlined" class="rounded-o pa-4 text-body-2">Nothing found.</v-card>
-        <v-card v-else variant="outlined" class="rounded-o list">
-          <div v-for="s in openMissing" :key="s.key" class="row">
+        <v-card v-else-if="!shownMissing.length" variant="outlined" class="rounded-o pa-4 text-body-2">None match these filters.</v-card>
+        <v-card v-else variant="outlined" class="rounded-o list" data-test="missing-list">
+          <div v-for="s in pagedMissing" :key="s.key" class="row">
             <div class="d-flex flex-wrap align-center ga-2 mb-1">
               <v-chip size="x-small" :variant="s.strong ? 'flat' : 'outlined'" color="success">{{ s.strong ? 'Strong match' : 'Possible' }}</v-chip>
               <span class="text-body-2 font-weight-bold">
@@ -94,7 +106,11 @@
               on <router-link :to="`/works/${shortWorkId(s.work.id)}`">{{ s.work.display_name || 'Untitled' }}</router-link>
               <span class="text-medium-emphasis"> · {{ s.work.publication_year }}</span>
             </div>
-            <ul class="reasons">
+            <a href="#" class="why text-caption" :aria-expanded="isOpen(s)" @click.prevent="toggle(s)">
+              {{ isOpen(s) ? 'Hide why' : `Why? (${s.reasons.length} ${s.reasons.length === 1 ? 'reason' : 'reasons'})` }}
+              <v-icon size="14">{{ isOpen(s) ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+            </a>
+            <ul v-if="isOpen(s)" class="reasons">
               <li v-for="(r, i) in s.reasons" :key="i">{{ r }}</li>
             </ul>
             <div class="d-flex flex-wrap ga-2 align-center">
@@ -115,6 +131,10 @@
             </div>
           </div>
         </v-card>
+        <div v-if="shownMissing.length > pagedMissing.length" class="more">
+          Showing {{ pagedMissing.length }} of {{ shownMissing.length }} ·
+          <a href="#" @click.prevent="missingLimit += PAGE_SIZE">Show {{ Math.min(PAGE_SIZE, shownMissing.length - pagedMissing.length) }} more</a>
+        </div>
       </section>
 
       <div v-if="dismissedCount" class="text-caption text-medium-emphasis mb-4">
@@ -157,6 +177,8 @@ import { useFundingCurations } from '@/composables/useFundingCurations';
 import { FUNDERS_PROPERTY, AWARDS_PROPERTY, shortWorkId } from '@/composables/fundingCurations';
 import { checkLinks, findMissing } from '@/grantCuration/linkChecks';
 import { gatherEvidence, myGrantSuggestions } from '@/grantCuration/linkEvidence';
+import { filterSuggestions, FLAG_LEVELS, MISSING_LEVELS, EMPTY_FILTERS, PAGE_SIZE } from '@/grantCuration/linkFilters';
+import LinkCheckFilters from '@/components/Grants/LinkCheckFilters.vue';
 
 defineOptions({ name: 'SettingsGrantChecks' });
 useHead({ title: 'Check my funding links' });
@@ -189,6 +211,25 @@ const clearDismissed = () => { dismissed.value = []; writeDismissed(); };
 const depositCount = computed(() => Object.values(ev.value.deposits || {}).filter((d) => d.funders?.length).length);
 const openFlags = computed(() => flags.value.filter((s) => !dismissed.value.includes(s.key)));
 const openMissing = computed(() => missing.value.filter((s) => !dismissed.value.includes(s.key)));
+// Filters, paging (PAGE_SIZE at a time) and reasons behind "Why?" (oxjob #3033: less on screen by default).
+const flagFilters = ref({ ...EMPTY_FILTERS });
+const missingFilters = ref({ ...EMPTY_FILTERS });
+const flagLimit = ref(PAGE_SIZE);
+const missingLimit = ref(PAGE_SIZE);
+const shownFlags = computed(() => filterSuggestions(openFlags.value, flagFilters.value));
+const shownMissing = computed(() => filterSuggestions(openMissing.value, missingFilters.value));
+const pagedFlags = computed(() => shownFlags.value.slice(0, flagLimit.value));
+const pagedMissing = computed(() => shownMissing.value.slice(0, missingLimit.value));
+watch(flagFilters, () => { flagLimit.value = PAGE_SIZE; });
+watch(missingFilters, () => { missingLimit.value = PAGE_SIZE; });
+const expanded = ref(new Set());
+const isOpen = (s) => expanded.value.has(s.key);
+const toggle = (s) => {
+  const next = new Set(expanded.value);
+  if (!next.delete(s.key)) next.add(s.key);
+  expanded.value = next;
+};
+
 const dismissedCount = computed(() => [...flags.value, ...missing.value].filter((s) => dismissed.value.includes(s.key)).length);
 
 const stateOf = (s) => (s.id ? curFor(s).changeFor(s.work.id, s.id)?.action || '' : '');
@@ -240,4 +281,9 @@ watch(authorId, run);
 .work-title a { color: inherit; }
 .reasons { margin: 6px 0 8px 18px; font-size: 13px; color: #555; }
 .reasons li { margin-bottom: 2px; }
+.why { display: inline-flex; align-items: center; gap: 2px; margin: 2px 0 8px; color: #555; text-decoration: none; }
+.why:hover { text-decoration: underline; }
+.why + .reasons { margin-top: 0; }
+.more { margin-top: 8px; font-size: 13px; color: #666; }
+.work-title { overflow-wrap: anywhere; }
 </style>
