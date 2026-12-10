@@ -889,7 +889,8 @@ const allLocations = computed(() => {
 });
 
 async function fetchWorksPage(page) {
-  if (myEntityType.value === 'works') return null;
+  // Works and clinical trials (oxjob #3263) list their linked works in their own body.
+  if (myEntityType.value === 'works' || myEntityType.value === 'clinical-trials') return null;
   if (!myEntityConfig.value) return null;
   if (isComponentEntity.value) return null; // no works rollup (oxjob #852)
   if (!hasWorksFilter.value) return null;

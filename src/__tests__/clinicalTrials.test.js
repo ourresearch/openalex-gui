@@ -228,3 +228,11 @@ describe("the trial page's facts, timeline and eligibility line", async () => {
         expect(apiUrl(trial)).toBe("https://api.openalex.org/clinical-trials/R123");
     });
 });
+
+describe("trial vocabulary ids shorten like entity ids", () => {
+    it("phase, status and intervention type filter values are short", () => {
+        expect(openalexId.getShortId("https://openalex.org/trial-phases/phase-3")).toBe("phase-3");
+        expect(openalexId.getShortId("https://openalex.org/trial-statuses/recruiting")).toBe("recruiting");
+        expect(openalexId.getShortId("https://openalex.org/intervention-types/drug")).toBe("drug");
+    });
+});

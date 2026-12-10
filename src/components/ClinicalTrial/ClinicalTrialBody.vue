@@ -69,7 +69,14 @@
                   <a v-if="group.link" class="see-all" @click.prevent="router.push(group.link)">View as search</a>
                 </div>
                 <div v-if="group.loading" class="pa-4"><v-progress-circular indeterminate size="20" width="2" /></div>
-                <serp-results-list-item v-for="w in group.results" v-else :key="w.id" :result="w" />
+                <template v-else>
+                  <serp-results-list-item v-for="w in shownResults(group)" :key="w.id" :result="w" />
+                  <div v-if="group.results.length > shownResults(group).length" class="px-4 pb-3">
+                    <v-btn variant="text" size="small" @click="expanded[group.key] = true">
+                      Show all {{ group.results.length }}
+                    </v-btn>
+                  </div>
+                </template>
               </div>
               <div v-if="!workGroups.length" class="pa-5 text-medium-emphasis">
                 OpenAlex has no works linked to this trial yet.
@@ -86,7 +93,7 @@
               <tbody>
                 <tr v-for="(inv, i) in investigators" :key="i">
                   <td>
-                    <router-link v-if="inv.author?.id" :to="filters.entityPageTarget(inv.author.id)">
+                    <router-link v-if="inv.author?.id" :to="filters.entityZoomLink(inv.author.id)">
                       {{ inv.author.display_name }}
                     </router-link>
                     <span v-else>{{ inv.raw_author_name || inv.author?.display_name }}</span>
@@ -95,7 +102,7 @@
                   <td>
                     <template v-if="inv.institutions?.length">
                       <span v-for="(inst, j) in inv.institutions" :key="inst.id || j">
-                        <router-link v-if="inst.id" :to="filters.entityPageTarget(inst.id)">{{ inst.display_name }}</router-link>
+                        <router-link v-if="inst.id" :to="filters.entityZoomLink(inst.id)">{{ inst.display_name }}</router-link>
                         <span v-else>{{ inst.display_name }}</span><span v-if="j < inv.institutions.length - 1">; </span>
                       </span>
                     </template>
@@ -111,7 +118,7 @@
             <div v-if="tab === 'sites'">
               <div class="country-summary px-4 pt-4 pb-2">
                 <span v-for="c in siteCountries" :key="c.code" class="country-pill">
-                  <router-link :to="filters.entityPageTarget(c.id)">{{ c.name }}</router-link>
+                  <router-link :to="filters.entityZoomLink(c.id)">{{ c.name }}</router-link>
                   <span v-if="c.count" class="tab-count">{{ c.count }}</span>
                 </span>
               </div>
@@ -125,7 +132,7 @@
                 <tbody>
                   <tr v-for="(site, i) in visibleSites" :key="i">
                     <td>
-                      <router-link v-if="site.institution?.id" :to="filters.entityPageTarget(site.institution.id)">
+                      <router-link v-if="site.institution?.id" :to="filters.entityZoomLink(site.institution.id)">
                         {{ site.institution.display_name }}
                       </router-link>
                       <span v-else>{{ site.raw_institution_name || site.institution?.display_name || '—' }}</span>
@@ -238,10 +245,14 @@ const WORK_LISTS = [
 ];
 const shortWorkId = (id) => String(id).replace(/^https?:\/\/openalex\.org\//i, '');
 const loaded = ref({});
+// Each group shows its first 5 works until opened.
+const expanded = ref({});
+const shownResults = (group) => (expanded.value[group.key] ? group.results : group.results.slice(0, 5));
 const citing = ref({ count: 0, results: [], loading: false });
 
-const linkedWorksCount = computed(() =>
-  WORK_LISTS.reduce((n, g) => n + list(props.trial[g.field]).length, 0) + (props.trial.cited_by_count || 0));
+// cited_by_count counts each linked work once (results, protocol or citation; contract v1).
+const linkedWorksCount = computed(() => props.trial.cited_by_count
+  ?? WORK_LISTS.reduce((n, g) => n + list(props.trial[g.field]).length, 0));
 
 const workGroups = computed(() => {
   const groups = WORK_LISTS

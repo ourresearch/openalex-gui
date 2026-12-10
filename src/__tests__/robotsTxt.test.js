@@ -128,7 +128,9 @@ describe('robots.txt', () => {
   });
 
   it('covers every entity type the router serves', () => {
-    const names = getEntityConfigs().map((c) => c.name);
+    // An entity behind its feature flag (clinical trials before launch, oxjob #3263)
+    // stays out of robots.txt until it launches.
+    const names = getEntityConfigs().filter((c) => !(c.featureFlag && c.hasSerp === false)).map((c) => c.name);
     expect(names.length).toBeGreaterThan(20);
     for (const name of names) {
       expect(allowed('Googlebot', `/${name}?filter=x`), `* /${name}?`).toBe(false);

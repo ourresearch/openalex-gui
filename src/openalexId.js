@@ -91,6 +91,11 @@ const RENAMED_ENTITY_TYPES = {
  */
 const NATIVE_ENTITY_TYPES = Object.values(NATIVE_PREFIX_TO_ENTITY);
 
+// Id namespaces that shorten like an entity's (filter values, group_by keys) but have
+// no pages or filters of their own yet: clinical trials' vocabularies (oxjob #3263).
+// shortcut: move each into ALL_ENTITY_TYPES once it gets an entity config.
+const VOCABULARY_ID_TYPES = ['trial-phases', 'trial-statuses', 'intervention-types'];
+
 /**
  * Component entity types (oxjob #852): sub-work entities whose short ids are
  * opaque, namespaced strings minted from external identifiers — e.g. locations
@@ -159,7 +164,7 @@ function normalizeId(id) {
         const shortId = rest.join('/'); // Handle cases like source-types/journal
         const entityType = RENAMED_ENTITY_TYPES[typeAsWritten] ?? typeAsWritten;
 
-        if (ALL_ENTITY_TYPES.includes(entityType) && shortId) {
+        if ((ALL_ENTITY_TYPES.includes(entityType) || VOCABULARY_ID_TYPES.includes(entityType)) && shortId) {
             if (COMPONENT_ENTITY_TYPES.includes(entityType)) {
                 // Case-preserved, slash-preserved opaque short id.
                 return `${entityType}/${original.slice(typeAsWritten.length + 1)}`;

@@ -18,7 +18,6 @@ Disallow: /keywords?
 Disallow: /publishers?
 Disallow: /funders?
 Disallow: /awards?
-Disallow: /clinical-trials?
 Disallow: /concepts?
 Disallow: /subfields?
 Disallow: /fields?
