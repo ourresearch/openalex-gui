@@ -8,7 +8,7 @@
             Works<span v-if="linkedWorksCount" class="tab-count">{{ filters.toPrecision(linkedWorksCount) }}</span>
           </v-tab>
           <v-tab v-if="investigators.length" value="investigators">
-            Investigators<span class="tab-count">{{ investigators.length }}</span>
+            Investigators<span class="tab-count">{{ filters.toPrecision(trial.investigators_count ?? investigators.length) }}</span>
           </v-tab>
           <v-tab v-if="sites.length" value="sites">
             Sites<span class="tab-count">{{ filters.toPrecision(trial.sites_count ?? sites.length) }}</span>
@@ -42,6 +42,7 @@
             </div>
             <div class="py-4">
               <entity-new :data="trial" type="clinical-trials" />
+              <div v-for="note in outcomeNotes" :key="note" class="px-5 text-medium-emphasis text-body-2">{{ note }}</div>
             </div>
             <div v-if="arms.length || eligibilityText" class="px-5 pb-5">
               <div v-if="arms.length" class="sub-block">
@@ -90,6 +91,9 @@
 
           <!-- Investigators: authorship-shaped, matched to author profiles where we can -->
           <v-window-item value="investigators">
+            <div v-if="tab === 'investigators' && investigatorsNote" class="px-4 pt-3 text-medium-emphasis text-body-2">
+              {{ investigatorsNote }}
+            </div>
             <v-table v-if="tab === 'investigators'" density="comfortable" class="trial-table">
               <thead>
                 <tr><th>Investigator</th><th>Role</th><th>Institution</th></tr>
@@ -124,9 +128,7 @@
                   <span v-if="c.count" class="tab-count">{{ c.count }}</span>
                 </span>
               </div>
-              <div v-if="sitesTruncated" class="px-4 pb-2 text-medium-emphasis text-body-2">
-                The first {{ sites.length.toLocaleString() }} of {{ trial.sites_count.toLocaleString() }} sites.
-              </div>
+              <div v-if="sitesNote" class="px-4 pb-2 text-medium-emphasis text-body-2">{{ sitesNote }}</div>
               <v-table density="comfortable" class="trial-table">
                 <thead>
                   <tr><th>Site</th><th>City</th><th>Country</th></tr>
@@ -212,8 +214,22 @@ const eligibilityText = computed(() => eligibilitySummary(props.trial.eligibilit
 
 const countryName = (code) => (code ? countryItem(code)?.display_name : '');
 const countryPill = (code, count) => ({ code, count, ...countryItem(code) });
-// The record carries at most 100 sites (contract list_view_cap) beside sites_count.
+// The record carries at most 100 sites, investigators and outcomes of each kind, each
+// beside its full count (contract v1).
+const capNote = (field, countField, noun) => {
+  const shown = list(props.trial[field]).length;
+  const total = props.trial[countField];
+  return typeof total === 'number' && total > shown
+    ? `The first ${shown.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${noun}.` : null;
+};
 const sitesTruncated = computed(() => (props.trial.sites_count || 0) > sites.value.length);
+const sitesNote = computed(() => capNote('sites', 'sites_count', 'sites'));
+const investigatorsNote = computed(() => capNote('investigators', 'investigators_count', 'investigators'));
+const outcomeNotes = computed(() => [
+  capNote('primary_outcomes', 'primary_outcomes_count', 'primary outcomes are listed'),
+  capNote('secondary_outcomes', 'secondary_outcomes_count', 'secondary outcomes are listed'),
+  capNote('other_outcomes', 'other_outcomes_count', 'other outcomes are listed'),
+].filter(Boolean));
 const siteCountries = computed(() => {
   // A truncated list can't count sites by country: list the trial's countries instead.
   if (sitesTruncated.value) return [...new Set(list(props.trial.countries).filter(Boolean))].map((code) => countryPill(code, null));

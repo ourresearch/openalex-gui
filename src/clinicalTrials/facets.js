@@ -206,6 +206,10 @@ export const FACET_OVERRIDES = {
 
     // places
     sites_count: { category: 'geo', icon: 'mdi-map-marker-multiple-outline', popular: ['sort'] },
+    investigators_count: { category: 'investigator' },
+    primary_outcomes_count: { category: 'design' },
+    secondary_outcomes_count: { category: 'design' },
+    other_outcomes_count: { category: 'design' },
     'sites[].institution.id': {
         displayName: 'site', category: 'geo', entityToSelect: 'institutions', icon: 'mdi-hospital-building', isManyOptions: true,
     },
