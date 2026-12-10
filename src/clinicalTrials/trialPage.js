@@ -16,9 +16,10 @@ export function formatTrialDate(date, precision) {
     const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/.exec(date || '');
     if (!m) return null;
     const [, y, mo, d] = m;
-    if (precision === 'year' || !mo) return y;
-    if (precision === 'month' || !d) return `${MONTHS[Number(mo) - 1]} ${y}`;
-    return `${Number(d)} ${MONTHS[Number(mo) - 1]} ${y}`;
+    const month = MONTHS[Number(mo) - 1];
+    if (precision === 'year' || !month) return y;
+    if (precision === 'month' || !d) return `${month} ${y}`;
+    return `${Number(d)} ${month} ${y}`;
 }
 
 // Status tone for the chip: open, finished, stopped or not known.

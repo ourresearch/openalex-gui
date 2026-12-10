@@ -1,5 +1,5 @@
 import {sortByKey, uniqueObjects, unravel} from "./util";
-import {getEntityConfigs} from "@/entityConfigs";
+import {getEntityConfigs, isEntityTypeVisible} from "@/entityConfigs";
 import {getPropertyDisplayName} from "@/metaCatalog";
 import {collectionFilterLabel} from "@/collectionFilter";
 import countryCodeLookup from "country-code-lookup";
@@ -7,7 +7,6 @@ import {continentForCountryCode} from "@/continents";
 import {globalSouthCountryCodes} from "@/globalSouth";
 import {listedInLabel} from "@/listedIn";
 import {clinicalTrialFacetConfigs, worksClinicalTrialFacetConfigs} from "@/clinicalTrials/facets";
-import {isFeatureFlagOn} from "@/featureFlags";
 
 // Alternate names are alternatives *to* the display name, so the display name
 // itself should never appear in the list.
@@ -5190,9 +5189,14 @@ const facetConfigs = function (entityType) {
         icon: "mdi-folder-outline",
     }))
 
+    // An entity behind a feature flag (clinical trials before launch, oxjob #3263) has no
+    // facets while its flag is off, nor do other entities' facets about it (linkedEntity).
+    const hiddenTypes = new Set(getEntityConfigs().filter(c => !isEntityTypeVisible(c)).map(c => c.name));
+    if (entityType && hiddenTypes.has(entityType)) return [];
+
     const allConfigs = [
         ...ret,
-        // oxjob #3263: only for the entity they filter (or a lookup across all entities).
+        // Only for the entity they filter (or a lookup across all entities).
         ...(!entityType || entityType === 'clinical-trials' ? clinicalTrialFacetConfigs() : []),
         ...(!entityType || entityType === 'works' ? worksClinicalTrialFacetConfigs() : []),
         ...worksCountFilters,
@@ -5220,9 +5224,7 @@ const facetConfigs = function (entityType) {
         .filter(config => {
             return !entityType || config.entityToFilter === entityType
         })
-        // Facets behind a feature flag (the works side of clinical trials, oxjob #3263)
-        // exist only while the flag is on.
-        .filter(config => !config.featureFlag || isFeatureFlagOn(config.featureFlag))
+        .filter(config => !hiddenTypes.has(config.entityToFilter) && !hiddenTypes.has(config.linkedEntity))
 
     manipulated.sort((a, b) => {
         return a.displayName.toLowerCase() > b.displayName.toLowerCase() ? 1 : -1

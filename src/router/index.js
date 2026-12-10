@@ -182,6 +182,10 @@ export const routes = [
         name: 'EntityPageShortcut',
         redirect: to => {
             const entityType = openalexId.getEntityType(to.params.entityId)
+            // An entity behind its flag (clinical trials before launch, oxjob #3263) 404s
+            // here instead of redirecting to its path. shortcut: reads the flags already
+            // loaded, so an account flag still loading 404s too; launch removes the case.
+            if (getEntityConfig(entityType)?.featureFlag && !isEntityTypeVisible(entityType)) return notFoundAt(to);
             console.log("routes EntityPageShortcut", to.params)
             return {
                 name: "EntityPage",
@@ -852,7 +856,7 @@ const externalIdRedirect = async function (to) {
 
 // The entity type of a search or record page whose entity is behind a feature flag, or null.
 function flaggedEntityTypeForRoute(to) {
-    if (!['Serp', 'EntityPage', 'EntityPageShortcut'].includes(to.name)) return null;
+    if (!['Serp', 'EntityPage'].includes(to.name)) return null;
     let type = to.params?.entityType;
     if (!type && to.params?.entityId) type = openalexId.getEntityType(to.params.entityId);
     const config = type ? getEntityConfig(type) : null;
@@ -889,8 +893,6 @@ router.beforeEach(async (to) => {
 
     const entityRedirect = entityRouteFixup(to);
     if (entityRedirect) return entityRedirect;
-    const externalRedirect = await externalIdRedirect(to);
-    if (externalRedirect) return externalRedirect;
 
     // Handle legacy v2 parameter - convert to data-version=2
     if (to.query.v2 !== undefined) {
@@ -932,12 +934,16 @@ router.beforeEach(async (to) => {
         }
     }
 
+    // An entity behind a feature flag (clinical trials before launch, oxjob #3263): its
+    // search and record pages are a 404 unless the flag is on, decided before any lookup
+    // or redirect below can touch the entity.
+    if (await isHiddenEntityRoute(to, liveUserBoot)) return notFoundAt(to);
+
+    const externalRedirect = await externalIdRedirect(to);
+    if (externalRedirect) return externalRedirect;
+
     const filterSearchRedirect = redirectFilterSearchToTopLevel(to);
     if (filterSearchRedirect) return filterSearchRedirect;
-
-    // An entity behind a feature flag (clinical trials before launch, oxjob #3263): its
-    // search and record pages are a 404 unless the flag is on.
-    if (await isHiddenEntityRoute(to, liveUserBoot)) return notFoundAt(to);
 
 
     // Enforce authentication for protected routes

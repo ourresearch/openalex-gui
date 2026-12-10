@@ -137,6 +137,9 @@ describe('robots.txt', () => {
       expect(allowed('Googlebot', `/${name}/x1`), `* /${name}/x1`).toBe(true);
       expect(allowed('GPTBot', `/${name}/x1`), `GPTBot /${name}/x1`).toBe(true);
     }
+    for (const c of getEntityConfigs().filter((c) => c.featureFlag)) {
+      expect(ROBOTS, `robots.txt names ${c.name} before launch`).not.toContain(c.name);
+    }
   });
 
   it('matches user-agent tokens case-insensitively and keeps groups apart', () => {

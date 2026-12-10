@@ -73,12 +73,16 @@
                   <serp-results-list-item v-for="w in shownResults(group)" :key="w.id" :result="w" />
                   <div v-if="group.results.length > shownResults(group).length" class="px-4 pb-3">
                     <v-btn variant="text" size="small" @click="expanded[group.key] = true">
-                      Show all {{ group.results.length }}
+                      {{ group.results.length < group.count ? `Show the first ${group.results.length}` : `Show all ${group.results.length}` }}
                     </v-btn>
                   </div>
                 </template>
               </div>
-              <div v-if="!workGroups.length" class="pa-5 text-medium-emphasis">
+              <div v-if="worksError" class="pa-5 text-medium-emphasis">
+                Couldn't load some of these works.
+                <v-btn variant="text" size="small" @click="loadWorks(trial.id)">Try again</v-btn>
+              </div>
+              <div v-else-if="!workGroups.length && worksLoaded" class="pa-5 text-medium-emphasis">
                 OpenAlex has no works linked to this trial yet.
               </div>
             </div>
@@ -212,7 +216,7 @@ const countryPill = (code, count) => ({ code, count, ...countryItem(code) });
 const sitesTruncated = computed(() => (props.trial.sites_count || 0) > sites.value.length);
 const siteCountries = computed(() => {
   // A truncated list can't count sites by country: list the trial's countries instead.
-  if (sitesTruncated.value) return list(props.trial.countries).map((code) => countryPill(code, null));
+  if (sitesTruncated.value) return [...new Set(list(props.trial.countries).filter(Boolean))].map((code) => countryPill(code, null));
   const counts = new Map();
   for (const s of sites.value) {
     const code = s.country_code || s.institution?.country_code;
@@ -230,25 +234,30 @@ const metrics = computed(() => [
 ].filter((m) => m.value !== null && m.value !== undefined));
 
 // ---- linked works ----
-// The record lists its results, protocol and registration works by id; works that cite
-// the trial come from the works filter (empty until the works side ships at launch).
+// The record lists its results, protocol and registration works by id. The works filter
+// clinical_trials.id matches every link type, so "Cited by" is what it finds beyond those
+// lists (empty until the works side ships at launch: the filter answers 400 before).
 const WORK_LISTS = [
   { key: 'results', label: 'Results', field: 'results_works' },
   { key: 'protocol', label: 'Protocol', field: 'protocol_works' },
   { key: 'registration', label: 'Registry records', field: 'registration_works' },
 ];
+const LIST_FETCH = 50; // shortcut: the first 50 of each list; "View as search" shows them all
 const shortWorkId = (id) => openalexId.toDisplayFormat(id, 'short');
 const NO_CITING = { count: 0, results: [] };
 const loaded = ref({});
-const loadedFor = ref(null); // the trial id the works were fetched for
+const loadedFor = ref(null); // the trial id whose works are in loaded/citing
+const worksError = ref(false);
 const citing = ref(NO_CITING);
 // Each group shows its first 5 works until opened.
 const expanded = ref({});
 const shownResults = (group) => (expanded.value[group.key] ? group.results : group.results.slice(0, 5));
+const worksLoaded = computed(() => loadedFor.value === props.trial.id);
 
 // cited_by_count counts each linked work once (results, protocol or citation; contract v1).
 const linkedWorksCount = computed(() => props.trial.cited_by_count
   ?? WORK_LISTS.reduce((n, g) => n + list(props.trial[g.field]).length, 0));
+const listedWorkIds = computed(() => new Set(WORK_LISTS.flatMap((g) => list(props.trial[g.field]).map(shortWorkId))));
 
 const workGroups = computed(() => {
   const groups = WORK_LISTS
@@ -259,14 +268,15 @@ const workGroups = computed(() => {
         key: g.key,
         label: g.label,
         count: ids.length,
-        results: loaded.value[g.key] || [],
-        loading: loadedFor.value !== props.trial.id,
+        results: worksLoaded.value ? loaded.value[g.key] || [] : [],
+        loading: !worksLoaded.value && !worksError.value,
+        // The API takes up to 100 OR'd values.
         link: ids.length <= 100
           ? { name: 'Serp', params: { entityType: 'works' }, query: { filter: `ids.openalex:${ids.map(shortWorkId).join('|')}`, include_xpac: 'true' } }
           : null,
       };
     });
-  if (citing.value.count) {
+  if (worksLoaded.value && citing.value.count) {
     groups.push({
       key: 'citing', label: 'Cited by', count: citing.value.count, results: citing.value.results,
       loading: false, link: filters.entityWorksLink(props.trial.id),
@@ -277,38 +287,62 @@ const workGroups = computed(() => {
 
 async function loadWorks(trialId) {
   loadedFor.value = null;
+  worksError.value = false;
+  let failed = false;
   const fetchList = async (g) => {
-    // shortcut: the first 50 of each list; "View as search" shows them all.
-    const ids = list(props.trial[g.field]).slice(0, 50).map(shortWorkId);
+    const ids = list(props.trial[g.field]).slice(0, LIST_FETCH).map(shortWorkId);
     if (!ids.length) return [g.key, []];
     try {
       const resp = await api.getResultsList(`${worksByIdsUrl(urlBase.api, ids)}&sort=publication_date:desc`);
       return [g.key, resp?.results || []];
     } catch (e) {
       console.warn('[clinical trial] works list', g.key, e);
+      failed = true;
       return [g.key, []];
     }
   };
   const fetchCiting = async () => {
     try {
-      const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trialId)}&per-page=10&sort=cited_by_count:desc`);
-      return { count: resp?.meta?.count || 0, results: resp?.results || [] };
-    } catch {
-      return NO_CITING; // before launch the works filter isn't served: no "Cited by" group
+      const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trialId)}&include_xpac=true&per-page=50&sort=cited_by_count:desc`);
+      const others = (resp?.results || []).filter((w) => !listedWorkIds.value.has(shortWorkId(w.id)));
+      // shortcut: assumes every listed work is among the filter's matches.
+      const count = Math.max(0, (resp?.meta?.count || 0) - listedWorkIds.value.size);
+      return { count: Math.max(count, others.length), results: others.slice(0, 10) };
+    } catch (e) {
+      // Before launch the works filter isn't served (400): no "Cited by" group.
+      if (e?.response?.status !== 400) failed = true;
+      return NO_CITING;
     }
   };
   const [lists, cites] = await Promise.all([Promise.all(WORK_LISTS.map(fetchList)), fetchCiting()]);
   if (props.trial.id !== trialId) return; // the page moved on to another trial
   loaded.value = Object.fromEntries(lists);
   citing.value = cites;
-  loadedFor.value = trialId;
+  worksError.value = failed;
+  // A failed fetch isn't remembered as loaded: the next visit to the tab tries again.
+  if (!failed) loadedFor.value = trialId;
 }
+
+// A new trial in the same page: forget the last one's works and open state.
+watch(() => props.trial?.id, () => {
+  loaded.value = {};
+  citing.value = NO_CITING;
+  expanded.value = {};
+  sitesShown.value = 200;
+  loadedFor.value = null;
+  worksError.value = false;
+});
 
 let loadingFor = null;
 watch(() => [tab.value, props.trial?.id], ([t, id]) => {
   if (t !== 'works' || !id || loadedFor.value === id || loadingFor === id) return;
   loadingFor = id;
   loadWorks(id).finally(() => { if (loadingFor === id) loadingFor = null; });
+}, { immediate: true });
+
+// A tab this trial doesn't have (a ?tab=sites link to a trial with no sites) shows Details.
+watch(() => [tab.value, investigators.value.length, sites.value.length], ([t, nInv, nSites]) => {
+  if ((t === 'investigators' && !nInv) || (t === 'sites' && !nSites)) tab.value = 'details';
 }, { immediate: true });
 </script>
 

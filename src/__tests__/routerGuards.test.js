@@ -26,6 +26,7 @@ vi.mock("@/views/Settings/SettingsOrgUsage.vue", () => ({ default: stub }));
 const { apiGet } = vi.hoisted(() => ({
   apiGet: vi.fn(async (path) => {
     if (path === "authors/orcid:0000-0002-7680-4721") return { id: "https://openalex.org/A5079349474" };
+    if (path === "clinical-trials/NCT01131676") return { id: "https://openalex.org/R12" };
     throw Object.assign(new Error("not found"), { response: { status: 404 } });
   }),
 }));
@@ -33,6 +34,7 @@ vi.mock("@/api", () => ({ api: { get: apiGet } }));
 
 const { routes, scrollBehavior, installGuards, setAppRouter } = await import("@/router/index.js");
 const { sanitizeRedirectPath } = await import("@/util");
+const { setFeatureFlagSource, CLINICAL_TRIALS_FLAG } = await import("@/featureFlags");
 
 function fakeStore({ userId = null, isAdmin = false, orgRole = null } = {}) {
   return {
@@ -174,6 +176,46 @@ describe("navigation guards on vue-router 5", () => {
 // re-spells the first URL (vue-router's encoding instead of the visitor's), so the
 // `redirect` value is decoded one level further than on master; the round trip
 // must still land on the same query, character for character.
+// Clinical trials stay hidden until launch (oxjob #3263): with the flag off every trial URL
+// is the 404 page at the URL asked for, with no lookup and no redirect that names the entity.
+describe("clinical trials behind their flag", () => {
+  let flagOn = false;
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    flagOn = false;
+    setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: flagOn }));
+    apiGet.mockClear();
+  });
+
+  it.each([
+    "/clinical-trials",
+    "/clinical-trials?filter=display_name.search:covid",
+    "/clinical-trials/R12",
+    "/clinical-trials/NCT01131676",
+    "/R12",
+  ])("flag off: %s is the 404 page, unredirected, with no lookup", async (url) => {
+    const r = await go(url);
+    expect(r.name).toBe("PageNotFound");
+    expect(r.path).toBe(url.split("?")[0]);
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+
+  it("flag on: search, record, shortcut and registry-number pages open", async () => {
+    flagOn = true;
+    expect((await go("/clinical-trials")).name).toBe("Serp");
+    expect((await go("/clinical-trials/R12")).params).toEqual({ entityType: "clinical-trials", entityId: "R12" });
+    expect((await go("/R12")).params).toEqual({ entityType: "clinical-trials", entityId: "R12" });
+    const r = await go("/clinical-trials/NCT01131676?tab=sites");
+    expect(r.params).toEqual({ entityType: "clinical-trials", entityId: "R12" });
+    expect(r.query).toEqual({ tab: "sites" });
+  });
+
+  it("other entities are untouched by the flag", async () => {
+    expect((await go("/W2146264128")).params).toEqual({ entityType: "works", entityId: "W2146264128" });
+    expect((await go("/works")).name).toBe("Serp");
+  });
+});
+
 describe("MCP login round trip through /login and the magic link", () => {
   const RETURN = "https://mcp.openalex.org/oauth/callback?state=a+b%2Bc&x=1&y=two words&z=%23frag&u=caf\u00e9&p=100%25";
   const cases = {

@@ -450,7 +450,7 @@ function trialLd(t, canonical) {
     ].filter(Boolean),
     phase: (t.phases || []).map((p) => plain(p.display_name)).filter(Boolean).join(', ') || undefined,
     status: TRIAL_STATUS_LD[statusSlug] ? `https://schema.org/${TRIAL_STATUS_LD[statusSlug]}` : undefined,
-    healthCondition: (t.conditions || []).slice(0, 20).map((c) => ({ '@type': 'MedicalCondition', name: plain(c) })),
+    healthCondition: (t.conditions || []).map(plain).filter(Boolean).slice(0, 20).map((name) => ({ '@type': 'MedicalCondition', name })),
     sponsor: sponsorName
       ? compact({ '@type': 'Organization', name: sponsorName, url: sponsor?.id ? ref(sponsor).url : undefined })
       : undefined,

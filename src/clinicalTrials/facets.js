@@ -5,8 +5,7 @@
 // schema changes, rerun scripts/gen-clinical-trials-fields.mjs: a new field gets a plain
 // facet, a dropped one disappears, and the unit test names any override left behind.
 import countryCodeLookup from 'country-code-lookup';
-import { CONTRACT_FIELDS, VIRTUAL_FIELDS } from './contractFields';
-import { CLINICAL_TRIALS_FLAG } from '@/featureFlags';
+import { CONTRACT_FIELDS, VIRTUAL_FIELDS, VOCABULARIES } from './contractFields';
 import * as openalexId from '@/openalexId';
 
 const TRIALS = 'clinical-trials';
@@ -83,7 +82,9 @@ export const FACET_OVERRIDES = {
     'status.id': {
         category: 'design', entityToSelect: 'trial-statuses',
         icon: 'mdi-progress-check', popular: ['filter', 'group_by'],
-        extractFn: (t) => t.status?.display_name ?? null,
+        // Null status: the registry's last known one, marked, as the list line and Details show it.
+        extractFn: (t) => t.status?.display_name
+            ?? (t.last_known_status?.display_name ? `${t.last_known_status.display_name} (last known)` : null),
     },
     'last_known_status.id': {
         category: 'design', entityToSelect: 'trial-statuses',
@@ -354,6 +355,22 @@ function derivedActions(field) {
     return actions;
 }
 
+// The column reader for a field with no reader of its own: country names for country
+// codes, the linked object (id and name) for an entity id, none for a lineage (ids with
+// no names), else the plain value.
+function defaultReader(path, override) {
+    if (/\.lineage$/.test(path)) return undefined;
+    if (override.isCountry) {
+        const read = pathReader(path);
+        return (t) => { const v = read(t); return countryItems(Array.isArray(v) ? v : [v]); };
+    }
+    if (/\.id$/.test(path) && override.entityToSelect && !override.entityToSelect.startsWith('trial-')) {
+        const read = pathReader(path.slice(0, -3));
+        return (t) => { const v = read(t); return (Array.isArray(v) ? v : [v]).filter((o) => o?.id); };
+    }
+    return pathReader(path);
+}
+
 // A plain reader for a contract path with no override: the value at the path, read
 // through lists, so `investigators[].countries` gives every investigator's countries.
 function pathReader(path) {
@@ -411,9 +428,11 @@ function buildTrialFacets() {
         if (!offered && !override) continue;
         const { popular, ...rest } = override || {};
         const actions = [...(rest.actions ?? derivedActions(field))];
-        const extractFn = rest.extractFn ?? (offered ? pathReader(field.path) : undefined);
+        const extractFn = rest.extractFn ?? (offered ? defaultReader(field.path, rest) : undefined);
         if (extractFn && !actions.includes('column')) actions.push('column');
         const category = rest.category ?? 'other';
+        // A trial vocabulary's values, searched locally when typing in its filter.
+        const localOptions = VOCABULARIES[rest.entityToSelect];
         out.push({
             key: facetKey(field.path),
             entityToFilter: TRIALS,
@@ -425,6 +444,7 @@ function buildTrialFacets() {
             actions,
             actionsPopular: (popular || []).filter((a) => actions.includes(a)),
             extractFn,
+            ...(localOptions ? { localOptions } : {}),
         });
     }
     for (const v of VIRTUAL_FIELDS) {
@@ -456,7 +476,7 @@ export function workTrialItems(work) {
         const number = list(link?.registration_numbers)[0];
         if (!number && !link?.id) continue;
         const key = link.id || number;
-        if (!byTrial.has(key)) byTrial.set(key, { id: link.id || null, number: number || link.id, types: [] });
+        if (!byTrial.has(key)) byTrial.set(key, { id: link.id || null, number: number || openalexId.toDisplayFormat(link.id, 'short') || link.id, types: [] });
         if (link.link_type && !byTrial.get(key).types.includes(link.link_type)) byTrial.get(key).types.push(link.link_type);
     }
     return [...byTrial.values()].map((t) => ({
@@ -467,7 +487,8 @@ export function workTrialItems(work) {
 
 /** The works filters and rows for a work's links to trials, behind the trials flag. */
 export function worksClinicalTrialFacetConfigs() {
-    const base = { entityToFilter: 'works', featureFlag: CLINICAL_TRIALS_FLAG, category: 'citation', actionsPopular: [] };
+    // linkedEntity: facetConfigs drops these while trials are hidden.
+    const base = { entityToFilter: 'works', linkedEntity: TRIALS, category: 'citation', actionsPopular: [] };
     return [
         {
             ...base, key: 'clinical_trials.id', displayName: 'clinical trial', type: 'selectEntity',

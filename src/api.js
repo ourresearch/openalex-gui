@@ -413,6 +413,16 @@ const api = (function () {
                 ))
         }
 
+        // A small fixed vocabulary the facet carries (clinical trial phases, statuses and
+        // intervention types, oxjob #3263): the API has no autocomplete for vocabularies,
+        // so search its values here, shaped like the country hits above.
+        if (facetConfig?.localOptions) {
+            const term = (searchString || "").trim().toLowerCase()
+            return facetConfig.localOptions
+                .filter(o => !term || o.display_name.toLowerCase().includes(term))
+                .map(o => createDisplayFilter(entityType, filterKey, o.id, false, o.display_name))
+        }
+
         const filterValueEntityId = facetConfig?.entityToSelect
 
         // edge autocomplete (oxjob #1529): filter-value lookups from the edge too, same row shape; null falls

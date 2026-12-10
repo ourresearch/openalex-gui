@@ -1,6 +1,6 @@
 // Clinical trials in the app (oxjob #3263): facets built from the schema contract, the
 // feature flag that hides the entity until launch, ids and record routes.
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { CONTRACT_FIELDS, VIRTUAL_FIELDS } from "@/clinicalTrials/contractFields";
 import {
     SEARCH_FACETS, FACET_OVERRIDES, clinicalTrialFacetConfigs, facetKey, workTrialItems, orgItem, investigatorItem,
@@ -54,6 +54,7 @@ const withFlag = (on) => setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: o
 afterEach(() => withFlag(false));
 
 describe("trial facets come from the schema contract", () => {
+    beforeEach(() => withFlag(true));
     const paths = new Set(CONTRACT_FIELDS.map((f) => f.path));
     const facets = clinicalTrialFacetConfigs();
 
@@ -116,7 +117,7 @@ describe("trial facets come from the schema contract", () => {
     it("rows read a record: phases, the raw sponsor, linked collaborators, countries", () => {
         const read = (key) => getFacetConfig(T, key).extractFn(trial);
         expect(read("phases.id")).toEqual(["Phase 2", "Phase 3"]);
-        expect(read("status.id")).toBe(null);
+        expect(read("status.id")).toBe("Recruiting (last known)"); // as the list line shows it
         expect(read("lead_sponsor.institution.id")).toEqual([{ id: null, display_name: "Some Hospital" }]);
         expect(read("collaborators.institution.id")).toEqual([{ id: "https://openalex.org/I1", display_name: "University One" }]);
         expect(read("interventions.type.id")).toEqual(["Drug"]);
@@ -141,6 +142,21 @@ describe("the clinical_trials flag hides trials until launch", () => {
         expect(getEntitiesForBrowser().map((c) => c.name)).not.toContain(T);
         expect(getFacetConfig("works", "clinical_trials.id")).toBeFalsy();
         expect(facetConfigs("works").some((c) => c.key.startsWith("clinical_trials"))).toBe(false);
+        expect(facetConfigs(T)).toEqual([]);
+        expect(facetConfigs().some((c) => c.entityToFilter === T || c.linkedEntity === T)).toBe(false);
+    });
+
+    it("blocked storage reads as flag off instead of throwing", () => {
+        setFeatureFlagSource(() => { throw new Error("store not ready"); });
+        const desc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+        Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("SecurityError"); } });
+        try {
+            expect(isEntityTypeVisible(T)).toBe(false);
+            expect(facetConfigs("works").length).toBeGreaterThan(0);
+        } finally {
+            if (desc) Object.defineProperty(globalThis, "localStorage", desc);
+            else delete globalThis.localStorage;
+        }
     });
 
     it("flag on: trials show, and works gain their trial filters and row", () => {
@@ -232,6 +248,15 @@ describe("the trial page's facts, timeline and eligibility line", async () => {
 });
 
 describe("trial vocabulary ids shorten like entity ids", () => {
+    it("phase, status and intervention-type filters carry their vocabulary for typed search", () => {
+        withFlag(true);
+        for (const key of ["phases.id", "status.id", "interventions.type.id"]) {
+            const opts = getFacetConfig(T, key)?.localOptions;
+            expect(opts?.length, key).toBeGreaterThan(2);
+            expect(opts.every((o) => o.id.startsWith("https://openalex.org/") && o.display_name), key).toBe(true);
+        }
+    });
+
     it("phase, status and intervention type filter values are short", () => {
         expect(openalexId.getShortId("https://openalex.org/trial-phases/phase-3")).toBe("phase-3");
         expect(openalexId.getShortId("https://openalex.org/trial-statuses/recruiting")).toBe("recruiting");

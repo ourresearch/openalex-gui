@@ -2,7 +2,8 @@
 // fields" dialog, the filter selector, and the column selector all read
 // facetsByCategory(); these assertions lock the curated taxonomy that makes the
 // duplicate / "Other"-dumping / no-Search-category complaints go away.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { setFeatureFlagSource, CLINICAL_TRIALS_FLAG } from "@/featureFlags";
 import { facetsByCategory } from "@/facetConfigUtils";
 import { facetConfigs } from "@/facetConfigs";
 import { ALL_ENTITY_TYPES } from "@/openalexId";
@@ -69,6 +70,9 @@ describe("facet picker categories (works)", () => {
 // builder can't silently regress to the 8-entity allowlist or re-introduce the
 // duplicate / dropped / mistyped facet bugs.
 describe("facet picker (all entities — #621)", () => {
+  // Clinical trials have facets only behind their flag until launch (oxjob #3263).
+  beforeAll(() => setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: true })));
+  afterAll(() => setFeatureFlagSource(null));
   it("ALL_ENTITY_TYPES covers the full 29 non-works + works vocabulary", () => {
     // 29 non-works entities + works = 30 browsable entity types (clinical trials: oxjob #3263).
     expect(ALL_ENTITY_TYPES).toContain("works");

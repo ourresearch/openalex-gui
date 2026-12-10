@@ -43,10 +43,11 @@ export function isFeatureFlagOn(name) {
     } catch {
         // store not ready yet: fall through to this browser's own list
     }
-    if (typeof localStorage === 'undefined') return false;
     try {
+        // Inside the try: reading `localStorage` itself throws where storage is blocked.
+        if (typeof localStorage === 'undefined') return false;
         return localFlags().includes(name);
     } catch {
-        return false; // storage blocked
+        return false;
     }
 }
