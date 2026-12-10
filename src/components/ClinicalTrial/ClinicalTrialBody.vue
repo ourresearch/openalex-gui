@@ -70,6 +70,7 @@
                   <router-link v-if="group.link" class="see-all" :to="group.link">View as search</router-link>
                 </div>
                 <div v-if="group.loading" class="pa-4"><v-progress-circular indeterminate size="20" width="2" /></div>
+                <div v-else-if="group.failed" class="px-4 pb-3 text-medium-emphasis text-body-2">Couldn't load these works.</div>
                 <template v-else>
                   <serp-results-list-item v-for="w in shownResults(group)" :key="w.id" :result="w" />
                   <div v-if="group.results.length > shownResults(group).length" class="px-4 pb-3">
@@ -79,9 +80,10 @@
                   </div>
                 </template>
               </div>
-              <div v-if="worksError" class="pa-5 text-medium-emphasis">
+              <div v-if="worksLoading && !workGroups.length" class="pa-4"><v-progress-circular indeterminate size="20" width="2" /></div>
+              <div v-if="worksError && !worksLoading" class="pa-5 text-medium-emphasis">
                 Couldn't load some of these works.
-                <v-btn variant="text" size="small" @click="loadWorks(trial.id)">Try again</v-btn>
+                <v-btn variant="text" size="small" @click="startLoadWorks(trial.id)">Try again</v-btn>
               </div>
               <div v-else-if="!workGroups.length && worksLoaded" class="pa-5 text-medium-emphasis">
                 OpenAlex has no works linked to this trial yet.
@@ -250,63 +252,63 @@ const metrics = computed(() => [
 ].filter((m) => m.value !== null && m.value !== undefined));
 
 // ---- linked works ----
-// The record lists its results, protocol and registration works by id. The works filter
-// clinical_trials.id matches every link type, so "Cited by" is what it finds beyond those
-// lists (empty until the works side ships at launch: the filter answers 400 before).
+// The record lists its results, protocol and registration works by id; "All linked works"
+// is the works filter clinical_trials.id, which matches every link type (it answers 400
+// until the works side ships at launch, and the group stays away until then).
 const WORK_LISTS = [
   { key: 'results', label: 'Results', field: 'results_works' },
   { key: 'protocol', label: 'Protocol', field: 'protocol_works' },
   { key: 'registration', label: 'Registry records', field: 'registration_works' },
 ];
-const LIST_FETCH = 50; // shortcut: the first 50 of each list; "View as search" shows them all
+const LIST_FETCH = 50; // shortcut: the first 50 of each list; "View as search" shows up to 100
 const shortWorkId = (id) => openalexId.toDisplayFormat(id, 'short');
-const NO_CITING = { count: 0, results: [] };
-const loaded = ref({});
-const loadedFor = ref(null); // the trial id whose works are in loaded/citing
+const NO_LINKED = { count: 0, results: [] };
+const loaded = ref({}); // group key -> works, or null when its fetch failed
+const linked = ref(NO_LINKED);
+const worksFor = ref(null); // the trial whose works are in loaded/linked
 const worksError = ref(false);
-const citing = ref(NO_CITING);
+const worksLoading = ref(false);
 // Each group shows its first 5 works until opened.
 const expanded = ref({});
 const shownResults = (group) => (expanded.value[group.key] ? group.results : group.results.slice(0, 5));
-const worksLoaded = computed(() => loadedFor.value === props.trial.id);
+const worksLoaded = computed(() => worksFor.value === props.trial.id);
 
 // cited_by_count counts each linked work once (results, protocol or citation; contract v1).
 const linkedWorksCount = computed(() => props.trial.cited_by_count
   ?? WORK_LISTS.reduce((n, g) => n + list(props.trial[g.field]).length, 0));
-const listedWorkIds = computed(() => new Set(WORK_LISTS.flatMap((g) => list(props.trial[g.field]).map(shortWorkId))));
 
 const workGroups = computed(() => {
   const groups = WORK_LISTS
     .filter((g) => list(props.trial[g.field]).length)
     .map((g) => {
       const ids = list(props.trial[g.field]);
+      const results = worksLoaded.value ? loaded.value[g.key] : undefined;
       return {
         key: g.key,
         label: g.label,
         count: ids.length,
-        results: worksLoaded.value ? loaded.value[g.key] || [] : [],
-        loading: !worksLoaded.value && !worksError.value,
+        results: results || [],
+        loading: !worksLoaded.value && worksLoading.value,
+        failed: worksLoaded.value && results === null,
         // The API takes up to 100 OR'd values.
         link: ids.length <= 100
           ? { name: 'Serp', params: { entityType: 'works' }, query: { filter: `ids.openalex:${ids.map(shortWorkId).join('|')}`, include_xpac: 'true' } }
           : null,
       };
     });
-  if (worksLoaded.value && citing.value.count) {
+  if (worksLoaded.value && linked.value.count) {
     groups.push({
-      key: 'citing', label: 'Cited by', count: citing.value.count, results: citing.value.results,
-      loading: false, link: filters.entityWorksLink(props.trial.id),
+      key: 'linked', label: 'All linked works', count: linked.value.count, results: linked.value.results,
+      loading: false, failed: false, link: filters.entityWorksLink(props.trial.id),
     });
   }
   return groups;
 });
 
-async function loadWorks(trialId) {
-  loadedFor.value = null;
-  worksError.value = false;
+async function fetchWorks(trial) {
   let failed = false;
   const fetchList = async (g) => {
-    const ids = list(props.trial[g.field]).slice(0, LIST_FETCH).map(shortWorkId);
+    const ids = list(trial[g.field]).slice(0, LIST_FETCH).map(shortWorkId);
     if (!ids.length) return [g.key, []];
     try {
       const resp = await api.getResultsList(`${worksByIdsUrl(urlBase.api, ids)}&sort=publication_date:desc`);
@@ -314,46 +316,61 @@ async function loadWorks(trialId) {
     } catch (e) {
       console.warn('[clinical trial] works list', g.key, e);
       failed = true;
-      return [g.key, []];
+      return [g.key, null];
     }
   };
-  const fetchCiting = async () => {
+  const fetchLinked = async () => {
     try {
-      const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trialId)}&include_xpac=true&per-page=50&sort=cited_by_count:desc`);
-      const others = (resp?.results || []).filter((w) => !listedWorkIds.value.has(shortWorkId(w.id)));
-      // shortcut: assumes every listed work is among the filter's matches.
-      const count = Math.max(0, (resp?.meta?.count || 0) - listedWorkIds.value.size);
-      return { count: Math.max(count, others.length), results: others.slice(0, 10) };
+      const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trial.id)}&include_xpac=true&per-page=10&sort=cited_by_count:desc`);
+      return { count: resp?.meta?.count || 0, results: resp?.results || [] };
     } catch (e) {
-      // Before launch the works filter isn't served (400): no "Cited by" group.
-      if (e?.response?.status !== 400) failed = true;
-      return NO_CITING;
+      if (e?.response?.status !== 400) failed = true; // 400: not served before launch
+      return NO_LINKED;
     }
   };
-  const [lists, cites] = await Promise.all([Promise.all(WORK_LISTS.map(fetchList)), fetchCiting()]);
-  if (props.trial.id !== trialId) return; // the page moved on to another trial
-  loaded.value = Object.fromEntries(lists);
-  citing.value = cites;
-  worksError.value = failed;
-  // A failed fetch isn't remembered as loaded: the next visit to the tab tries again.
-  if (!failed) loadedFor.value = trialId;
+  const [lists, all] = await Promise.all([Promise.all(WORK_LISTS.map(fetchList)), fetchLinked()]);
+  return { lists: Object.fromEntries(lists), linked: all, failed };
+}
+
+// One load at a time per trial, from the tab or the Try again button; a load for a trial
+// the page has left is dropped (generation).
+let generation = 0;
+let loadingFor = null;
+function startLoadWorks(trialId) {
+  if (!trialId || loadingFor === trialId) return;
+  loadingFor = trialId;
+  const gen = ++generation;
+  worksLoading.value = true;
+  fetchWorks(props.trial).then((got) => {
+    if (gen !== generation || props.trial.id !== trialId) return;
+    loaded.value = got.lists;
+    linked.value = got.linked;
+    worksError.value = got.failed;
+    worksFor.value = trialId;
+  }).finally(() => {
+    if (gen !== generation) return;
+    loadingFor = null;
+    worksLoading.value = false;
+  });
 }
 
 // A new trial in the same page: forget the last one's works and open state.
 watch(() => props.trial?.id, () => {
+  generation++;
+  loadingFor = null;
+  worksLoading.value = false;
   loaded.value = {};
-  citing.value = NO_CITING;
+  linked.value = NO_LINKED;
   expanded.value = {};
   sitesShown.value = 200;
-  loadedFor.value = null;
+  worksFor.value = null;
   worksError.value = false;
 });
 
-let loadingFor = null;
+// Load on opening the Works tab; a load that failed tries again on the next opening.
 watch(() => [tab.value, props.trial?.id], ([t, id]) => {
-  if (t !== 'works' || !id || loadedFor.value === id || loadingFor === id) return;
-  loadingFor = id;
-  loadWorks(id).finally(() => { if (loadingFor === id) loadingFor = null; });
+  if (t !== 'works' || !id || (worksFor.value === id && !worksError.value)) return;
+  startLoadWorks(id);
 }, { immediate: true });
 
 // A tab this trial doesn't have (a ?tab=sites link to a trial with no sites) shows Details.

@@ -360,17 +360,22 @@ function derivedActions(field) {
 }
 
 // The column reader for a field with no reader of its own: country names for country
-// codes, the linked object (id and name) for an entity id, none for a lineage (ids with
-// no names), else the plain value.
+// codes, the names of a vocabulary's values, the linked object (id and name) for an
+// entity id, none for a lineage or an id with nothing to link, else the plain value.
 function defaultReader(path, override) {
     if (/\.lineage$/.test(path)) return undefined;
     if (override.isCountry) {
         const read = pathReader(path);
         return (t) => { const v = read(t); return countryItems(Array.isArray(v) ? v : [v]); };
     }
-    if (/\.id$/.test(path) && override.entityToSelect && !override.entityToSelect.startsWith('trial-')) {
+    if (/\.id$/.test(path)) {
+        // An id with no entity to show (no entityToSelect) makes no column.
+        if (!override.entityToSelect) return undefined;
         const read = pathReader(path.slice(0, -3));
-        return (t) => { const v = read(t); return (Array.isArray(v) ? v : [v]).filter((o) => o?.id); };
+        const objects = (t) => { const v = read(t); return (Array.isArray(v) ? v : [v]).filter((o) => o?.id); };
+        // A trial vocabulary (phase, status, intervention type): its names; else the linked objects.
+        if (VOCABULARIES[override.entityToSelect]) return (t) => objects(t).map((o) => o.display_name).filter(Boolean);
+        return objects;
     }
     return pathReader(path);
 }

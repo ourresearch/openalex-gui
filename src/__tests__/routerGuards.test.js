@@ -2,7 +2,7 @@
 // in navigation guards. The guards now return their result; this runs each one
 // through a real vue-router 5 router (memory history) to show the outcome is the
 // same as before.
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "fs";
 import path from "path";
 import { createRouter, createMemoryHistory } from "vue-router";
@@ -185,6 +185,10 @@ describe("clinical trials behind their flag", () => {
     flagOn = false;
     setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: flagOn }));
     apiGet.mockClear();
+  });
+  afterAll(() => {
+    setFeatureFlagSource(null);
+    vi.restoreAllMocks();
   });
 
   it.each([

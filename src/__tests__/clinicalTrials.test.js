@@ -118,6 +118,11 @@ describe("trial facets come from the schema contract", () => {
         const read = (key) => getFacetConfig(T, key).extractFn(trial);
         expect(read("phases.id")).toEqual(["Phase 2", "Phase 3"]);
         expect(read("status.id")).toBe("Recruiting (last known)"); // as the list line shows it
+        // Vocabulary ids read as names, never raw URLs.
+        for (const c of clinicalTrialFacetConfigs().filter((c) => c.localOptions && c.extractFn)) {
+            const v = c.extractFn(trial);
+            for (const x of Array.isArray(v) ? v : [v]) expect(String(x ?? ""), c.key).not.toMatch(/^https?:/);
+        }
         expect(read("lead_sponsor.institution.id")).toEqual([{ id: null, display_name: "Some Hospital" }]);
         expect(read("collaborators.institution.id")).toEqual([{ id: "https://openalex.org/I1", display_name: "University One" }]);
         expect(read("interventions.type.id")).toEqual(["Drug"]);
