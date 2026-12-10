@@ -1,0 +1,177 @@
+// Clinical trials in the app (oxjob #3263): facets built from the schema contract, the
+// feature flag that hides the entity until launch, ids and record routes.
+import { describe, it, expect, afterEach } from "vitest";
+import { CONTRACT_FIELDS } from "@/clinicalTrials/contractFields";
+import {
+    FACET_OVERRIDES, clinicalTrialFacetConfigs, facetKey, workTrialItems, orgItem, investigatorItem,
+} from "@/clinicalTrials/facets";
+import { facetConfigs, facetCategories } from "@/facetConfigs";
+import { getFacetConfig } from "@/facetConfigUtils";
+import { getEntityConfig, getEntitiesForBrowser, hasSerpPage, isEntityTypeVisible } from "@/entityConfigs";
+import { setFeatureFlagSource, CLINICAL_TRIALS_FLAG } from "@/featureFlags";
+import * as openalexId from "@/openalexId";
+import {
+    RECORD_TYPE_NAMES, parseRecordPath, canonicalRecordId, pathFromApiId, isUnderRecordPrefix,
+} from "@/ssr/recordRoutes";
+
+const T = "clinical-trials";
+
+// A made-up trial in the contract's shape (the golden files are #3244's, outside this repo).
+const trial = {
+    id: "https://openalex.org/R123",
+    registration_number: "NCT00000001",
+    display_name: "A trial of something",
+    scientific_title: "A randomised trial of something against nothing",
+    acronym: "SOMETHING",
+    study_designs: [{ id: "https://openalex.org/study-designs/randomized-controlled-trial", display_name: "Randomized Controlled Trial" }],
+    phases: [{ id: "https://openalex.org/trial-phases/phase-2", display_name: "Phase 2" },
+        { id: "https://openalex.org/trial-phases/phase-3", display_name: "Phase 3" }],
+    status: null,
+    last_known_status: { id: "https://openalex.org/trial-statuses/recruiting", display_name: "Recruiting" },
+    start_year: 2020,
+    enrollment: 120,
+    conditions: ["Asthma"],
+    interventions: [{ display_name: "Drug A", type: { id: "https://openalex.org/intervention-types/drug", display_name: "Drug" }, other_names: [] },
+        { display_name: "Placebo", type: { id: "https://openalex.org/intervention-types/drug", display_name: "Drug" }, other_names: [] }],
+    lead_sponsor: { institution: { id: null, display_name: "Some Hospital", type: null }, raw_institution_name: "Some Hospital" },
+    collaborators: [{ institution: { id: "https://openalex.org/I1", display_name: "University One" }, raw_institution_name: "Univ. One" }],
+    investigators: [{
+        author: { id: null, display_name: "Ann Example" }, raw_author_name: "Ann Example, MD",
+        contributor_roles: [{ id: "https://openalex.org/contributor-roles/principal-investigator", display_name: "Principal investigator" }],
+        institutions: [], countries: [], raw_affiliation_strings: [], affiliations: [],
+    }],
+    countries: ["GB", "US"],
+    sites: [{ institution: { id: null, display_name: "Site A", country_code: "GB" }, raw_institution_name: "Site A", city: "Oxford", country_code: "GB" }],
+    mesh: [{ descriptor_ui: "D001249", descriptor_name: "Asthma" }],
+    registrations: [{ id: "nct:NCT00000001", registration_number: "NCT00000001" }],
+    results_works: ["https://openalex.org/W1"],
+    funders: [], awards: [],
+};
+
+const withFlag = (on) => setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: on }));
+afterEach(() => withFlag(false));
+
+describe("trial facets come from the schema contract", () => {
+    const paths = new Set(CONTRACT_FIELDS.map((f) => f.path));
+    const facets = clinicalTrialFacetConfigs();
+
+    it("every override names a field the contract still has", () => {
+        const orphans = Object.keys(FACET_OVERRIDES).filter((p) => !paths.has(p));
+        expect(orphans, "overrides whose field left the contract: rerun the generator and drop them").toEqual([]);
+    });
+
+    it("every field the API can filter, sort or group by has a facet (or is skipped on purpose)", () => {
+        const keys = new Set(facetConfigs(T).map((c) => c.key));
+        for (const f of CONTRACT_FIELDS) {
+            if (!(f.filter || f.sort || f.group_by) || f.fills === "later") continue;
+            if (FACET_OVERRIDES[f.path]?.skip || f.path === "ids.<registry>") continue;
+            expect(keys.has(facetKey(f.path)), `no facet for ${f.path}`).toBe(true);
+        }
+        expect(keys.has("ids.nct")).toBe(true);
+        expect(keys.has("cited_by_count")).toBe(true); // injected for every entity
+        expect(keys.has("works_count")).toBe(false); // trials have no works_count
+    });
+
+    it("facets have a label, a known category and unique keys", () => {
+        const categories = new Set(facetCategories[T]);
+        const seen = new Set();
+        for (const c of facetConfigs(T)) {
+            expect(c.displayName, c.key).toBeTruthy();
+            expect(categories.has(c.category), `${c.key}: category ${c.category}`).toBe(true);
+            expect(seen.has(c.key), `duplicate ${c.key}`).toBe(false);
+            seen.add(c.key);
+        }
+        expect(facets.length).toBeGreaterThan(50);
+    });
+
+    it("page rows, group-bys and columns all have facets that can do the job", () => {
+        const cfg = getEntityConfig(T);
+        for (const key of cfg.rowsToShowOnEntityPage.filter(Boolean)) {
+            expect(getFacetConfig(T, key)?.extractFn, `row ${key}`).toBeTypeOf("function");
+        }
+        for (const key of cfg.groupByDefaults) {
+            expect(getFacetConfig(T, key)?.actions, `group_by ${key}`).toContain("group_by");
+        }
+        for (const key of cfg.defaultColumns) {
+            expect(getFacetConfig(T, key)?.extractFn, `column ${key}`).toBeTypeOf("function");
+        }
+    });
+
+    it("rows read a record: phases, the raw sponsor, linked collaborators, countries", () => {
+        const read = (key) => getFacetConfig(T, key).extractFn(trial);
+        expect(read("phases.id")).toEqual(["Phase 2", "Phase 3"]);
+        expect(read("status.id")).toBe(null);
+        expect(read("lead_sponsor.institution.id")).toEqual([{ id: null, display_name: "Some Hospital" }]);
+        expect(read("collaborators.institution.id")).toEqual([{ id: "https://openalex.org/I1", display_name: "University One" }]);
+        expect(read("interventions.type.id")).toEqual(["Drug"]);
+        expect(read("countries").map((c) => c.id)).toEqual(["https://openalex.org/countries/GB", "https://openalex.org/countries/US"]);
+        expect(read("start_year")).toBe(2020);
+        expect(read("ids.nct")).toBe(null);
+        for (const c of facetConfigs(T)) if (c.extractFn) expect(() => c.extractFn({}), c.key).not.toThrow();
+    });
+
+    it("an unmatched organization or investigator keeps the printed name", () => {
+        expect(orgItem({ institution: { id: null, display_name: "x" }, raw_institution_name: "Printed" }))
+            .toEqual({ id: null, display_name: "Printed" });
+        expect(investigatorItem(trial.investigators[0])).toMatchObject({ id: null, display_name: "Ann Example, MD" });
+    });
+});
+
+describe("the clinical_trials flag hides trials until launch", () => {
+    it("flag off: no trials in the entity lists, the type menu or the works filters", () => {
+        withFlag(false);
+        expect(isEntityTypeVisible(T)).toBe(false);
+        expect(hasSerpPage(getEntityConfig(T))).toBe(false);
+        expect(getEntitiesForBrowser().map((c) => c.name)).not.toContain(T);
+        expect(getFacetConfig("works", "clinical_trials.id")).toBeFalsy();
+        expect(facetConfigs("works").some((c) => c.key.startsWith("clinical_trials"))).toBe(false);
+    });
+
+    it("flag on: trials show, and works gain their trial filters and row", () => {
+        withFlag(true);
+        expect(isEntityTypeVisible(T)).toBe(true);
+        expect(hasSerpPage(getEntityConfig(T))).toBe(true);
+        expect(getEntitiesForBrowser().map((c) => c.name)).toContain(T);
+        expect(getFacetConfig("works", "clinical_trials.id")?.extractFn).toBeTypeOf("function");
+    });
+
+    it("launched entities are never hidden by a flag", () => {
+        withFlag(false);
+        expect(isEntityTypeVisible("works")).toBe(true);
+        expect(hasSerpPage(getEntityConfig("awards"))).toBe(true);
+    });
+});
+
+describe("a work's links to trials", () => {
+    it("one item per trial with its link types; unheld trials stay text", () => {
+        const items = workTrialItems({ clinical_trials: [
+            { id: "https://openalex.org/R1", registration_number: "NCT01131676", link_type: "results" },
+            { id: "https://openalex.org/R1", registration_number: "NCT01131676", link_type: "citation" },
+            { id: null, registration_number: "ACTRN12620000445976", link_type: "citation" },
+        ] });
+        expect(items).toEqual([
+            { id: "https://openalex.org/R1", display_name: "NCT01131676 (results, citation)" },
+            { id: null, display_name: "ACTRN12620000445976 (citation)" },
+        ]);
+        expect(workTrialItems({})).toEqual([]);
+    });
+});
+
+describe("R ids and record routes", () => {
+    it("parses R ids as clinical trials", () => {
+        expect(openalexId.parseId("https://openalex.org/R1000000002")).toMatchObject({
+            entityType: T, shortId: "r1000000002", isNative: true,
+        });
+        expect(openalexId.getEntityType("R5")).toBe(T);
+    });
+
+    it("trial pages stay client-rendered until launch, but links canonicalize", () => {
+        expect(RECORD_TYPE_NAMES).not.toContain(T);
+        expect(parseRecordPath("/clinical-trials/R1")).toBe(null);
+        expect(parseRecordPath("/R1")).toBe(null);
+        expect(isUnderRecordPrefix("/R1")).toBe(false);
+        expect(isUnderRecordPrefix("/clinical-trials/R1")).toBe(false);
+        expect(canonicalRecordId(T, "r1000000002")).toBe("R1000000002");
+        expect(pathFromApiId("https://openalex.org/R1000000002")).toBe("/clinical-trials/R1000000002");
+    });
+});

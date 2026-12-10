@@ -28,6 +28,7 @@ const NATIVE_PREFIX_TO_ENTITY = {
     c: 'concepts',
     t: 'topics',
     g: 'awards',
+    r: 'clinical-trials', // oxjob #3263
 };
 
 /**
@@ -51,6 +52,7 @@ const ALL_ENTITY_TYPES = [
     'concepts',
     'topics',
     'awards',
+    'clinical-trials',
     // External entities (no single-letter prefix)
     'keywords',
     'subfields',

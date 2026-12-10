@@ -61,7 +61,7 @@ import { ref, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 
-import { getEntityConfig, getEntityConfigs } from '../entityConfigs';
+import { getEntityConfig, getEntityConfigs, hasSerpPage } from '../entityConfigs';
 import { url } from '@/url';
 
 defineOptions({ name: 'EntityTypeSelector' });
@@ -91,7 +91,8 @@ const entityType = computed({
 });
 
 const entityTypeOptions = computed(() => {
-  return getEntityConfigs().filter(c => c.hasSerp);
+  // A flagged entity (clinical trials before launch, oxjob #3263) only with its flag on.
+  return getEntityConfigs().filter(hasSerpPage);
 });
 
 const entityTypeConfig = computed(() => {

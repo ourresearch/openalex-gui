@@ -20,6 +20,7 @@ const NATIVE_PREFIX = {
     concepts: 'C',
     topics: 'T',
     awards: 'G',
+    'clinical-trials': 'R',
 };
 const PREFIX_TO_TYPE = Object.fromEntries(Object.entries(NATIVE_PREFIX).map(([t, p]) => [p, t]));
 
@@ -40,6 +41,11 @@ export const RECORD_TYPES = {
     concepts: { filterKey: 'concepts.id' },
     topics: { filterKey: 'primary_topic.id' },
     awards: { filterKey: 'awards.id' },
+    // oxjob #3263: hidden until launch, so client-rendered only: the API answers trials
+    // only to admin keys before then, and the pages sit behind a feature flag. A hidden
+    // type is out of RECORD_TYPE_NAMES (no SSR route rule) and the server middleware's
+    // parseRecordPath; links still canonicalize. Launch: delete `hidden: true`.
+    'clinical-trials': { filterKey: 'clinical_trials.id', hidden: true },
     keywords: { idRe: SLUG, filterKey: 'keywords.id' },
     subfields: { idRe: DIGITS, filterKey: 'primary_topic.subfield.id' },
     fields: { idRe: DIGITS, filterKey: 'primary_topic.field.id' },
@@ -66,7 +72,7 @@ for (const [type, prefix] of Object.entries(NATIVE_PREFIX)) {
     RECORD_TYPES[type].upper = true;
 }
 
-export const RECORD_TYPE_NAMES = Object.keys(RECORD_TYPES);
+export const RECORD_TYPE_NAMES = Object.keys(RECORD_TYPES).filter((t) => !RECORD_TYPES[t].hidden);
 
 // Record types the API renamed: old path prefix -> today's type. /relationships/volume
 // parses as a link-types record, so its page 301s to /link-types/volume (oxjob #2481,
@@ -75,7 +81,7 @@ export const RENAMED_RECORD_TYPES = { relationships: 'link-types' };
 
 const MAX_ID_LENGTH = 80;
 const LONG_FORM = /^\/([a-z-]+)\/([^/]+)\/?$/;
-const SHORT_FORM = /^\/([waspfictg])(\d{1,15})\/?$/i;
+const SHORT_FORM = /^\/([waspfictgr])(\d{1,15})\/?$/i;
 
 // The id as the API writes it (W123, US, Q15, machine-learning).
 function canonicalId(type, id) {
@@ -88,7 +94,7 @@ function canonicalId(type, id) {
  *   /works/W123, /works/w123, /W123, /keywords/machine-learning, /countries/us
  * -> { type, id, apiPath: 'works/W123', canonicalPath: '/works/W123', isShortForm }
  */
-export function parseRecordPath(pathname) {
+export function parseRecordPath(pathname, { includeHidden = false } = {}) {
     if (typeof pathname !== 'string' || pathname.length > 200) return null;
     let type, rawId, isShortForm = false;
     const short = SHORT_FORM.exec(pathname);
@@ -104,7 +110,8 @@ export function parseRecordPath(pathname) {
         rawId = long[2];
     }
     const cfg = Object.prototype.hasOwnProperty.call(RECORD_TYPES, type) ? RECORD_TYPES[type] : null;
-    if (!cfg || rawId.length > MAX_ID_LENGTH || !cfg.idRe.test(rawId)) return null;
+    if (!cfg || (cfg.hidden && !includeHidden)) return null;
+    if (rawId.length > MAX_ID_LENGTH || !cfg.idRe.test(rawId)) return null;
     const id = canonicalId(type, rawId);
     return {
         type,
@@ -121,14 +128,15 @@ export function parseRecordPath(pathname) {
  * Ids that aren't record ids come back unchanged.
  */
 export function canonicalRecordId(type, shortId) {
-    return parseRecordPath(`/${type}/${shortId}`)?.id ?? shortId;
+    return parseRecordPath(`/${type}/${shortId}`, { includeHidden: true })?.id ?? shortId;
 }
 
 /** True for paths under a record type's prefix (/works/..., /W123) that parseRecordPath rejected. */
 export function isUnderRecordPrefix(pathname) {
-    if (SHORT_FORM.test(pathname)) return true;
+    const short = SHORT_FORM.exec(pathname || '');
+    if (short) return !RECORD_TYPES[PREFIX_TO_TYPE[short[1].toUpperCase()]].hidden;
     const first = (pathname || '').split('/')[1];
-    const known = Object.prototype.hasOwnProperty.call(RECORD_TYPES, first)
+    const known = (Object.prototype.hasOwnProperty.call(RECORD_TYPES, first) && !RECORD_TYPES[first].hidden)
         || Object.prototype.hasOwnProperty.call(RENAMED_RECORD_TYPES, first);
     return known && pathname.length > first.length + 2;
 }
@@ -142,9 +150,9 @@ export function isUnderRecordPrefix(pathname) {
 export function pathFromApiId(apiId) {
     if (typeof apiId !== 'string') return null;
     const rest = apiId.replace(/^https?:\/\/openalex\.org\//i, '');
-    const native = /^([WASPFICTG])(\d{1,15})$/.exec(rest);
+    const native = /^([WASPFICTGR])(\d{1,15})$/.exec(rest);
     if (native) return `/${PREFIX_TO_TYPE[native[1]]}/${rest}`;
-    const parsed = parseRecordPath('/' + rest);
+    const parsed = parseRecordPath('/' + rest, { includeHidden: true });
     // The id as the API wrote it, under today's type name (a renamed type's old ids too).
     return parsed && !parsed.isShortForm ? `/${parsed.type}/${rest.slice(rest.indexOf('/') + 1)}` : null;
 }

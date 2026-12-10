@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 
 import store from '@/store';
 import { hasBrowser, isHydrating } from '@/utils/env';
-import {getEntityConfigs} from "@/entityConfigs";
+import {getEntityConfigs, getEntityConfig, isEntityTypeVisible} from "@/entityConfigs";
 import * as openalexId from "@/openalexId";
 import {url} from "@/url";
 import {shouldAwaitLiveUser} from "@/store/userBoot";
@@ -93,7 +93,10 @@ const AdminCollections = () => import('@/views/Admin/AdminCollections.vue');
 // TOOD Check if these are equal
 //const entityNames = Object.keys(getConfigs()).join("|");
 const entityNames = getEntityConfigs()
-    .filter(c => c.hasSerp !== false) // Exclude entities without SERP pages (like locations)
+    // Exclude entities without SERP pages (like locations). An entity behind a feature
+    // flag (clinical trials, oxjob #3263) is routed, and the guard below 404s it while
+    // the flag is off.
+    .filter(c => c.hasSerp !== false || c.featureFlag)
     .map(c => c.name)
     .join("|")
 
@@ -175,7 +178,7 @@ export const routes = [
         // entityType is set in the global guard below (#1689: see entityRouteFixup).
     },
     {
-        path: `/:entityId([waspfictg]\\d+)`,
+        path: `/:entityId([waspfictgr]\\d+)`,
         name: 'EntityPageShortcut',
         redirect: to => {
             const entityType = openalexId.getEntityType(to.params.entityId)
@@ -820,10 +823,16 @@ const entityRouteFixup = function (to) {
 // up once and go to its OpenAlex id, as the API's own id would. Unknown id or a failed
 // lookup: carry on, and the page shows its usual not-found state.
 const EXTERNAL_ID = /^[a-z][a-z_]*:./i;
+// Registry numbers that carry their registry's prefix resolve bare on /clinical-trials
+// (NCT01131676, ISRCTN50189673; oxjob #3263); bare digits never do.
+const BARE_TRIAL_NUMBER = /^(NCT\d{8}|ISRCTN\d+|ChiCTR[\w-]+|ACTRN\d+|DRKS\d+)$/i;
 const externalIdRedirect = async function (to) {
     if (isServerRender || to.name !== 'EntityPage') return null;
     const { entityType, entityId } = to.params;
-    if (typeof entityId !== 'string' || !EXTERNAL_ID.test(entityId)) return null;
+    if (typeof entityId !== 'string') return null;
+    const isExternal = EXTERNAL_ID.test(entityId)
+        || (entityType === 'clinical-trials' && BARE_TRIAL_NUMBER.test(entityId));
+    if (!isExternal) return null;
     try {
         const { api } = await import('@/api');
         const record = await api.get(`${entityType}/${entityId}`);
@@ -839,6 +848,26 @@ const externalIdRedirect = async function (to) {
     } catch (e) {
         return null;
     }
+}
+
+// The entity type of a search or record page whose entity is still behind its feature
+// flag (hasSerp false), or null.
+export function flaggedEntityTypeForRoute(to) {
+    if (!['Serp', 'EntityPage', 'EntityPageShortcut'].includes(to.name)) return null;
+    let type = to.params?.entityType;
+    if (!type && to.params?.entityId) type = openalexId.getEntityType(to.params.entityId);
+    const config = type ? getEntityConfig(type) : null;
+    return config?.featureFlag && config.hasSerp === false ? config.name : null;
+}
+
+// The 404 page at the URL the visitor asked for.
+function notFoundAt(to) {
+    return {
+        name: 'PageNotFound',
+        params: { pathMatch: to.path.replace(/^\//, '').split('/') },
+        query: to.query,
+        hash: to.hash,
+    };
 }
 
 export function installGuards(router, store) {
@@ -897,6 +926,15 @@ router.beforeEach(async (to) => {
 
     const filterSearchRedirect = redirectFilterSearchToTopLevel(to);
     if (filterSearchRedirect) return filterSearchRedirect;
+
+    // An entity behind a feature flag (clinical trials before launch, oxjob #3263): its
+    // search and record pages are a 404 unless the flag is on. Flags come with /users/me,
+    // so a signed-in visitor's live fetch is awaited first.
+    const flaggedType = flaggedEntityTypeForRoute(to);
+    if (flaggedType) {
+        if (liveUserBoot) await liveUserBoot;
+        if (!isEntityTypeVisible(flaggedType)) return notFoundAt(to);
+    }
 
 
     // Enforce authentication for protected routes

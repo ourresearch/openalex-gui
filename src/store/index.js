@@ -1,4 +1,5 @@
 import { createStore } from 'vuex';
+import { setFeatureFlagSource } from '@/featureFlags';
 import axios from 'axios';
 import user from "@/store/user.store";
 import selection from "@/store/selection.store";
@@ -478,3 +479,5 @@ const store = new Proxy({}, {
     },
 });
 export default store;
+// Feature flags read outside components (featureFlags.js) come from this store.
+setFeatureFlagSource(() => store.getters.featureFlags);

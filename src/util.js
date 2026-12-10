@@ -42,6 +42,7 @@ const entityTypesDict = {
     "a": "authors",
     "c": "concepts",
     "g": "awards",
+    "r": "clinical-trials",
 };
 
 /**

@@ -1,0 +1,34 @@
+// Feature flags read outside a component: an account's flags (users-api, Admin ->
+// Experimental) or this browser's localStorage `localFeatureFlags`, the offline fallback
+// AdminExperimental writes. The store merges both when it loads a user; reading
+// localStorage here too keeps a signed-out browser with a local flag consistent.
+//
+// This module imports nothing from the app: entityConfigs and facetConfigs read it, and
+// importing the store here would close an import cycle through SearchBox. The store
+// registers its getter instead (setFeatureFlagSource in store/index.js).
+
+// Clinical trials (oxjob #3263): the entity's pages, search and work-page links stay
+// hidden until launch; this flag shows them.
+export const CLINICAL_TRIALS_FLAG = 'clinical_trials';
+
+let flagSource = null;
+
+/** The store calls this once with a function returning its featureFlags getter. */
+export function setFeatureFlagSource(fn) {
+    flagSource = fn;
+}
+
+export function isFeatureFlagOn(name) {
+    if (!name) return false;
+    try {
+        if (flagSource?.()?.[name]) return true;
+    } catch {
+        // store not ready yet: fall through to this browser's own list
+    }
+    if (typeof localStorage === 'undefined') return false;
+    try {
+        return JSON.parse(localStorage.getItem('localFeatureFlags') || '[]').includes(name);
+    } catch {
+        return false;
+    }
+}

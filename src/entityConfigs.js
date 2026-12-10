@@ -7,6 +7,7 @@ import countryCodeLookup from "country-code-lookup";
 import * as openalexId from "@/openalexId";
 import {getEntityIdentity, onCatalogUpdated} from "@/metaCatalog";
 import {canonicalRecordId} from "@/ssr/recordRoutes";
+import {isFeatureFlagOn} from "@/featureFlags";
 
 // Entity identity labels (displayName, displayNameSingular) derive from the
 // server /meta catalog — see the merge below the literal (oxjob #424). An
@@ -38,6 +39,8 @@ const entityConfigs = reactive({
             "publication_year",
             "type",
             "study_designs.id",
+            // oxjob #3263: the trials the work reports or names (behind the trials flag).
+            "clinical_trials.id",
             "abstract",
             "primary_location.source.id",
             "parent_works.id",   // oxjob #2065: the works this work is part of (a chapter's book)
@@ -143,6 +146,78 @@ const entityConfigs = reactive({
             "funder.id",
             "primary_topic.id",
             "funding_type",
+        ],
+    },
+    // oxjob #3263: clinical trials, a native entity (R ids) that rhymes with works and awards.
+    // Hidden until launch: hasSerp false, and the `clinical_trials` feature flag shows the
+    // pages, search and work-page links (isEntityTypeVisible). Facets come from the schema
+    // contract (src/clinicalTrials/facets.js).
+    "clinical-trials": {
+        icon: "mdi-clipboard-pulse-outline",
+        name: "clinical-trials",
+        entityType: "clinical-trials",
+        nameSingular: "clinical trial",
+        // authored: the /meta catalog has no trials before launch
+        displayName: "clinical trials",
+        displayNameSingular: "clinical trial",
+        featureFlag: "clinical_trials",
+        exportMode: "client",
+        exportColumns: [
+            { key: "id", label: "ID" },
+            { key: "registration_number", label: "Registration number" },
+            { key: "display_name", label: "Title" },
+            { key: "acronym", label: "Acronym" },
+            { key: "start_date", label: "Start date" },
+            { key: "completion_date", label: "Completion date" },
+            { key: "enrollment", label: "Enrollment" },
+            { key: "sites_count", label: "Sites" },
+            { key: "results_works_count", label: "Results works" },
+            { key: "cited_by_count", label: "Cited by count" },
+        ],
+        category: "research-output",
+        descr: "Clinical trials: who runs them, where, and the papers that report them",
+        placeholder: "Search clinical trials",
+        // The works filter for a trial's linked works (any link type).
+        filterKey: "clinical_trials.id",
+        hintVerb: "in",
+        color: "teal",
+        hasAutocomplete: true,
+        isNative: true,
+        hasSerp: false,
+        defaultSort: "cited_by_count",
+        rowsToShowOnEntityPage: [
+            "scientific_title",
+            "acronym",
+            null,
+            "conditions",
+            "interventions",
+            "mesh.descriptor_ui",
+            "primary_outcomes",
+            "secondary_outcomes",
+            null,
+            "lead_sponsor.institution.id",
+            "collaborators.institution.id",
+            "funders.id",
+            "awards.id",
+            null,
+            "countries",
+        ],
+        // The trial page has its own sidebar (ClinicalTrialBody.vue).
+        metricsToShowOnEntityPage: [],
+        groupByDefaults: [
+            "status.id",
+            "phases.id",
+            "start_year",
+            "study_designs.id",
+            "lead_sponsor.institution.type",
+        ],
+        defaultColumns: [
+            "display_name",
+            "registration_number",
+            "status.id",
+            "phases.id",
+            "start_year",
+            "enrollment",
         ],
     },
     authors: {
@@ -1066,9 +1141,25 @@ const entityCategories = [
     { id: 'components', name: 'Work components' },
 ];
 
+// An entity behind a feature flag (clinical trials before launch, oxjob #3263) shows
+// only while the flag is on; once launched (hasSerp true) it shows for everyone.
+const isEntityTypeVisible = function (configOrName) {
+    const c = typeof configOrName === 'string' ? getEntityConfig(configOrName) : configOrName;
+    if (!c) return false;
+    if (!c.featureFlag || c.hasSerp !== false) return true;
+    return isFeatureFlagOn(c.featureFlag);
+}
+
+// The entities the search page's type menu offers: hasSerp, or a flagged entity whose
+// flag is on.
+const hasSerpPage = function (config) {
+    if (!config) return false;
+    return config.hasSerp === true || (!!config.featureFlag && isEntityTypeVisible(config));
+}
+
 const getEntitiesForBrowser = function () {
     return getEntityConfigs().filter(c =>
-        c.name !== 'concepts'
+        c.name !== 'concepts' && isEntityTypeVisible(c)
     );
 }
 
@@ -1098,6 +1189,7 @@ const nativeIdPrefixToEntityType = {
     c: "concepts",
     t: "topics",
     g: "awards", // G = awards
+    r: "clinical-trials", // R = registered trials (oxjob #3263)
 };
 
 /**
@@ -1177,6 +1269,8 @@ export {
     getEntityConfig,
     getEntityConfigs,
     getEntitiesForBrowser,
+    isEntityTypeVisible,
+    hasSerpPage,
     getLocationString,
     nativeEntityTypeFromId,
     externalEntityTypeFromId,

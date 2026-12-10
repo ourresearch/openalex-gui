@@ -69,8 +69,8 @@ describe("facet picker categories (works)", () => {
 // builder can't silently regress to the 8-entity allowlist or re-introduce the
 // duplicate / dropped / mistyped facet bugs.
 describe("facet picker (all entities — #621)", () => {
-  it("ALL_ENTITY_TYPES covers the full 28 non-works + works vocabulary", () => {
-    // 28 non-works entities + works = 29 browsable entity types.
+  it("ALL_ENTITY_TYPES covers the full 29 non-works + works vocabulary", () => {
+    // 29 non-works entities + works = 30 browsable entity types (clinical trials: oxjob #3263).
     expect(ALL_ENTITY_TYPES).toContain("works");
     for (const e of [
       "authors", "sources", "publishers", "funders", "institutions", "concepts",
@@ -78,10 +78,11 @@ describe("facet picker (all entities — #621)", () => {
       "continents", "languages", "types", "source-types", "institution-types",
       "licenses", "oa-statuses", "indexes", "source-lists", "study-designs",
       "link-types", "contributor-roles", "author-types", "locations", "awards",
+      "clinical-trials",
     ]) {
       expect(ALL_ENTITY_TYPES, `missing entity ${e}`).toContain(e);
     }
-    expect(ALL_ENTITY_TYPES.length).toBe(29);
+    expect(ALL_ENTITY_TYPES.length).toBe(30);
   });
 
   // Every entity the builder can drive must offer at least one buildable filter,

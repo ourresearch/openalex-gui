@@ -6,6 +6,8 @@ import countryCodeLookup from "country-code-lookup";
 import {continentForCountryCode} from "@/continents";
 import {globalSouthCountryCodes} from "@/globalSouth";
 import {listedInLabel} from "@/listedIn";
+import {clinicalTrialFacetConfigs, worksClinicalTrialFacetConfigs} from "@/clinicalTrials/facets";
+import {isFeatureFlagOn} from "@/featureFlags";
 
 // Alternate names are alternatives *to* the display name, so the display name
 // itself should never appear in the list.
@@ -102,6 +104,21 @@ const facetCategories = {
     locations: [
         "source",
         "open access",
+        "ids",
+        "other",
+    ],
+    // oxjob #3263: built from the schema contract (src/clinicalTrials/facets.js).
+    "clinical-trials": [
+        "search",
+        "design",
+        "aboutness",
+        "sponsor",
+        "investigator",
+        "geo",
+        "institution",
+        "eligibility",
+        "citation",
+        "dates",
         "ids",
         "other",
     ],
@@ -211,6 +228,9 @@ const facetCategoriesIcons = {
     aboutness: "mdi-lightbulb-outline",
     investigator: "mdi-account-outline",
     dates: "mdi-calendar-range",
+    design: "mdi-flask-outline",
+    sponsor: "mdi-domain",
+    eligibility: "mdi-account-check-outline",
     other: "mdi-dots-horizontal",
 }
 
@@ -5088,7 +5108,8 @@ const facetConfigs = function (entityType) {
         .map(c => c.name)
         // #294: exclude 'locations' too — /locations has no works_count/cited_by_count
         // field, so the injected filter+sort chips 400.
-        .filter(name => name !== 'works' && name !== 'awards' && name !== 'locations')
+        // oxjob #3263: clinical trials count their linked works in their own fields.
+        .filter(name => !['works', 'awards', 'locations', 'clinical-trials'].includes(name))
         .map(name => {
             return {
                 key: "works_count",
@@ -5171,6 +5192,8 @@ const facetConfigs = function (entityType) {
 
     const allConfigs = [
         ...ret,
+        ...clinicalTrialFacetConfigs(),
+        ...worksClinicalTrialFacetConfigs(),
         ...worksCountFilters,
         ...citedByCountFilters,
         ...institutionFamilyCountFilters,
@@ -5196,6 +5219,9 @@ const facetConfigs = function (entityType) {
         .filter(config => {
             return !entityType || config.entityToFilter === entityType
         })
+        // Facets behind a feature flag (the works side of clinical trials, oxjob #3263)
+        // exist only while the flag is on.
+        .filter(config => !config.featureFlag || isFeatureFlagOn(config.featureFlag))
 
     manipulated.sort((a, b) => {
         return a.displayName.toLowerCase() > b.displayName.toLowerCase() ? 1 : -1
