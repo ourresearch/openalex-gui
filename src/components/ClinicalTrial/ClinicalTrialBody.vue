@@ -85,7 +85,7 @@
                 Couldn't load some of these works.
                 <v-btn variant="text" size="small" @click="startLoadWorks(trial.id)">Try again</v-btn>
               </div>
-              <div v-else-if="!workGroups.length && worksLoaded" class="pa-5 text-medium-emphasis">
+              <div v-else-if="!workGroups.length && worksLoaded && !worksLoading" class="pa-5 text-medium-emphasis">
                 OpenAlex has no works linked to this trial yet.
               </div>
             </div>
