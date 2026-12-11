@@ -7,9 +7,13 @@
 // importing the store here would close an import cycle through SearchBox. The store
 // registers its getter instead (setFeatureFlagSource in store/index.js).
 
-// Clinical trials (oxjob #3263): the entity's pages, search and work-page links stay
-// hidden until launch; this flag shows them.
+// Clinical trials (oxjob #3263): the entity is public since Launch A. The works side (the
+// works filters `clinical_trials.*`, a work page's trials row, a trial page's "All linked
+// works") waits for Launch B, when the works API serves those fields; until then this flag
+// shows it. Launch B = delete the worksTrialFieldsVisible checks (facetConfigs.js,
+// EntityNew.vue, EntityHeader.vue, ClinicalTrialBody.vue).
 export const CLINICAL_TRIALS_FLAG = 'clinical_trials';
+export const worksTrialFieldsVisible = () => isFeatureFlagOn(CLINICAL_TRIALS_FLAG);
 
 let flagSource = null;
 

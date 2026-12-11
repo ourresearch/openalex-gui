@@ -59,7 +59,8 @@
 
 <script setup>
 import { computed, defineAsyncComponent, inject } from 'vue';
-import { getEntityConfig, isEntityTypeVisible } from '@/entityConfigs';
+import { getEntityConfig } from '@/entityConfigs';
+import { worksTrialFieldsVisible } from '@/featureFlags';
 import { getFacetConfig } from '@/facetConfigUtils';
 import EntityDatumRow from '@/components/Entity/EntityDatumRow.vue';
 import * as openalexId from '@/openalexId';
@@ -109,9 +110,8 @@ const rowsToShow = computed(() => {
   if (type.value === 'sources' && props.data.type === 'repository') {
     rows = rows.filter(row => row !== 'is_in_doaj');
   }
-  // A work's trials row waits for trials to be visible (oxjob #3263); its facet doesn't
-  // exist before.
-  if (type.value === 'works' && !isEntityTypeVisible('clinical-trials')) {
+  // A work's trials row waits for Launch B (oxjob #3263): its facet doesn't exist before.
+  if (type.value === 'works' && !worksTrialFieldsVisible()) {
     rows = rows.filter(row => row !== 'clinical_trials.id');
   }
 
