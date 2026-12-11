@@ -6,6 +6,7 @@
 // facet, a dropped one disappears, and the unit test names any override left behind.
 import countryCodeLookup from 'country-code-lookup';
 import { CONTRACT_FIELDS, VIRTUAL_FIELDS, VOCABULARIES } from './contractFields';
+import { PHASE_NAMES, MASKING_NAMES, phasesLabel, maskingLabel, leadSponsor } from './trialPage';
 import * as openalexId from '@/openalexId';
 
 const TRIALS = 'clinical-trials';
@@ -22,7 +23,15 @@ export const orgItem = (o) => {
     const name = inst.id ? inst.display_name : (o.raw_institution_name || inst.display_name);
     return name ? { id: inst.id || null, display_name: name } : null;
 };
-const orgItems = (os) => list(os).map(orgItem).filter(Boolean);
+
+// The Sponsors row: one list, the lead first and marked "lead" when the trial has others
+// (contract v2). No mark when the registry names several sponsors and none as lead
+// (is_lead null, v2.1), nor on a sole sponsor, who is the lead by definition.
+export const sponsorItems = (t) => {
+    const rows = list(t?.sponsors).map((s) => ({ item: orgItem(s), isLead: s?.is_lead === true })).filter((r) => r.item);
+    const ordered = [...rows.filter((r) => r.isLead), ...rows.filter((r) => !r.isLead)];
+    return ordered.map((r) => (rows.length > 1 && r.isLead ? { ...r.item, datumNote: 'lead' } : r.item));
+};
 
 export const countryItem = (code) => {
     if (!code) return null;
@@ -35,7 +44,6 @@ export const countryItem = (code) => {
 };
 const countryItems = (codes) => [...new Set(list(codes))].map(countryItem).filter(Boolean);
 
-const names = (xs) => list(xs).map((x) => x?.display_name).filter(Boolean);
 const uniq = (xs) => [...new Set(xs.filter(Boolean))];
 
 // An investigator as a byline entry: the author (linked when matched) with their roles,
@@ -53,6 +61,16 @@ export const investigatorItem = (inv) => {
 
 // A works list on a trial is bare ids; a row shows how many and links each.
 const workIds = (ids) => list(ids).map((id) => ({ id, display_name: openalexId.toDisplayFormat(id, 'short') ?? String(id) }));
+
+// A field whose values are the numbers 0-4 with a name each (phase, masking): a select
+// of those values, labelled, searched locally, with no entity behind it.
+const numberChoices = (namesByNumber) => ({
+    type: 'selectEntity',
+    isStringOnly: true,
+    valueDisplayNames: Object.fromEntries(Object.entries(namesByNumber).map(([n, name]) => [String(n), name])),
+    localOptions: Object.entries(namesByNumber).map(([n, name]) => ({ id: String(n), display_name: name })),
+    displayNullAs: 'Not stated',
+});
 
 // ---------- the overrides ----------
 
@@ -75,10 +93,17 @@ export const FACET_OVERRIDES = {
         popular: ['filter', 'group_by'],
         extractFn: (t) => list(t.study_designs).filter((d) => d?.display_name),
     },
-    'phases[].id': {
-        displayName: 'phase', category: 'design', entityToSelect: 'trial-phases',
-        icon: 'mdi-stairs', popular: ['filter', 'group_by'], extractFn: (t) => names(t.phases),
+    // Phase and masking are numbers 0-4 (contract v2, no vocabulary): a closed list of
+    // values named here, as publication_date_precision names its values.
+    phases: {
+        displayName: 'phase', category: 'design', ...numberChoices(PHASE_NAMES),
+        icon: 'mdi-stairs', popular: ['filter', 'group_by'], extractFn: (t) => phasesLabel(t.phases),
     },
+    masking: {
+        displayName: 'masking', category: 'design', ...numberChoices(MASKING_NAMES), displayNullAs: 'Level not stated',
+        icon: 'mdi-eye-off-outline', extractFn: (t) => maskingLabel(t),
+    },
+    is_masked: { displayName: 'masked', category: 'design', icon: 'mdi-eye-off-outline' },
     'status.id': {
         category: 'design', entityToSelect: 'trial-statuses',
         icon: 'mdi-progress-check', popular: ['filter', 'group_by'],
@@ -95,11 +120,9 @@ export const FACET_OVERRIDES = {
         icon: 'mdi-pill', popular: ['filter', 'group_by'],
         extractFn: (t) => uniq(list(t.interventions).map((i) => i?.type?.display_name)),
     },
-    'arms[].type': {
-        displayName: 'arm type', category: 'design', icon: 'mdi-call-split',
-        extractFn: (t) => uniq(list(t.arms).map((a) => a?.type)),
-    },
     registrations_count: { category: 'ids', icon: 'mdi-counter' },
+    // The sponsor's protocol number, grant numbers and the like, as the registry prints them.
+    secondary_ids: { displayName: 'other identifier', category: 'ids', icon: 'mdi-identifier', extractFn: (t) => list(t.secondary_ids) },
 
     // what it studies
     conditions: {
@@ -122,48 +145,32 @@ export const FACET_OVERRIDES = {
         displayName: 'other outcome', category: 'aboutness',
         icon: 'mdi-target', extractFn: (t) => list(t.other_outcomes).map((o) => o?.measure).filter(Boolean),
     },
+    'conditions_mesh[].descriptor_ui': {
+        displayName: 'condition MeSH term', category: 'aboutness', icon: 'mdi-stethoscope',
+        extractFn: (t) => uniq(list(t.conditions_mesh).map((m) => m?.descriptor_name)),
+    },
     'mesh[].descriptor_ui': {
         displayName: 'MeSH term', category: 'aboutness', icon: 'mdi-tag-outline',
         extractFn: (t) => uniq(list(t.mesh).map((m) => m?.descriptor_name)),
     },
 
     // sponsors, funders and grants
-    'lead_sponsor.institution.id': {
-        displayName: 'lead sponsor', category: 'sponsor', entityToSelect: 'institutions',
-        isManyOptions: true, popular: ['filter', 'group_by'],
-        extractFn: (t) => {
-            const o = orgItem(t.lead_sponsor);
-            return o ? [o] : [];
-        },
+    'sponsors[].institution.id': {
+        displayName: 'sponsor', category: 'sponsor', entityToSelect: 'institutions',
+        isManyOptions: true, extractFn: sponsorItems,
     },
-    'lead_sponsor.institution.type': {
-        displayName: 'lead sponsor type', category: 'sponsor', entityToSelect: 'institution-types',
-        popular: ['filter', 'group_by'],
-        extractFn: (t) => t.lead_sponsor?.institution?.type ?? null,
+    'sponsors[].institution.type': {
+        displayName: 'sponsor type', category: 'sponsor', entityToSelect: 'institution-types',
     },
-    'lead_sponsor.institution.country_code': {
-        displayName: 'lead sponsor country', category: 'sponsor', entityToSelect: 'countries', isCountry: true,
-        icon: 'mdi-earth', extractFn: (t) => countryItems([t.lead_sponsor?.institution?.country_code]),
+    'sponsors[].institution.country_code': {
+        displayName: 'sponsor country', category: 'sponsor', entityToSelect: 'countries', isCountry: true, icon: 'mdi-earth',
     },
-    'lead_sponsor.institution.lineage': {
-        displayName: 'lead sponsor (with parents)', category: 'sponsor', entityToSelect: 'institutions',
-        isManyOptions: true,
+    'sponsors[].institution.lineage': {
+        displayName: 'sponsor (with parents)', category: 'sponsor', entityToSelect: 'institutions', isManyOptions: true,
     },
-    'lead_sponsor.institution.ror': { displayName: 'lead sponsor ROR', category: 'sponsor' },
-    'collaborators[].institution.id': {
-        displayName: 'collaborator', category: 'sponsor', entityToSelect: 'institutions',
-        icon: 'mdi-handshake-outline', isManyOptions: true, extractFn: (t) => orgItems(t.collaborators),
-    },
-    'collaborators[].institution.type': {
-        displayName: 'collaborator type', category: 'sponsor', entityToSelect: 'institution-types', icon: 'mdi-handshake-outline',
-    },
-    'collaborators[].institution.country_code': {
-        displayName: 'collaborator country', category: 'sponsor', entityToSelect: 'countries', isCountry: true, icon: 'mdi-earth',
-    },
-    'collaborators[].institution.lineage': {
-        displayName: 'collaborator (with parents)', category: 'sponsor', entityToSelect: 'institutions', isManyOptions: true,
-    },
-    'collaborators[].institution.ror': { displayName: 'collaborator ROR', category: 'sponsor' },
+    'sponsors[].institution.ror': { displayName: 'sponsor ROR', category: 'sponsor' },
+    // Alone it says only that some sponsor is the lead; the lead_sponsor filters ask the real question.
+    'sponsors[].is_lead': { skip: true },
     'funders[].ror': { displayName: 'funder ROR', category: 'sponsor' },
     'funders[].id': {
         displayName: 'funder', category: 'sponsor', entityToSelect: 'funders', icon: 'mdi-cash-multiple',
@@ -178,12 +185,10 @@ export const FACET_OVERRIDES = {
     },
 
     // investigators
-    'investigators[].author.id': {
-        displayName: 'investigator', category: 'investigator', entityToSelect: 'authors',
-        isManyOptions: true, popular: ['filter'],
-        extractFn: (t) => list(t.investigators).map(investigatorItem).filter(Boolean),
-    },
-    'investigators[].author.orcid': { displayName: 'investigator ORCID', category: 'investigator' },
+    // The same filter as the alias author.id (VIRTUAL_FACETS), which the GUI offers.
+    'investigators[].author.id': { skip: true },
+    'investigators[].author.orcid': { skip: true }, // alias author.orcid
+
     'investigators[].contributor_roles[].id': {
         displayName: 'investigator role', category: 'investigator', entityToSelect: 'contributor-roles', icon: 'mdi-account-cog-outline',
     },
@@ -283,11 +288,6 @@ export const FACET_OVERRIDES = {
         displayName: 'protocol work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.protocol_works),
     },
-    registration_works_count: { category: 'citation' },
-    registration_works: {
-        displayName: 'registration work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
-        extractFn: (t) => workIds(t.registration_works),
-    },
     referenced_works_count: { category: 'citation' },
     referenced_works: {
         displayName: 'referenced work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
@@ -306,6 +306,10 @@ export const FACET_OVERRIDES = {
         displayName: 'registry', category: 'ids', entityToSelect: 'sources', icon: 'mdi-database-outline',
         extractFn: (t) => list(t.registrations).map((r) => r?.source).filter((src) => src?.display_name),
     },
+    'registrations[].license': {
+        displayName: 'registration license', category: 'ids', isStringOnly: true, icon: 'mdi-scale-balance',
+        valueDisplayNames: { 'cc-by': 'CC BY' }, displayNullAs: 'None stated',
+    },
     'registrations[].status.id': {
         displayName: 'status in any registry', category: 'design', entityToSelect: 'trial-statuses', icon: 'mdi-progress-check',
     },
@@ -319,6 +323,23 @@ const REGISTRY_LABELS = { nct: 'NCT number', isrctn: 'ISRCTN', eudract: 'EudraCT
 const VIRTUAL_FACETS = {
     has_posted_results: { displayName: 'has posted results', category: 'citation', icon: 'mdi-file-check-outline', popular: ['filter'] },
     has_doi: { displayName: 'has DOI', category: 'ids', icon: 'mdi-identifier' },
+    // The sponsor marked is_lead (no lead_sponsor field, as works have no first-author field).
+    'lead_sponsor.id': {
+        displayName: 'lead sponsor', category: 'sponsor', type: 'selectEntity', entityToSelect: 'institutions',
+        isManyOptions: true, popular: ['filter', 'group_by'],
+        extractFn: (t) => { const o = orgItem(leadSponsor(t)); return o ? [o] : []; },
+    },
+    'lead_sponsor.type': {
+        displayName: 'lead sponsor type', category: 'sponsor', type: 'selectEntity', entityToSelect: 'institution-types',
+        popular: ['filter', 'group_by'], extractFn: (t) => leadSponsor(t)?.institution?.type ?? null,
+    },
+    // The trials an author is an investigator on: the author pages' Trials list (as works' author.id).
+    'author.id': {
+        displayName: 'investigator', category: 'investigator', type: 'selectEntity', entityToSelect: 'authors',
+        isManyOptions: true, popular: ['filter'],
+        extractFn: (t) => list(t.investigators).map(investigatorItem).filter(Boolean),
+    },
+    'author.orcid': { displayName: 'investigator ORCID', category: 'investigator', type: 'search' },
 };
 
 // Search filters (SCHEMA § 10), beside the box's own `search=`.
@@ -329,7 +350,7 @@ export const SEARCH_FACETS = [
     { key: 'outcomes.search', displayName: 'outcomes search' },
 ];
 
-// Facet keys drop the list markers: `phases[].id` filters as `phases.id`.
+// Facet keys drop the list markers: `sponsors[].institution.id` filters as `sponsors.institution.id`.
 export const facetKey = (path) => path.replace(/\[\]/g, '');
 
 const DEFAULT_ICONS = {
@@ -461,8 +482,9 @@ function buildTrialFacets() {
         if (!label || v.fills === 'later') continue;
         const { popular, ...rest } = label;
         const actions = v.kind.filter((k) => k === 'filter' || k === 'group_by');
+        if (rest.extractFn) actions.push('column');
         out.push({
-            key: v.name, entityToFilter: TRIALS, type: 'boolean', ...rest, actions,
+            key: v.name, entityToFilter: TRIALS, type: 'boolean', icon: DEFAULT_ICONS[rest.category], ...rest, actions,
             actionsPopular: (popular || []).filter((a) => actions.includes(a)),
         });
     }

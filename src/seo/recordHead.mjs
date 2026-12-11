@@ -247,14 +247,23 @@ function publisherDescription(p) {
 }
 
 // Clinical trials (oxjob #3263): phase and design, registry number, status, size, place, sponsor.
-// Facts only: no registry-written prose.
+// Facts only: no registry-written prose. Phases are numbers 0-4 and the lead is the sponsor
+// marked is_lead (contract v2; as trialPage.js reads them).
+const trialPhases = (t) => {
+  const ns = [...new Set((t.phases || []).filter((n) => Number.isInteger(n) && n >= 0 && n <= 4))].sort((a, b) => a - b);
+  return ns.length ? `phase ${ns.join('/')}` : '';
+};
+const leadSponsor = (t) => (t.sponsors || []).find((s) => s?.is_lead === true) || null;
+// The matched institution's name, else the printed one (as the page's Sponsors row).
+const sponsorName = (s) => (s?.institution?.id ? s.institution.display_name
+  : (s?.raw_institution_name || s?.institution?.display_name)) || '';
 function trialDescription(t) {
-  const phases = (t.phases || []).map((p) => plain(p.display_name)).filter(Boolean).join('/');
+  const phases = trialPhases(t);
   const design = plain((t.study_designs || [])[0]?.display_name ?? '').toLowerCase();
   const head = [phases, design || 'clinical trial'].filter(Boolean).join(' ');
   const status = plain(t.status?.display_name ?? '').toLowerCase();
   const countries = (t.countries || []).length;
-  const sponsor = plain(t.lead_sponsor?.institution?.display_name || t.lead_sponsor?.raw_institution_name || '');
+  const sponsor = plain(sponsorName(leadSponsor(t)));
   return fit([`${cap(head)}${t.registration_number ? ` (${t.registration_number})` : ''}`], [
     status,
     typeof t.enrollment === 'number' ? plural(t.enrollment, 'participant') : '',
@@ -433,8 +442,9 @@ const TRIAL_STATUS_LD = {
 };
 function trialLd(t, canonical) {
   const statusSlug = tail(t.status?.id);
-  const sponsor = t.lead_sponsor?.institution;
-  const sponsorName = plain(sponsor?.display_name || t.lead_sponsor?.raw_institution_name || '');
+  const lead = leadSponsor(t);
+  const sponsor = lead?.institution;
+  const leadName = plain(sponsorName(lead));
   return compact({
     '@context': 'https://schema.org',
     '@type': 'MedicalTrial',
@@ -448,11 +458,11 @@ function trialLd(t, canonical) {
         : null),
       openalexIdentifier(t),
     ].filter(Boolean),
-    phase: (t.phases || []).map((p) => plain(p.display_name)).filter(Boolean).join(', ') || undefined,
+    phase: cap(trialPhases(t)) || undefined,
     status: TRIAL_STATUS_LD[statusSlug] ? `https://schema.org/${TRIAL_STATUS_LD[statusSlug]}` : undefined,
     healthCondition: (t.conditions || []).map(plain).filter(Boolean).slice(0, 20).map((name) => ({ '@type': 'MedicalCondition', name })),
-    sponsor: sponsorName
-      ? compact({ '@type': 'Organization', name: sponsorName, url: sponsor?.id ? ref(sponsor).url : undefined })
+    sponsor: leadName
+      ? compact({ '@type': 'Organization', name: leadName, url: sponsor?.id ? ref(sponsor).url : undefined })
       : undefined,
     sameAs: urls(t.primary_registration?.landing_page_url),
   });

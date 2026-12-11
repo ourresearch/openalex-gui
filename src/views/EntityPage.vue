@@ -180,23 +180,35 @@
           </v-card>
 
           <v-card v-if="showWorksList" variant="outlined" class="rounded-o mt-3 bg-white">
-            <!-- Works | Awards on author, topic and institution pages. Works stay
-                 the default; the switch shows only when there are awards. -->
-            <template v-if="awardsTabConfig && awardsCount > 0">
+            <!-- Works | Awards | Trials on author, topic and institution pages. Works stay
+                 the default; the switch shows only when there are awards or trials. -->
+            <template v-if="showAwardsTab || showTrialsTab">
               <v-tabs v-model="listTab" density="compact" bg-color="transparent" class="entity-list-tabs">
                 <v-tab value="works" class="text-none">
                   Works<span v-if="entityData.works_count" class="ml-1 text-medium-emphasis">{{ filters.toPrecision(entityData.works_count) }}</span>
                 </v-tab>
-                <v-tab value="awards" class="text-none">
-                  Awards<span class="ml-1 text-medium-emphasis">{{ filters.toPrecision(awardsCount) }}</span>
+                <v-tab v-if="showAwardsTab" value="awards" class="text-none">
+                  Awards<span v-if="awardsCount" class="ml-1 text-medium-emphasis">{{ filters.toPrecision(awardsCount) }}</span>
+                </v-tab>
+                <v-tab v-if="showTrialsTab" value="trials" class="text-none">
+                  Trials<span v-if="trialsCount" class="ml-1 text-medium-emphasis">{{ filters.toPrecision(trialsCount) }}</span>
                 </v-tab>
               </v-tabs>
               <v-divider />
             </template>
             <entity-awards-list
               v-if="listTab === 'awards'"
+              key="awards"
               :filter-key="awardsTabConfig.filterKey"
               :entity-id="route.params.entityId"
+            />
+            <entity-awards-list
+              v-else-if="listTab === 'trials'"
+              key="trials"
+              entity-type="clinical-trials"
+              sort="registration_date:desc"
+              :filter-key="trialsTabConfig.filterKey"
+              :entity-id="trialsEntityId"
             />
             <template v-else>
             <selection-toolbar :selectable="worksSelectable" :disable-master="isAuthorOwner && worksFilterActive">
@@ -518,7 +530,7 @@ import { useAsyncData, useRequestEvent, useState } from '#app';  // #1689 Nuxt t
 import { api } from '@/api';
 import { url } from '@/url';
 import filters from '@/filters';
-import { getEntityConfig } from '@/entityConfigs';
+import { getEntityConfig, isEntityTypeVisible } from '@/entityConfigs';
 import { tagRecordData, recordDataFor } from '@/ssr/recordData';
 import { createSimpleFilter, filtersAsUrlStr } from '@/filterConfigs';
 import { getFacetConfig } from '@/facetConfigUtils';
@@ -557,11 +569,12 @@ const myEntityType = ref(route.params.entityType);
 const worksPage = ref(1);
 const worksLoadingMore = ref(false);
 // Non-default tabs: 'locations' (works pages), 'harvest' (repository sources, #836),
-// 'awards' (the Works | Awards switch on author, topic and institution pages),
+// 'awards' and 'trials' (the Works | Awards | Trials switch on author, topic and
+// institution pages),
 // 'data-health' (funder pages, grant curation beta, oxjob #3033),
 // 'works', 'investigators', 'sites' (clinical trial pages, oxjob #3263).
 const TRIAL_TABS = ['works', 'investigators', 'sites'];
-const ENTITY_TABS = ['locations', 'harvest', 'awards', 'data-health', ...TRIAL_TABS];
+const ENTITY_TABS = ['locations', 'harvest', 'awards', 'trials', 'data-health', ...TRIAL_TABS];
 const activeTab = ref(ENTITY_TABS.includes(route.query.tab) ? route.query.tab : 'details');
 
 const WORKS_PER_PAGE = 25;
@@ -721,9 +734,46 @@ watch(() => [awardsTabConfig.value, entityData.value?.id], async ([config, id]) 
     fetchedAwardsCount.value = 0;
   }
 }, { immediate: true });
+// A tab the URL asks for (?tab=awards) shows before its count arrives: v-tabs would
+// otherwise switch a value with no tab of its own back to Works.
+const showAwardsTab = computed(() => !!awardsTabConfig.value && (awardsCount.value > 0 || activeTab.value === 'awards'));
+
+// The Trials tab on author pages (oxjob #3263): the clinical trials the author is an
+// investigator on (author.id, as on works), once trials are visible. Authors carry no
+// trials count, so ask the API, in the browser only (#1689).
+// Browser only, after mount: while trials sit behind a flag the server can't read
+// (localStorage), the server and the hydrating browser must both render it off.
+const TRIALS_TABS = {
+  authors: { filterKey: 'author.id' },
+};
+const pageMounted = ref(false);
+onMounted(() => { pageMounted.value = true; });
+const trialsTabConfig = computed(() => (pageMounted.value && TRIALS_TABS[myEntityType.value]
+  && isEntityTypeVisible('clinical-trials') ? TRIALS_TABS[myEntityType.value] : null));
+// The record's own id (the URL may carry another form of it).
+const trialsEntityId = computed(() => String(entityData.value?.id || route.params.entityId).split('/').pop());
+const trialsCount = ref(0);
+watch(() => [trialsTabConfig.value, entityData.value?.id], async ([config, id]) => {
+  trialsCount.value = 0;
+  if (import.meta.server || !config || !id) return;
+  const filter = createSimpleFilter('clinical-trials', config.filterKey, String(id).split('/').pop());
+  const apiUrl = api.makeUrl('clinical-trials', { filter: filtersAsUrlStr([filter]), 'per-page': 1, select: 'id' }, true);
+  let count = 0;
+  try {
+    const resp = await api.getResultsList(apiUrl);
+    count = resp?.meta?.count || 0;
+  } catch { /* no tab */ }
+  if (entityData.value?.id === id) trialsCount.value = count;
+}, { immediate: true });
+const showTrialsTab = computed(() => !!trialsTabConfig.value && (trialsCount.value > 0 || activeTab.value === 'trials'));
+
 const listTab = computed({
-  get: () => (activeTab.value === 'awards' && awardsTabConfig.value ? 'awards' : 'works'),
-  set: (v) => { activeTab.value = v === 'awards' ? 'awards' : 'details'; },
+  get: () => {
+    if (activeTab.value === 'awards' && awardsTabConfig.value) return 'awards';
+    if (activeTab.value === 'trials' && trialsTabConfig.value) return 'trials';
+    return 'works';
+  },
+  set: (v) => { activeTab.value = ['awards', 'trials'].includes(v) ? v : 'details'; },
 });
 
 // Author curation computed properties

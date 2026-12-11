@@ -94,7 +94,7 @@ const NATIVE_ENTITY_TYPES = Object.values(NATIVE_PREFIX_TO_ENTITY);
 // Id namespaces that shorten like an entity's (filter values, group_by keys) but have
 // no pages or filters of their own yet: clinical trials' vocabularies (oxjob #3263).
 // shortcut: move each into ALL_ENTITY_TYPES once it gets an entity config.
-const VOCABULARY_ID_TYPES = ['trial-phases', 'trial-statuses', 'intervention-types'];
+const VOCABULARY_ID_TYPES = ['trial-statuses', 'intervention-types'];
 
 /**
  * Component entity types (oxjob #852): sub-work entities whose short ids are

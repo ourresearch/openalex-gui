@@ -49,7 +49,6 @@
                 <div class="sub-title">Arms</div>
                 <div v-for="arm in arms" :key="arm.label" class="arm">
                   <span class="arm-label">{{ arm.label }}</span>
-                  <span v-if="arm.type" class="fact-note">{{ humanize(arm.type) }}</span>
                   <span v-if="arm.intervention_names?.length" class="arm-ints">{{ arm.intervention_names.join(', ') }}</span>
                 </div>
               </div>
@@ -190,7 +189,7 @@ import { urlBase } from '@/apiConfig';
 import * as openalexId from '@/openalexId';
 import { worksByIdsUrl } from '@/composables/useCurationDescriptor';
 import { countryItem, orgItem, investigatorItem } from '@/clinicalTrials/facets';
-import { trialFacts, trialTimeline, eligibilitySummary, humanize } from '@/clinicalTrials/trialPage';
+import { trialFacts, trialTimeline, eligibilitySummary } from '@/clinicalTrials/trialPage';
 import EntityNew from '@/components/Entity/EntityNew.vue';
 import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
 
@@ -217,7 +216,7 @@ const eligibilityText = computed(() => eligibilitySummary(props.trial.eligibilit
 const countryName = (code) => (code ? countryItem(code)?.display_name : '');
 const countryPill = (code, count) => ({ code, count, ...countryItem(code) });
 // The record carries at most 100 sites, investigators and outcomes of each kind, each
-// beside its full count (contract v1).
+// beside its full count (contract v1 on).
 const capNote = (field, countField, noun) => {
   const shown = list(props.trial[field]).length;
   const total = props.trial[countField];
@@ -252,13 +251,12 @@ const metrics = computed(() => [
 ].filter((m) => m.value !== null && m.value !== undefined));
 
 // ---- linked works ----
-// The record lists its results, protocol and registration works by id; "All linked works"
+// The record lists its results and protocol works by id; "All linked works"
 // is the works filter clinical_trials.id, which matches every link type (it answers 400
 // until the works side ships at launch, and the group stays away until then).
 const WORK_LISTS = [
   { key: 'results', label: 'Results', field: 'results_works' },
   { key: 'protocol', label: 'Protocol', field: 'protocol_works' },
-  { key: 'registration', label: 'Registry records', field: 'registration_works' },
 ];
 const LIST_FETCH = 50; // shortcut: the first 50 of each list; "View as search" shows up to 100
 const shortWorkId = (id) => openalexId.toDisplayFormat(id, 'short');
@@ -273,7 +271,7 @@ const expanded = ref({});
 const shownResults = (group) => (expanded.value[group.key] ? group.results : group.results.slice(0, 5));
 const worksLoaded = computed(() => worksFor.value === props.trial.id);
 
-// cited_by_count counts each linked work once (results, protocol or citation; contract v1).
+// cited_by_count counts each linked work once (results, protocol or citation; contract v1 on).
 const linkedWorksCount = computed(() => props.trial.cited_by_count
   ?? WORK_LISTS.reduce((n, g) => n + list(props.trial[g.field]).length, 0));
 

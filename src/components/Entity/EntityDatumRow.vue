@@ -33,10 +33,10 @@
           :to="filters.entityZoomLink(entityObj.id)"
           class="mr-1 pr-0"
         >
-          {{ entityObj?.raw_author_name || entityObj?.display_name || 'Unknown' }}{{ scorePercent(entityObj) }}{{ valueEntityLinkRoles[i].length || valueEntityLinkTags[i] ? "" : listSeparator(i) }}
+          {{ entityObj?.raw_author_name || entityObj?.display_name || 'Unknown' }}{{ scorePercent(entityObj) }}{{ hasSuffix(i) ? "" : listSeparator(i) }}
         </router-link>
         <span v-else class="mr-1 pr-0">
-          {{ entityObj?.raw_author_name || entityObj?.display_name || 'Unknown' }}{{ valueEntityLinkRoles[i].length || valueEntityLinkTags[i] ? "" : listSeparator(i) }}
+          {{ entityObj?.raw_author_name || entityObj?.display_name || 'Unknown' }}{{ hasSuffix(i) ? "" : listSeparator(i) }}
         </span>
         <!-- oxjob #2437: a small "AI" tag after an author stated to be a software agent. -->
         <span
@@ -47,7 +47,7 @@
           class="author-type-tag"
           :title="valueEntityLinkTags[i].title"
           :aria-label="valueEntityLinkTags[i].title"
-        >{{ valueEntityLinkTags[i].label }}</router-link>{{ valueEntityLinkRoles[i].length ? "" : listSeparator(i) }}</span>
+        >{{ valueEntityLinkTags[i].label }}</router-link>{{ valueEntityLinkRoles[i].length || entityObj?.datumNote ? "" : listSeparator(i) }}</span>
         <span
           v-if="valueEntityLinkRoles[i].length"
           class="contributor-roles text-medium-emphasis mr-1 pr-0"
@@ -57,7 +57,12 @@
         ><router-link
           :to="filters.entityZoomLink(role.id)"
           class="contributor-role"
-        >{{ role.display_name }}</router-link>{{ j + 1 < valueEntityLinkRoles[i].length ? ", " : "" }}</template>){{ listSeparator(i) }}</span>
+        >{{ role.display_name }}</router-link>{{ j + 1 < valueEntityLinkRoles[i].length ? ", " : "" }}</template>){{ entityObj?.datumNote ? "" : listSeparator(i) }}</span>
+        <!-- datumNote: a short muted note after a name, set by the facet's extractFn (a trial's lead sponsor, oxjob #3263). -->
+        <span
+          v-if="entityObj?.datumNote"
+          class="contributor-roles text-medium-emphasis mr-1 pr-0"
+        >({{ entityObj.datumNote }}){{ listSeparator(i) }}</span>
       </template>
     </span>
 
@@ -310,6 +315,8 @@ const valueEntityLinkTags = computed(() =>
     (props.filterKey === 'authorships.author.id' ? authorTypeTag(item) : null))
 );
 const listSeparator = (i) => (i + 1 < valueEntityLinks.value.length ? ", " : "");
+// Something follows the name (tag, roles or note), so the comma comes after that instead.
+const hasSuffix = (i) => !!(valueEntityLinkRoles.value[i].length || valueEntityLinkTags.value[i] || valueEntityLinks.value[i]?.datumNote);
 
 const valueListOfStrings = computed(() => {
   // isId arrays (e.g. authors' observed_orcids) carry full ID URLs; strip them

@@ -212,7 +212,13 @@ const api = (function () {
     };
 
     const getFilterValueDisplayName = async function (filterKey, filterValue, entityType = "works") {
-        const entityId = getFacetConfig(entityType, filterKey)?.entityToSelect;
+        const facetConfig = getFacetConfig(entityType, filterKey);
+        const entityId = facetConfig?.entityToSelect;
+        // A closed list that names its own values (publication_date_precision; a trial's
+        // phase and masking numbers, oxjob #3263): "3" is "Phase 3".
+        const valueNames = facetConfig?.valueDisplayNames;
+        const valueKey = String(filterValue).toLowerCase();
+        if (valueNames && Object.hasOwn(valueNames, valueKey)) return valueNames[valueKey];
 
         if (filterKey === "institutions.country_code" || filterKey === "country_code" || filterKey.endsWith(".country_code") || entityId === "countries") {
             return openAlexCountries.find(c => c.id.toLowerCase() === filterValue.toLowerCase())?.display_name;
@@ -413,8 +419,8 @@ const api = (function () {
                 ))
         }
 
-        // A small fixed vocabulary the facet carries (clinical trial phases, statuses and
-        // intervention types, oxjob #3263): the API has no autocomplete for vocabularies,
+        // A small fixed list the facet carries (clinical trial statuses, intervention types,
+        // phases and masking levels, oxjob #3263): the API has no autocomplete for vocabularies,
         // so search its values here, shaped like the country hits above.
         if (facetConfig?.localOptions) {
             const term = (searchString || "").trim().toLowerCase()

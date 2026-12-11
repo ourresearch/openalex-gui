@@ -4,7 +4,9 @@ import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { CONTRACT_FIELDS, VIRTUAL_FIELDS } from "@/clinicalTrials/contractFields";
 import {
     SEARCH_FACETS, FACET_OVERRIDES, clinicalTrialFacetConfigs, facetKey, workTrialItems, orgItem, investigatorItem,
+    sponsorItems,
 } from "@/clinicalTrials/facets";
+import { createDisplayFilter } from "@/filterConfigs";
 import { facetConfigs, facetCategories } from "@/facetConfigs";
 import { getFacetConfig } from "@/facetConfigUtils";
 import { getEntityConfig, getEntityConfigs, getEntitiesForBrowser, isEntityTypeVisible } from "@/entityConfigs";
@@ -16,7 +18,7 @@ import {
 
 const T = "clinical-trials";
 
-// A made-up trial in the contract's shape (the golden files are #3244's, outside this repo).
+// A made-up trial in the contract's shape, v2 (the golden files are #3244's, outside this repo).
 const trial = {
     id: "https://openalex.org/R123",
     registration_number: "NCT00000001",
@@ -24,8 +26,9 @@ const trial = {
     scientific_title: "A randomised trial of something against nothing",
     acronym: "SOMETHING",
     study_designs: [{ id: "https://openalex.org/study-designs/randomized-controlled-trial", display_name: "Randomized Controlled Trial" }],
-    phases: [{ id: "https://openalex.org/trial-phases/phase-2", display_name: "Phase 2" },
-        { id: "https://openalex.org/trial-phases/phase-3", display_name: "Phase 3" }],
+    phases: [2, 3],
+    masking: 2,
+    is_masked: true,
     status: null,
     last_known_status: { id: "https://openalex.org/trial-statuses/recruiting", display_name: "Recruiting" },
     start_year: 2020,
@@ -33,8 +36,11 @@ const trial = {
     conditions: ["Asthma"],
     interventions: [{ display_name: "Drug A", type: { id: "https://openalex.org/intervention-types/drug", display_name: "Drug" }, other_names: [] },
         { display_name: "Placebo", type: { id: "https://openalex.org/intervention-types/drug", display_name: "Drug" }, other_names: [] }],
-    lead_sponsor: { institution: { id: null, display_name: "Some Hospital", type: null }, raw_institution_name: "Some Hospital" },
-    collaborators: [{ institution: { id: "https://openalex.org/I1", display_name: "University One" }, raw_institution_name: "Univ. One" }],
+    sponsors: [
+        { institution: { id: null, display_name: "Some Hospital", type: "healthcare" }, raw_institution_name: "Some Hospital", is_lead: true },
+        { institution: { id: "https://openalex.org/I1", display_name: "University One" }, raw_institution_name: "Univ. One", is_lead: false },
+    ],
+    secondary_ids: ["PROTO-1"],
     investigators: [{
         author: { id: null, display_name: "Ann Example" }, raw_author_name: "Ann Example, MD",
         contributor_roles: [{ id: "https://openalex.org/contributor-roles/principal-investigator", display_name: "Principal investigator" }],
@@ -114,22 +120,53 @@ describe("trial facets come from the schema contract", () => {
         }
     });
 
-    it("rows read a record: phases, the raw sponsor, linked collaborators, countries", () => {
+    it("rows read a record: phase, masking, sponsors with the lead marked, countries", () => {
         const read = (key) => getFacetConfig(T, key).extractFn(trial);
-        expect(read("phases.id")).toEqual(["Phase 2", "Phase 3"]);
+        expect(read("phases")).toBe("Phase 2/3");
+        expect(read("masking")).toBe("Double-blind");
+        expect(read("secondary_ids")).toEqual(["PROTO-1"]);
         expect(read("status.id")).toBe("Recruiting (last known)"); // as the list line shows it
         // Vocabulary ids read as names, never raw URLs.
         for (const c of clinicalTrialFacetConfigs().filter((c) => c.localOptions && c.extractFn)) {
             const v = c.extractFn(trial);
             for (const x of Array.isArray(v) ? v : [v]) expect(String(x ?? ""), c.key).not.toMatch(/^https?:/);
         }
-        expect(read("lead_sponsor.institution.id")).toEqual([{ id: null, display_name: "Some Hospital" }]);
-        expect(read("collaborators.institution.id")).toEqual([{ id: "https://openalex.org/I1", display_name: "University One" }]);
+        expect(read("sponsors.institution.id")).toEqual([
+            { id: null, display_name: "Some Hospital", datumNote: "lead" },
+            { id: "https://openalex.org/I1", display_name: "University One" },
+        ]);
+        expect(read("lead_sponsor.id")).toEqual([{ id: null, display_name: "Some Hospital" }]);
+        expect(read("lead_sponsor.type")).toBe("healthcare");
+        expect(read("author.id")).toEqual([expect.objectContaining({ id: null, display_name: "Ann Example, MD" })]);
         expect(read("interventions.type.id")).toEqual(["Drug"]);
         expect(read("countries").map((c) => c.id)).toEqual(["https://openalex.org/countries/GB", "https://openalex.org/countries/US"]);
         expect(read("start_year")).toBe(2020);
         expect(read("ids.nct")).toBe(null);
         for (const c of facetConfigs(T)) if (c.extractFn) expect(() => c.extractFn({}), c.key).not.toThrow();
+    });
+
+    it("the lead is marked only when the registry names one among several sponsors (v2.1)", () => {
+        const s = (is_lead, name) => ({ institution: { id: null, display_name: name }, raw_institution_name: name, is_lead });
+        expect(sponsorItems({ sponsors: [s(null, "A"), s(null, "B")] })).toEqual([
+            { id: null, display_name: "A" }, { id: null, display_name: "B" },
+        ]);
+        expect(sponsorItems({ sponsors: [s(true, "Sole")] })).toEqual([{ id: null, display_name: "Sole" }]);
+        // the lead first, whatever the order; an empty entry doesn't count as another sponsor
+        expect(sponsorItems({ sponsors: [s(false, "B"), s(true, "A")] }).map((x) => x.display_name)).toEqual(["A", "B"]);
+        expect(sponsorItems({ sponsors: [s(true, "A"), { institution: null, raw_institution_name: null }] }))
+            .toEqual([{ id: null, display_name: "A" }]);
+        expect(getFacetConfig(T, "lead_sponsor.id").extractFn({ sponsors: [s(null, "A"), s(null, "B")] })).toEqual([]);
+    });
+
+    it("phase and masking are numbers, filtered and grouped by their names", () => {
+        for (const [key, value, name] of [["phases", "3", "Phase 3"], ["phases", "0", "Phase 0"], ["masking", "2", "Double-blind"], ["masking", "0", "Open label"]]) {
+            const f = createDisplayFilter(T, key, value, false, value);
+            expect(f.asStr, key).toBe(`${key}:${value}`);
+            expect(f.displayValue, key).toBe(name);
+        }
+        expect(getFacetConfig(T, "phases").localOptions.map((o) => o.display_name))
+            .toEqual(["Phase 0", "Phase 1", "Phase 2", "Phase 3", "Phase 4"]);
+        expect(getFacetConfig(T, "is_masked").type).toBe("boolean");
     });
 
     it("an unmatched organization or investigator keeps the printed name", () => {
@@ -233,7 +270,10 @@ describe("the trial page's facts, timeline and eligibility line", async () => {
     it("facts, timeline and eligibility read the record", () => {
         const t = { ...trial, start_date: "2030-01-01", start_date_precision: "month", start_date_is_estimated: true, registration_date: "2019-05-02" };
         const labels = trialFacts(t).map((f) => f.label);
-        expect(labels).toEqual(["Registration", "Status", "Phases", "Design", "Enrollment", "Start"]);
+        expect(labels).toEqual(["Registration", "Status", "Phase", "Design", "Masking", "Enrollment", "Start"]);
+        expect(trialFacts(t).find((f) => f.label === "Phase").value).toBe("Phase 2/3");
+        expect(trialFacts({ ...t, masking: null, is_masked: true }).find((f) => f.label === "Masking").value).toBe("Blinded");
+        expect(trialFacts({ ...t, phases: [0] }).find((f) => f.label === "Phase").value).toBe("Phase 0");
         const tl = trialTimeline(t, "2026-12-10");
         expect(tl.map((r) => r.label)).toEqual(["Registered", "Starts"]);
         expect(tl[1]).toMatchObject({ date: "Jan 2030", estimated: true, future: true });
@@ -244,26 +284,31 @@ describe("the trial page's facts, timeline and eligibility line", async () => {
 
     it("the head names the trial and its registry number, and links the API's trial path", () => {
         expect(recordDescription(T, { ...trial, status: { display_name: "Completed" } }))
-            .toMatch(/^Phase 2\/Phase 3 randomized controlled trial \(NCT00000001\); completed; 120 participants; in 2 countries/);
+            .toMatch(/^Phase 2\/3 randomized controlled trial \(NCT00000001\); completed; 120 participants; in 2 countries; sponsored by Some Hospital/);
+        // an unmatched lead reads as printed, as the Sponsors row shows it
+        const printed = { ...trial, sponsors: [{ institution: { id: null, display_name: "x" }, raw_institution_name: "Printed", is_lead: true }] };
+        expect(recordDescription(T, printed)).toMatch(/sponsored by Printed/);
+        expect(recordJsonLd(T, printed).sponsor.name).toBe("Printed");
         const ld = recordJsonLd(T, trial);
         expect(ld["@type"]).toBe("MedicalTrial");
+        expect(ld.phase).toBe("Phase 2/3");
+        expect(ld.sponsor.name).toBe("Some Hospital");
         expect(ld.url).toBe("https://openalex.org/clinical-trials/R123");
         expect(apiUrl(trial)).toBe("https://api.openalex.org/clinical-trials/R123");
     });
 });
 
 describe("trial vocabulary ids shorten like entity ids", () => {
-    it("phase, status and intervention-type filters carry their vocabulary for typed search", () => {
+    it("status and intervention-type filters carry their vocabulary for typed search", () => {
         withFlag(true);
-        for (const key of ["phases.id", "status.id", "interventions.type.id"]) {
+        for (const key of ["status.id", "interventions.type.id"]) {
             const opts = getFacetConfig(T, key)?.localOptions;
             expect(opts?.length, key).toBeGreaterThan(2);
             expect(opts.every((o) => o.id.startsWith("https://openalex.org/") && o.display_name), key).toBe(true);
         }
     });
 
-    it("phase, status and intervention type filter values are short", () => {
-        expect(openalexId.getShortId("https://openalex.org/trial-phases/phase-3")).toBe("phase-3");
+    it("status and intervention type filter values are short", () => {
         expect(openalexId.getShortId("https://openalex.org/trial-statuses/recruiting")).toBe("recruiting");
         expect(openalexId.getShortId("https://openalex.org/intervention-types/drug")).toBe("drug");
     });

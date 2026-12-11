@@ -22,6 +22,32 @@ export function formatTrialDate(date, precision) {
     return `${Number(d)} ${month} ${y}`;
 }
 
+// Phase and masking are numbers 0-4 (contract v2: no lists of words). Phase 0 is
+// ClinicalTrials.gov's "Early Phase 1"; masking is the level the registry reports.
+export const PHASE_NAMES = { 0: 'Phase 0', 1: 'Phase 1', 2: 'Phase 2', 3: 'Phase 3', 4: 'Phase 4' };
+export const MASKING_NAMES = { 0: 'Open label', 1: 'Single-blind', 2: 'Double-blind', 3: 'Triple-blind', 4: 'Quadruple-blind' };
+
+/** [3] -> "Phase 3"; a combined phase [2, 3] -> "Phase 2/3"; none -> null. */
+export function phasesLabel(phases) {
+    const ns = [...new Set(list(phases).filter((n) => Number.isInteger(n) && n >= 0 && n <= 4))].sort((a, b) => a - b);
+    return ns.length ? `Phase ${ns.join('/')}` : null;
+}
+
+/** "Double-blind"; "Blinded" when the registry says blinded without a level; null when unstated. */
+export function maskingLabel(t) {
+    if (MASKING_NAMES[t?.masking]) return MASKING_NAMES[t.masking];
+    if (t?.is_masked === true) return 'Blinded';
+    if (t?.is_masked === false) return MASKING_NAMES[0];
+    return null;
+}
+
+/** The sponsor the registry marks as lead, or null (none marked: v2.1's is_lead null). */
+export const leadSponsor = (t) => list(t?.sponsors).find((s) => s?.is_lead === true) || null;
+
+/** A sponsor's name as the Sponsors row shows it: the matched institution's, else the printed one. */
+export const sponsorName = (s) => (s?.institution?.id ? s.institution.display_name
+    : (s?.raw_institution_name || s?.institution?.display_name)) || null;
+
 // Status tone for the chip: open, finished, stopped or not known.
 const STATUS_TONE = {
     'not-yet-recruiting': 'active', recruiting: 'active', 'enrolling-by-invitation': 'active',
@@ -41,7 +67,7 @@ export function trialStatus(t) {
     };
 }
 
-/** A search result's line: registry number · status · phases · lead sponsor · years · enrollment. */
+/** A search result's line: registry number · status · phase · lead sponsor · years · enrollment. */
 export function trialSubheaderParts(t) {
     const status = trialStatus(t);
     const years = t.start_year && t.completion_year && t.completion_year !== t.start_year
@@ -49,8 +75,8 @@ export function trialSubheaderParts(t) {
     return [
         t.registration_number,
         status.note ? `${status.value} (${status.note})` : t.status?.display_name,
-        list(t.phases).map((p) => p.display_name).join('/'),
-        t.lead_sponsor?.institution?.display_name || t.lead_sponsor?.raw_institution_name,
+        phasesLabel(t.phases),
+        sponsorName(leadSponsor(t)),
         years,
         typeof t.enrollment === 'number' ? `${t.enrollment.toLocaleString('en-US')} participants` : null,
     ];
@@ -69,10 +95,12 @@ export function trialFacts(t) {
     }
     const status = trialStatus(t);
     facts.push({ label: 'Status', chip: true, ...status });
-    const phases = list(t.phases).map((p) => p.display_name).filter(Boolean);
-    if (phases.length) facts.push({ label: phases.length > 1 ? 'Phases' : 'Phase', value: phases.join(' / ') });
+    const phase = phasesLabel(t.phases);
+    if (phase) facts.push({ label: 'Phase', value: phase });
     const designs = list(t.study_designs).map((d) => d.display_name).filter(Boolean);
     if (designs.length) facts.push({ label: 'Design', value: designs.join(', ') });
+    const masking = maskingLabel(t);
+    if (masking) facts.push({ label: 'Masking', value: masking });
     if (t.enrollment !== null && t.enrollment !== undefined) {
         facts.push({ label: 'Enrollment', value: Number(t.enrollment).toLocaleString('en-US'), note: t.enrollment_is_estimated ? 'estimated' : null });
     }

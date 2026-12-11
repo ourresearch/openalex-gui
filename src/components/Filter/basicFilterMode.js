@@ -108,7 +108,7 @@ export const defaultChipsByEntity = {
   // oxjob #3263
   'clinical-trials': [
     { key: 'status.id', label: 'Status', chipType: 'entity', entityToSelect: 'trial-statuses' },
-    { key: 'phases.id', label: 'Phase', chipType: 'entity', entityToSelect: 'trial-phases' },
+    { key: 'phases', label: 'Phase', chipType: 'entity' },
     { key: 'start_year', label: 'Start year', chipType: 'range' },
     { key: 'countries', label: 'Country', chipType: 'entity', entityToSelect: 'countries' },
   ],

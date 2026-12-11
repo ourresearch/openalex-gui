@@ -41,9 +41,10 @@ const virtual = (contract.virtual || []).flatMap((v) => String(v.name).split(','
     fills: v.fills,
 })));
 
-// The trial vocabularies (phases, statuses, intervention types): small fixed lists the
-// filter menus search locally, as the API has no autocomplete for vocabularies.
-const VOCABS = ['trial-phases', 'trial-statuses', 'intervention-types'];
+// The trial vocabularies (statuses, intervention types): small fixed lists the filter
+// menus search locally, as the API has no autocomplete for vocabularies. Phase and
+// masking are numbers since contract v2 (no vocabulary; their labels: trialPage.js).
+const VOCABS = ['trial-statuses', 'intervention-types'];
 const vocabFile = JSON.parse(readFileSync(join(dirname(input), 'vocabularies.json'), 'utf8'));
 const vocabularies = Object.fromEntries(VOCABS.map((name) => {
     if (!Array.isArray(vocabFile[name])) throw new Error(`vocabularies.json has no ${name}`);

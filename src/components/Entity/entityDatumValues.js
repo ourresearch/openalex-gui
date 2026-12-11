@@ -29,7 +29,8 @@ export function entityLinkItems(rawValue) {
   // An author whose name carries roles counts too, profile or not: a book whose whole
   // byline is editors added from Crossref, none with an author id yet (oxjob #2075 D11),
   // must still show "(Editor)" after each name rather than fall back to plain strings.
-  if (validItems.length > 0 && validItems.some(o => o?.id || contributorRoleItems(o).length)) return validItems;
+  // So must a list with a datumNote on an item (a trial's lead sponsor, oxjob #3263).
+  if (validItems.length > 0 && validItems.some(o => o?.id || contributorRoleItems(o).length || o?.datumNote)) return validItems;
   return null;
 }
 
