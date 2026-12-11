@@ -149,9 +149,8 @@ const entityConfigs = reactive({
         ],
     },
     // oxjob #3263: clinical trials, a native entity (R ids) that rhymes with works and awards.
-    // Hidden until launch: `featureFlag` shows the pages, search and work-page links only
-    // while the `clinical_trials` flag is on (isEntityTypeVisible). Launch = delete it (and
-    // recordRoutes' `hidden`). Facets come from the schema contract (src/clinicalTrials/facets.js).
+    // Launched (Launch A): no `featureFlag`, so visible to everyone. Facets come from the
+    // schema contract (src/clinicalTrials/facets.js).
     "clinical-trials": {
         icon: "mdi-clipboard-pulse-outline",
         name: "clinical-trials",
@@ -160,7 +159,6 @@ const entityConfigs = reactive({
         // authored: the /meta catalog has no trials before launch
         displayName: "clinical trials",
         displayNameSingular: "clinical trial",
-        featureFlag: "clinical_trials",
         exportMode: "client",
         exportColumns: [
             { key: "id", label: "ID" },

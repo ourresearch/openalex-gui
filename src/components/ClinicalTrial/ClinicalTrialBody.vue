@@ -183,9 +183,10 @@
 // The trial page's body (oxjob #3263): details, linked works, investigators and sites,
 // with a sidebar of counts and dates. Shown only behind the clinical_trials flag until
 // launch (the router 404s trial pages without it).
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import filters from '@/filters';
 import { api } from '@/api';
+import { worksTrialFieldsVisible } from '@/featureFlags';
 import { urlBase } from '@/apiConfig';
 import * as openalexId from '@/openalexId';
 import { worksByIdsUrl } from '@/composables/useCurationDescriptor';
@@ -320,11 +321,13 @@ async function fetchWorks(trial) {
     }
   };
   const fetchLinked = async () => {
+    // The works filter clinical_trials.id is served from Launch B; ask for it only then.
+    if (!worksTrialFieldsVisible()) return NO_LINKED;
     try {
       const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trial.id)}&include_xpac=true&per-page=10&sort=cited_by_count:desc`);
       return { count: resp?.meta?.count || 0, results: resp?.results || [] };
     } catch (e) {
-      if (e?.response?.status !== 400) failed = true; // 400: not served before launch
+      if (e?.response?.status !== 400) failed = true; // 400: not served yet
       return NO_LINKED;
     }
   };
@@ -368,10 +371,16 @@ watch(() => props.trial?.id, () => {
 });
 
 // Load on opening the Works tab; a load that failed tries again on the next opening.
-watch(() => [tab.value, props.trial?.id], ([t, id]) => {
-  if (t !== 'works' || !id || (worksFor.value === id && !worksError.value)) return;
+// A page opened on ?tab=works loads once mounted: never on the server (a server render
+// calls no API) and never during hydration (the loading state would differ from the
+// server's HTML).
+function maybeLoadWorks() {
+  const id = props.trial?.id;
+  if (tab.value !== 'works' || !id || (worksFor.value === id && !worksError.value)) return;
   startLoadWorks(id);
-}, { immediate: true });
+}
+onMounted(maybeLoadWorks);
+watch(() => [tab.value, props.trial?.id], maybeLoadWorks);
 
 // A tab this trial doesn't have (a ?tab=sites link to a trial with no sites) shows Details.
 watch(() => [tab.value, investigators.value.length, sites.value.length], ([t, nInv, nSites]) => {

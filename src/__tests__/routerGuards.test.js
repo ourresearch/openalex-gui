@@ -169,21 +169,12 @@ describe("navigation guards on vue-router 5", () => {
   });
 });
 
-// The MCP sign-in (OAuth consent, oxjob #1266): a logged-out visitor lands on
-// /oauth/consent from the MCP server, is sent to /login with the way back, gets a
-// magic link by email (users-api puts `redirect` in the link), and comes back to
-// the consent page, which must read exactly the query it was first given. Nuxt
-// re-spells the first URL (vue-router's encoding instead of the visitor's), so the
-// `redirect` value is decoded one level further than on master; the round trip
-// must still land on the same query, character for character.
-// Clinical trials stay hidden until launch (oxjob #3263): with the flag off every trial URL
-// is the 404 page at the URL asked for, with no lookup and no redirect that names the entity.
-describe("clinical trials behind their flag", () => {
-  let flagOn = false;
+// Clinical trials are public since Launch A (oxjob #3263): their search, record, shortcut
+// and registry-number pages open for everyone, with no feature flag.
+describe("clinical trials, public", () => {
   beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => {});
-    flagOn = false;
-    setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: flagOn }));
+    setFeatureFlagSource(() => ({ [CLINICAL_TRIALS_FLAG]: false }));
     apiGet.mockClear();
   });
   afterAll(() => {
@@ -191,22 +182,9 @@ describe("clinical trials behind their flag", () => {
     vi.restoreAllMocks();
   });
 
-  it.each([
-    "/clinical-trials",
-    "/clinical-trials?filter=display_name.search:covid",
-    "/clinical-trials/R12",
-    "/clinical-trials/NCT01131676",
-    "/R12",
-  ])("flag off: %s is the 404 page, unredirected, with no lookup", async (url) => {
-    const r = await go(url);
-    expect(r.name).toBe("PageNotFound");
-    expect(r.path).toBe(url.split("?")[0]);
-    expect(apiGet).not.toHaveBeenCalled();
-  });
-
-  it("flag on: search, record, shortcut and registry-number pages open", async () => {
-    flagOn = true;
+  it("flag off: search, record, shortcut and registry-number pages open", async () => {
     expect((await go("/clinical-trials")).name).toBe("Serp");
+    expect((await go("/clinical-trials?filter=display_name.search:covid")).name).toBe("Serp");
     expect((await go("/clinical-trials/R12")).params).toEqual({ entityType: "clinical-trials", entityId: "R12" });
     expect((await go("/R12")).params).toEqual({ entityType: "clinical-trials", entityId: "R12" });
     const r = await go("/clinical-trials/NCT01131676?tab=sites");
@@ -214,12 +192,19 @@ describe("clinical trials behind their flag", () => {
     expect(r.query).toEqual({ tab: "sites" });
   });
 
-  it("other entities are untouched by the flag", async () => {
+  it("other entities are untouched", async () => {
     expect((await go("/W2146264128")).params).toEqual({ entityType: "works", entityId: "W2146264128" });
     expect((await go("/works")).name).toBe("Serp");
   });
 });
 
+// The MCP sign-in (OAuth consent, oxjob #1266): a logged-out visitor lands on
+// /oauth/consent from the MCP server, is sent to /login with the way back, gets a
+// magic link by email (users-api puts `redirect` in the link), and comes back to
+// the consent page, which must read exactly the query it was first given. Nuxt
+// re-spells the first URL (vue-router's encoding instead of the visitor's), so the
+// `redirect` value is decoded one level further than on master; the round trip
+// must still land on the same query, character for character.
 describe("MCP login round trip through /login and the magic link", () => {
   const RETURN = "https://mcp.openalex.org/oauth/callback?state=a+b%2Bc&x=1&y=two words&z=%23frag&u=caf\u00e9&p=100%25";
   const cases = {

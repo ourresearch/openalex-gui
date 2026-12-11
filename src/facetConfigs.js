@@ -7,6 +7,7 @@ import {continentForCountryCode} from "@/continents";
 import {globalSouthCountryCodes} from "@/globalSouth";
 import {listedInLabel} from "@/listedIn";
 import {clinicalTrialFacetConfigs, worksClinicalTrialFacetConfigs} from "@/clinicalTrials/facets";
+import {worksTrialFieldsVisible} from "@/featureFlags";
 
 // Alternate names are alternatives *to* the display name, so the display name
 // itself should never appear in the list.
@@ -5198,7 +5199,8 @@ const facetConfigs = function (entityType) {
         ...ret,
         // Only for the entity they filter (or a lookup across all entities).
         ...(!entityType || entityType === 'clinical-trials' ? clinicalTrialFacetConfigs() : []),
-        ...(!entityType || entityType === 'works' ? worksClinicalTrialFacetConfigs() : []),
+        // Works-side trial filters wait for Launch B (the works API serves them then).
+        ...((!entityType || entityType === 'works') && worksTrialFieldsVisible() ? worksClinicalTrialFacetConfigs() : []),
         ...worksCountFilters,
         ...citedByCountFilters,
         ...institutionFamilyCountFilters,

@@ -11,7 +11,7 @@ import { getEntityConfig, getEntityConfigs, getEntitiesForBrowser, isEntityTypeV
 import { setFeatureFlagSource, CLINICAL_TRIALS_FLAG } from "@/featureFlags";
 import * as openalexId from "@/openalexId";
 import {
-    RECORD_TYPE_NAMES, parseRecordPath, canonicalRecordId, pathFromApiId, isUnderRecordPrefix,
+    RECORD_TYPE_NAMES, parseRecordPath, canonicalRecordId, pathFromApiId, isUnderRecordPrefix, worksListPlan,
 } from "@/ssr/recordRoutes";
 
 const T = "clinical-trials";
@@ -139,16 +139,17 @@ describe("trial facets come from the schema contract", () => {
     });
 });
 
-describe("the clinical_trials flag hides trials until launch", () => {
-    it("flag off: no trials in the entity lists, the type menu or the works filters", () => {
+describe("trials are public since Launch A; the works side waits for Launch B", () => {
+    it("flag off: trials show everywhere, but works have no trial filters or row yet", () => {
         withFlag(false);
-        expect(isEntityTypeVisible(T)).toBe(false);
-        expect(typeMenu()).not.toContain(T);
-        expect(getEntitiesForBrowser().map((c) => c.name)).not.toContain(T);
+        expect(isEntityTypeVisible(T)).toBe(true);
+        expect(typeMenu()).toContain(T);
+        expect(getEntitiesForBrowser().map((c) => c.name)).toContain(T);
+        expect(facetConfigs(T).length).toBeGreaterThan(0);
         expect(getFacetConfig("works", "clinical_trials.id")).toBeFalsy();
-        expect(facetConfigs("works").some((c) => c.key.startsWith("clinical_trials"))).toBe(false);
-        expect(facetConfigs(T)).toEqual([]);
-        expect(facetConfigs().some((c) => c.entityToFilter === T || c.linkedEntity === T)).toBe(false);
+        const worksSide = (c) => c.key.startsWith("clinical_trials") || c.key.includes("clinical_trial");
+        expect(facetConfigs("works").some(worksSide)).toBe(false);
+        expect(facetConfigs().filter((c) => c.entityToFilter === "works").some(worksSide)).toBe(false);
     });
 
     it("blocked storage reads as flag off instead of throwing", () => {
@@ -156,7 +157,8 @@ describe("the clinical_trials flag hides trials until launch", () => {
         const desc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
         Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("SecurityError"); } });
         try {
-            expect(isEntityTypeVisible(T)).toBe(false);
+            expect(isEntityTypeVisible(T)).toBe(true);
+            expect(facetConfigs("works").some((c) => c.key.startsWith("clinical_trials"))).toBe(false);
             expect(facetConfigs("works").length).toBeGreaterThan(0);
         } finally {
             if (desc) Object.defineProperty(globalThis, "localStorage", desc);
@@ -164,11 +166,10 @@ describe("the clinical_trials flag hides trials until launch", () => {
         }
     });
 
-    it("flag on: trials show, and works gain their trial filters and row", () => {
+    it("flag on: works gain their trial filters and row", () => {
         withFlag(true);
         expect(isEntityTypeVisible(T)).toBe(true);
         expect(typeMenu()).toContain(T);
-        expect(getEntitiesForBrowser().map((c) => c.name)).toContain(T);
         expect(getFacetConfig("works", "clinical_trials.id")?.extractFn).toBeTypeOf("function");
     });
 
@@ -202,12 +203,16 @@ describe("R ids and record routes", () => {
         expect(openalexId.getEntityType("R5")).toBe(T);
     });
 
-    it("trial pages stay client-rendered until launch, but links canonicalize", () => {
-        expect(RECORD_TYPE_NAMES).not.toContain(T);
-        expect(parseRecordPath("/clinical-trials/R1")).toBe(null);
-        expect(parseRecordPath("/R1")).toBe(null);
-        expect(isUnderRecordPrefix("/R1")).toBe(false);
-        expect(isUnderRecordPrefix("/clinical-trials/R1")).toBe(false);
+    it("trial pages are server-rendered since launch, and links canonicalize", () => {
+        expect(RECORD_TYPE_NAMES).toContain(T);
+        expect(parseRecordPath("/clinical-trials/R1")?.apiPath).toBe("clinical-trials/R1");
+        expect(parseRecordPath("/R1")?.apiPath).toBe("clinical-trials/R1");
+        // A registry number isn't a record id: the server sends the SPA shell and the
+        // client router looks it up and goes to the R id.
+        expect(parseRecordPath("/clinical-trials/NCT01131676")).toBe(null);
+        expect(isUnderRecordPrefix("/clinical-trials/NCT01131676")).toBe(true);
+        // The page has its own works tab: no server-side "top works" list.
+        expect(worksListPlan(T, null)).toBe(null);
         expect(canonicalRecordId(T, "r1000000002")).toBe("R1000000002");
         expect(pathFromApiId("https://openalex.org/R1000000002")).toBe("/clinical-trials/R1000000002");
     });

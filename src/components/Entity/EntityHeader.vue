@@ -214,6 +214,7 @@ import EntityCollectionsRow from '@/components/Collection/EntityCollectionsRow.v
 import EntityCollectionButton from '@/components/Entity/EntityCollectionButton.vue';
 import EntityMoreMenu from '@/components/Entity/EntityMoreMenu.vue';
 import SerpResultsExportButton from '@/components/SerpResultsExportButton.vue';
+import { worksTrialFieldsVisible } from '@/featureFlags';
 
 defineOptions({ name: 'EntityHeader' });
 
@@ -253,9 +254,10 @@ const worksExportFilter = computed(() => {
   if (props.isCollection || !shortId.value) return null;
   const config = myEntityConfig.value;
   if (!config?.filterKey) return null;
-  // An entity still behind its flag (clinical trials before launch, oxjob #3263): its
-  // works filter isn't served yet.
+  // An entity still behind its flag has no works filter served yet; nor do clinical
+  // trials until Launch B (oxjob #3263: the works filter clinical_trials.id).
   if (config.featureFlag) return null;
+  if (myEntityType.value === 'clinical-trials' && !worksTrialFieldsVisible()) return null;
   // Repository sources: works where the repo is any location, as the page's
   // works list does.
   const isRepository = myEntityType.value === 'sources' && props.entityData?.type === 'repository';

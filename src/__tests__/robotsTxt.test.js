@@ -128,7 +128,7 @@ describe('robots.txt', () => {
   });
 
   it('covers every entity type the router serves', () => {
-    // An entity behind its feature flag (clinical trials before launch, oxjob #3263)
+    // An entity behind its feature flag (oxjob #3263 built the gate for clinical trials)
     // stays out of robots.txt until it launches.
     const names = getEntityConfigs().filter((c) => !c.featureFlag).map((c) => c.name);
     expect(names.length).toBeGreaterThan(20);
