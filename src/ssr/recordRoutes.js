@@ -41,11 +41,11 @@ export const RECORD_TYPES = {
     concepts: { filterKey: 'concepts.id' },
     topics: { filterKey: 'primary_topic.id' },
     awards: { filterKey: 'awards.id' },
-    // oxjob #3263: hidden until launch, so client-rendered only: the API answers trials
-    // only to admin keys before then, and the pages sit behind a feature flag. A hidden
-    // type is out of RECORD_TYPE_NAMES (no SSR route rule) and the server middleware's
-    // parseRecordPath; links still canonicalize. Launch: delete `hidden: true`.
-    'clinical-trials': { filterKey: 'clinical_trials.id', hidden: true },
+    // oxjob #3263: launched (Launch A). A type marked `hidden: true` is client-rendered only:
+    // out of RECORD_TYPE_NAMES (no SSR route rule) and the server middleware's parseRecordPath.
+    // `worksList: false`: the trial page shows its own works tab (ClinicalTrialBody), so the
+    // server fetches no "top works" list for it.
+    'clinical-trials': { filterKey: 'clinical_trials.id', worksList: false },
     keywords: { idRe: SLUG, filterKey: 'keywords.id' },
     subfields: { idRe: DIGITS, filterKey: 'primary_topic.subfield.id' },
     fields: { idRe: DIGITS, filterKey: 'primary_topic.field.id' },
@@ -169,7 +169,7 @@ export const WORKS_LIST_SELECT = 'id,display_name,publication_year,authorships,p
  */
 export function worksListPlan(type, record) {
     const cfg = RECORD_TYPES[type];
-    if (!cfg || !cfg.filterKey) return null;
+    if (!cfg || !cfg.filterKey || cfg.worksList === false) return null;
     let filterKey = cfg.filterKey;
     if (type === 'sources' && record?.type === 'repository') filterKey = 'locations.source.id';
     const sort = type === 'awards' ? 'publication_year:desc' : 'cited_by_count:desc';

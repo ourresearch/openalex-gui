@@ -181,11 +181,11 @@
 
 <script setup>
 // The trial page's body (oxjob #3263): details, linked works, investigators and sites,
-// with a sidebar of counts and dates. Shown only behind the clinical_trials flag until
-// launch (the router 404s trial pages without it).
-import { ref, computed, watch } from 'vue';
+// with a sidebar of counts and dates.
+import { ref, computed, watch, onMounted } from 'vue';
 import filters from '@/filters';
 import { api } from '@/api';
+import { worksTrialFieldsVisible } from '@/featureFlags';
 import { urlBase } from '@/apiConfig';
 import * as openalexId from '@/openalexId';
 import { worksByIdsUrl } from '@/composables/useCurationDescriptor';
@@ -276,6 +276,15 @@ const worksLoaded = computed(() => worksFor.value === props.trial.id);
 const linkedWorksCount = computed(() => props.trial.cited_by_count
   ?? WORK_LISTS.reduce((n, g) => n + list(props.trial[g.field]).length, 0));
 
+// Results works as a search: the works filter for this trial's yeses once the works API
+// serves it (Launch B), until then the list's own ids (the API takes up to 100 OR'd values).
+function resultsWorksLink(ids) {
+  const filter = worksTrialFieldsVisible()
+    ? `clinical_trials.id:${shortWorkId(props.trial.id)},clinical_trials.reports_results:true`
+    : ids.length <= 100 && `ids.openalex:${ids.map(shortWorkId).join('|')}`;
+  return filter ? { name: 'Serp', params: { entityType: 'works' }, query: { filter, include_xpac: 'true' } } : null;
+}
+
 const workGroups = computed(() => {
   const groups = WORK_LISTS
     .filter((g) => list(props.trial[g.field]).length)
@@ -290,10 +299,7 @@ const workGroups = computed(() => {
         // A list still missing while a load runs (the first or a Try again) shows the spinner.
         loading: worksLoading.value && !results,
         failed: worksLoaded.value && !worksLoading.value && results === null,
-        // The API takes up to 100 OR'd values.
-        link: ids.length <= 100
-          ? { name: 'Serp', params: { entityType: 'works' }, query: { filter: `ids.openalex:${ids.map(shortWorkId).join('|')}`, include_xpac: 'true' } }
-          : null,
+        link: resultsWorksLink(ids),
       };
     });
   if (worksLoaded.value && linked.value.count) {
@@ -325,11 +331,13 @@ async function fetchWorks(trial) {
     }
   };
   const fetchLinked = async () => {
+    // The works filter clinical_trials.id is served from Launch B; ask for it only then.
+    if (!worksTrialFieldsVisible()) return NO_LINKED;
     try {
       const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trial.id)}&include_xpac=true&per-page=10&sort=cited_by_count:desc`);
       return { count: resp?.meta?.count || 0, results: resp?.results || [] };
     } catch (e) {
-      if (e?.response?.status !== 400) failed = true; // 400: not served before launch
+      if (e?.response?.status !== 400) failed = true; // 400: not served yet
       return NO_LINKED;
     }
   };
@@ -373,10 +381,16 @@ watch(() => props.trial?.id, () => {
 });
 
 // Load on opening the Works tab; a load that failed tries again on the next opening.
-watch(() => [tab.value, props.trial?.id], ([t, id]) => {
-  if (t !== 'works' || !id || (worksFor.value === id && !worksError.value)) return;
+// A page opened on ?tab=works loads once mounted: never on the server (a server render
+// calls no API) and never during hydration (the loading state would differ from the
+// server's HTML).
+function maybeLoadWorks() {
+  const id = props.trial?.id;
+  if (tab.value !== 'works' || !id || (worksFor.value === id && !worksError.value)) return;
   startLoadWorks(id);
-}, { immediate: true });
+}
+onMounted(maybeLoadWorks);
+watch(() => [tab.value, props.trial?.id], maybeLoadWorks);
 
 // A tab this trial doesn't have (a ?tab=sites link to a trial with no sites) shows Details.
 watch(() => [tab.value, investigators.value.length, sites.value.length], ([t, nInv, nSites]) => {
