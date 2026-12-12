@@ -1491,6 +1491,33 @@ const facetConfigs = function (entityType) {
             extractFn: (entity) => entity.is_pulled,
             column: { export: { path: "is_pulled" } },
         },
+        // oxjob #2788: the work itself says AI was used to make it, for anything from language editing to the whole
+        // paper. "No" = we found no statement, never "no AI was used". ai_disclosure is the statement, word for word,
+        // first 100 words; it shows on the work page and as a table column. Each displayName equals the registry's.
+        {
+            key: "has_ai_disclosure",
+            entityToFilter: "works",
+            displayName: "has AI disclosure",
+            type: "boolean",
+            booleanValues: ["No AI disclosure found", "Has an AI disclosure"],
+            category: "other",
+            actions: ["filter", "column", "group_by"],
+            icon: "mdi-text-box-check-outline",
+            semanticSearchAllowed: true,
+            extractFn: (entity) => entity.has_ai_disclosure,
+            column: { export: { path: "has_ai_disclosure" } },
+        },
+        {
+            key: "ai_disclosure",
+            entityToFilter: "works",
+            displayName: "AI disclosure",
+            type: "search",
+            category: "other",
+            actions: ["column"],
+            icon: "mdi-text-box-check-outline",
+            column: { render: { kind: "text" }, export: { path: "ai_disclosure" } },
+            extractFn: (entity) => entity?.ai_disclosure || undefined,
+        },
         // oxjob #2264: the notices that retracted, withdrew or removed a work, in `pull_notice_works`
         // [{id, display_name, link_type}]. The filter on a notice's id lists the works it pulled. Like
         // is_pulled, either filter brings pulled works back (the API redirects to include_pulled=true).

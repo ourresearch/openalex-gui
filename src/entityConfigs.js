@@ -48,6 +48,7 @@ const entityConfigs = reactive({
             "authorships.author.id",   // each author's CRediT roles show after the name (oxjob #2075)
             "authorships.institutions.lineage",
             "language",
+            "ai_disclosure",   // oxjob #2788: the work's own statement that AI was used; no row when we found none
             "reviews",   // oxjob #2540: "N reviews" and the list, from the review links (WorkReviews.vue)
             null,
             "primary_topic.id",
