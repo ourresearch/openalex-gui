@@ -131,6 +131,9 @@ describe("trial facets come from the schema contract", () => {
             const col = resolveColumn(T, key);
             return cellToText(buildCell(col.extractFn(trial), col.render, col.booleanValues));
         };
+        // The table hands the title column the whole record, which its cell links by name.
+        expect(buildCell(trial, resolveColumn(T, "display_name").render).items)
+            .toEqual([{ text: trial.display_name, entityId: trial.id }]);
         expect(cell("registration_number")).toBe("NCT00000001");
         expect(cell("secondary_ids")).toBe("PROTO-1");
         expect(cell("id")).toBe(trial.id.split("/").pop());

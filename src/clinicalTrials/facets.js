@@ -499,7 +499,9 @@ function buildTrialFacets() {
             actions,
             actionsPopular: (popular || []).filter((a) => actions.includes(a)),
             extractFn,
-            ...(type === 'search' && extractFn ? { column: { render: textColumnRender(field), ...rest.column } } : {}),
+            // The title column links to the trial itself (isIdentityColumn), so it keeps its own cell.
+            ...(type === 'search' && extractFn && !rest.isIdentityColumn
+                ? { column: { render: textColumnRender(field), ...rest.column } } : {}),
             ...(localOptions ? { localOptions } : {}),
         });
     }
