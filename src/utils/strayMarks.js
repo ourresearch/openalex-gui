@@ -54,9 +54,10 @@ export function strayMarkNotes(search) {
     notes.push('A quotation mark has no partner, so it was ignored. To find an exact phrase, put one at each end.');
   }
   if (parens) {
+    // Not "was ignored": the API drops the mark, while the page's own query may close the group at the end.
     notes.push(parens === 1
-      ? 'A parenthesis has no partner, so it was ignored. Add the missing one to keep that group together.'
-      : `${parens} parentheses have no partner, so they were ignored. Add the missing ones to keep each group together.`);
+      ? 'A parenthesis has no partner, so these results may not be what you meant. Add the missing one to group your words.'
+      : `${parens} parentheses have no partner, so these results may not be what you meant. Add the missing ones to group your words.`);
   }
   return notes;
 }

@@ -1,5 +1,5 @@
 <template>
-  <!-- A search with a quotation mark or parenthesis missing still runs, without it: say so under the
+  <!-- A search with a quotation mark or parenthesis missing still runs, read another way: say so under the
        search box (oxjob #3396). A search that can't run at all gets SearchErrorAlert instead. -->
   <div v-if="notes.length" class="search-syntax-note text-body-2 d-flex align-start px-4 py-3" role="status">
     <v-icon size="18" class="mr-2 mt-1" color="warning">mdi-alert-outline</v-icon>
