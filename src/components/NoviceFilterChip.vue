@@ -32,7 +32,7 @@
           <template #prepend>
             <v-icon size="18" class="mr-2">{{ isActive && isNegatedBool ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank' }}</v-icon>
           </template>
-          <v-list-item-title>NOT {{ chipConfig.label }}</v-list-item-title>
+          <v-list-item-title>{{ falseLabel }}</v-list-item-title>
         </v-list-item>
       </v-list>
     </v-card>
@@ -272,7 +272,10 @@ const chipLabel = computed(() => {
 
   // Entity: resolve display names
   if (opts.length === 1) {
-    return resolvedNames.value[opts[0]] || props.chipConfig.label;
+    const name = resolvedNames.value[opts[0]];
+    // "Unknown" or "Not stated" alone doesn't say what is: "Status: Unknown" (oxjob #3263).
+    if (name && opts[0] === 'null') return `${props.chipConfig.label}: ${name}`;
+    return name || props.chipConfig.label;
   }
   // >1 value: show the count + the entity's plural name (#353 B10), e.g.
   // "5 institutions" — "5 selected" was uninformative. chipConfig.label is
@@ -352,9 +355,11 @@ const isNegatedBool = computed(() => {
   return !!f && (f.isNegated || String(f.value) === 'false');
 });
 
+const falseLabel = computed(() => props.chipConfig.falseLabel || `NOT ${props.chipConfig.label}`);
+
 const booleanLabel = computed(() => {
   if (!isActive.value) return props.chipConfig.label;
-  return isNegatedBool.value ? `NOT ${props.chipConfig.label}` : props.chipConfig.label;
+  return isNegatedBool.value ? falseLabel.value : props.chipConfig.label;
 });
 
 // Write the positive (`:true`) or negated (`:false`) boolean, replacing any

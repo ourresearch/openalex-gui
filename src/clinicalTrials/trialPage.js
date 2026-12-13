@@ -160,3 +160,12 @@ export function eligibilitySummary(e) {
     else if (e.accepts_healthy_volunteers === false) parts.push('No healthy volunteers');
     return parts.join(' · ');
 }
+
+/** The Works tab's line for works the trial counts but the page can't list; null when none. */
+export function unlistedWorksNote(linked, listed) {
+    const n = (linked || 0) - (listed || 0);
+    if (n <= 0) return null;
+    const count = n.toLocaleString('en-US');
+    const which = listed ? `${count} more linked ${n === 1 ? 'work' : 'works'}` : `${count} linked ${n === 1 ? 'work' : 'works'}`;
+    return `${which} can't be listed here yet.`;
+}

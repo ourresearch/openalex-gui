@@ -59,7 +59,7 @@
             </div>
           </v-window-item>
 
-          <!-- Works: the papers that report the trial, its protocol, and the works that cite it -->
+          <!-- Works: the papers that report the trial's results, and every work linked to it -->
           <v-window-item value="works">
             <div v-if="tab === 'works'">
               <div v-for="group in workGroups" :key="group.key" class="works-group">
@@ -79,11 +79,12 @@
                   </div>
                 </template>
               </div>
-              <div v-if="worksLoading && !workGroups.length" class="pa-4"><v-progress-circular indeterminate size="20" width="2" /></div>
+              <div v-if="worksLoading && !workGroups.some((g) => g.loading)" class="pa-4"><v-progress-circular indeterminate size="20" width="2" /></div>
               <div v-if="worksError && !worksLoading" class="pa-5 text-medium-emphasis">
                 Couldn't load some of these works.
                 <v-btn variant="text" size="small" @click="startLoadWorks(trial.id)">Try again</v-btn>
               </div>
+              <div v-else-if="unlistedNote" class="pa-5 text-medium-emphasis">{{ unlistedNote }}</div>
               <div v-else-if="!workGroups.length && worksLoaded && !worksLoading" class="pa-5 text-medium-emphasis">
                 OpenAlex has no works linked to this trial yet.
               </div>
@@ -189,7 +190,7 @@ import { urlBase } from '@/apiConfig';
 import * as openalexId from '@/openalexId';
 import { worksByIdsUrl } from '@/composables/useCurationDescriptor';
 import { countryItem, orgItem, investigatorItem } from '@/clinicalTrials/facets';
-import { trialFacts, trialTimeline, eligibilitySummary } from '@/clinicalTrials/trialPage';
+import { trialFacts, trialTimeline, eligibilitySummary, unlistedWorksNote } from '@/clinicalTrials/trialPage';
 import EntityNew from '@/components/Entity/EntityNew.vue';
 import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
 
@@ -243,20 +244,20 @@ const siteCountries = computed(() => {
 });
 
 const metrics = computed(() => [
-  { label: 'results works', value: props.trial.results_works_count ?? 0 },
+  { label: 'results works', one: 'results work', value: props.trial.results_works_count ?? 0 },
   { label: 'cited by', value: props.trial.cited_by_count ?? 0 },
   { label: 'enrollment', value: props.trial.enrollment },
-  { label: 'sites', value: props.trial.sites_count ?? sites.value.length },
-  { label: 'countries', value: props.trial.countries_distinct_count ?? list(props.trial.countries).length },
-].filter((m) => m.value !== null && m.value !== undefined));
+  { label: 'sites', one: 'site', value: props.trial.sites_count ?? sites.value.length },
+  { label: 'countries', one: 'country', value: props.trial.countries_distinct_count ?? list(props.trial.countries).length },
+].filter((m) => m.value !== null && m.value !== undefined)
+  .map((m) => (m.value === 1 && m.one ? { ...m, label: m.one } : m)));
 
 // ---- linked works ----
-// The record lists its results and protocol works by id; "All linked works"
-// is the works filter clinical_trials.id, which matches every link type (it answers 400
-// until the works side ships at launch, and the group stays away until then).
+// The record lists its results works by id; "All linked works" is the works filter
+// clinical_trials.id, which matches every work that lists the trial (it answers 400 until
+// the works side ships at launch, and the group stays away until then).
 const WORK_LISTS = [
   { key: 'results', label: 'Results', field: 'results_works' },
-  { key: 'protocol', label: 'Protocol', field: 'protocol_works' },
 ];
 const LIST_FETCH = 50; // shortcut: the first 50 of each list; "View as search" shows up to 100
 const shortWorkId = (id) => openalexId.toDisplayFormat(id, 'short');
@@ -271,7 +272,7 @@ const expanded = ref({});
 const shownResults = (group) => (expanded.value[group.key] ? group.results : group.results.slice(0, 5));
 const worksLoaded = computed(() => worksFor.value === props.trial.id);
 
-// cited_by_count counts each linked work once (results, protocol or citation; contract v1 on).
+// cited_by_count counts every work that lists the trial, once (contract v3).
 const linkedWorksCount = computed(() => props.trial.cited_by_count
   ?? WORK_LISTS.reduce((n, g) => n + list(props.trial[g.field]).length, 0));
 
@@ -286,8 +287,9 @@ const workGroups = computed(() => {
         label: g.label,
         count: ids.length,
         results: results || [],
-        loading: !worksLoaded.value && worksLoading.value,
-        failed: worksLoaded.value && results === null,
+        // A list still missing while a load runs (the first or a Try again) shows the spinner.
+        loading: worksLoading.value && !results,
+        failed: worksLoaded.value && !worksLoading.value && results === null,
         // The API takes up to 100 OR'd values.
         link: ids.length <= 100
           ? { name: 'Serp', params: { entityType: 'works' }, query: { filter: `ids.openalex:${ids.map(shortWorkId).join('|')}`, include_xpac: 'true' } }
@@ -302,6 +304,11 @@ const workGroups = computed(() => {
   }
   return groups;
 });
+
+// Until the works API serves clinical_trials.id (Launch B), works that only cite the trial
+// are counted but can't be listed: say so, rather than "no works".
+const unlistedNote = computed(() => (worksLoaded.value && !worksLoading.value && !linked.value.count
+  ? unlistedWorksNote(linkedWorksCount.value, new Set(WORK_LISTS.flatMap((g) => list(props.trial[g.field]))).size) : null));
 
 async function fetchWorks(trial) {
   let failed = false;

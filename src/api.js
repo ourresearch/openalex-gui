@@ -7,7 +7,7 @@ import {oqlForUrl} from "@/oqlSerialize";
 import {createDisplayFilter, createSimpleFilter, filtersAsUrlStr} from "@/filterConfigs";
 import {openAlexCountries} from "@/countries";
 import {isSmallVocabType, searchVocab} from "@/vocabAutocomplete";
-import {getFacetConfig} from "@/facetConfigUtils";
+import {getFacetConfig, facetValueOwnName} from "@/facetConfigUtils";
 import {collectionMatchType, filterCollectionsForField} from "@/collectionFilter";
 import {openAlexSdgs} from "@/sdgs";
 import {isListedInKey, listedInLabel} from "@/listedIn";
@@ -216,9 +216,8 @@ const api = (function () {
         const entityId = facetConfig?.entityToSelect;
         // A closed list that names its own values (publication_date_precision; a trial's
         // phase and masking numbers, oxjob #3263): "3" is "Phase 3".
-        const valueNames = facetConfig?.valueDisplayNames;
-        const valueKey = String(filterValue).toLowerCase();
-        if (valueNames && Object.hasOwn(valueNames, valueKey)) return valueNames[valueKey];
+        const ownName = facetValueOwnName(facetConfig, filterValue);
+        if (ownName !== null) return ownName;
 
         if (filterKey === "institutions.country_code" || filterKey === "country_code" || filterKey.endsWith(".country_code") || entityId === "countries") {
             return openAlexCountries.find(c => c.id.toLowerCase() === filterValue.toLowerCase())?.display_name;

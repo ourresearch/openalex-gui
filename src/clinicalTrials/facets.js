@@ -105,7 +105,7 @@ export const FACET_OVERRIDES = {
     },
     is_masked: { displayName: 'masked', category: 'design', icon: 'mdi-eye-off-outline' },
     'status.id': {
-        category: 'design', entityToSelect: 'trial-statuses',
+        category: 'design', entityToSelect: 'trial-statuses', displayNullAs: 'Unknown',
         icon: 'mdi-progress-check', popular: ['filter', 'group_by'],
         // Null status: the registry's last known one, marked, as the list line and Details show it.
         extractFn: (t) => t.status?.display_name
@@ -117,7 +117,8 @@ export const FACET_OVERRIDES = {
     },
     'interventions[].type.id': {
         displayName: 'intervention type', category: 'design', entityToSelect: 'intervention-types',
-        icon: 'mdi-pill', popular: ['filter', 'group_by'],
+        // "Other" is a type the registry states; a trial with no stated type is null (contract v3).
+        icon: 'mdi-pill', popular: ['filter', 'group_by'], displayNullAs: 'Not stated',
         extractFn: (t) => uniq(list(t.interventions).map((i) => i?.type?.display_name)),
     },
     registrations_count: { category: 'ids', icon: 'mdi-counter' },
@@ -283,11 +284,6 @@ export const FACET_OVERRIDES = {
         displayName: 'results work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.results_works),
     },
-    protocol_works_count: { category: 'citation', icon: 'mdi-file-document-edit-outline' },
-    protocol_works: {
-        displayName: 'protocol work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
-        extractFn: (t) => workIds(t.protocol_works),
-    },
     referenced_works_count: { category: 'citation' },
     referenced_works: {
         displayName: 'referenced work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
@@ -316,7 +312,11 @@ export const FACET_OVERRIDES = {
 };
 
 // Registry numbers filter as ids.<registry>; the contract writes the key once.
-const REGISTRY_LABELS = { nct: 'NCT number', isrctn: 'ISRCTN', eudract: 'EudraCT number', ctis: 'CTIS number', chictr: 'ChiCTR number' };
+const REGISTRY_LABELS = {
+    nct: 'NCT number', isrctn: 'ISRCTN', eudract: 'EudraCT number', ctis: 'CTIS number', chictr: 'ChiCTR number',
+    drks: 'DRKS number', eclaire: 'ECLAIRE number', humres: 'HumRes number', renis: 'RENIS number',
+    healthcanada: 'Health Canada number', tfda: 'Taiwan FDA number',
+};
 
 // Filters the API serves that aren't fields (the contract's `virtual` list): labels for
 // the boolean ones. Date ranges (from_/to_) aren't facets; the year ranges cover them.
@@ -499,21 +499,18 @@ function buildTrialFacets() {
 
 // ---------- the works side ----------
 
-// One row per trial on a work page: "NCT01131676 (results, citation)", linked when
-// OpenAlex holds the trial. The works field has one entry per (trial, link type).
+// One row per trial on a work page: its registry number, linked when OpenAlex holds the
+// trial. The works field lists each trial once and says whether the work reports its
+// results (contract v3); those trials come first, marked, since a review can cite hundreds.
 export function workTrialItems(work) {
-    const byTrial = new Map();
-    for (const link of list(work?.clinical_trials)) {
-        const number = list(link?.registration_numbers)[0];
-        if (!number && !link?.id) continue;
-        const key = link.id || number;
-        if (!byTrial.has(key)) byTrial.set(key, { id: link.id || null, number: number || openalexId.toDisplayFormat(link.id, 'short') || link.id, types: [] });
-        if (link.link_type && !byTrial.get(key).types.includes(link.link_type)) byTrial.get(key).types.push(link.link_type);
-    }
-    return [...byTrial.values()].map((t) => ({
-        id: t.id,
-        display_name: t.types.length ? `${t.number} (${t.types.join(', ')})` : t.number,
-    }));
+    const rows = list(work?.clinical_trials).map((link) => {
+        const number = list(link?.registration_numbers)[0] || openalexId.toDisplayFormat(link?.id, 'short') || link?.id;
+        return number && { reports: link.reports_results === true, item: { id: link.id || null, display_name: number } };
+    }).filter(Boolean);
+    return [
+        ...rows.filter((r) => r.reports).map((r) => ({ ...r.item, datumNote: 'results in this work' })),
+        ...rows.filter((r) => !r.reports).map((r) => r.item),
+    ];
 }
 
 /** The works filters and rows for a work's links to trials, behind the trials flag. */
@@ -525,10 +522,17 @@ export function worksClinicalTrialFacetConfigs() {
             ...base, key: 'clinical_trials.id', displayName: 'clinical trial', type: 'selectEntity',
             entityToSelect: TRIALS, isManyOptions: true, actions: ['filter', 'group_by', 'column'],
             icon: 'mdi-clipboard-pulse-outline', extractFn: workTrialItems,
+            // The table shows registry numbers, so the CSV does too (a work carries no trial names).
+            column: { export: { path: 'clinical_trials.registration_numbers' } },
         },
         {
-            ...base, key: 'clinical_trials.link_type', displayName: 'clinical trial link type', type: 'selectEntity',
-            actions: ['filter', 'group_by'], icon: 'mdi-link-variant',
+            // False means some trial the work cites whose results it doesn't report: a paper can
+            // report one trial and cite others, so it matches both, and "NOT reports..." would be
+            // wrong. For the same reason there's no group-by here, though the API has one: the yes/no
+            // donut would show a share of neither the works nor the trials.
+            ...base, key: 'clinical_trials.reports_results', displayName: "Reports a trial's results", displayNameVerbatim: true,
+            valueDisplayNames: { true: "Reports a trial's results", false: 'Cites a trial without reporting its results' },
+            type: 'boolean', actions: ['filter'], icon: 'mdi-file-check-outline',
         },
         {
             ...base, key: 'clinical_trials.registration_numbers', displayName: 'clinical trial registration number',

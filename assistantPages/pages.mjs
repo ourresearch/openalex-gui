@@ -9,7 +9,7 @@ export const API = "https://api.openalex.org";
 const DOCS = "https://help.openalex.org/llms.txt";
 
 // One-letter id prefixes (src/openalexId.js NATIVE_PREFIX_TO_ENTITY; a test keeps them equal).
-export const NATIVE = { w: "works", a: "authors", s: "sources", i: "institutions", p: "publishers", f: "funders", c: "concepts", t: "topics", g: "awards" };
+export const NATIVE = { w: "works", a: "authors", s: "sources", i: "institutions", p: "publishers", f: "funders", c: "concepts", t: "topics", g: "awards", r: "clinical-trials" };
 
 // Every entity type a page is built for (keys) and its singular.
 export const SINGULAR = {

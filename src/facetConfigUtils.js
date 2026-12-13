@@ -198,3 +198,15 @@ export {
     findFacetConfigs,
     facetsByCategory,
 }
+
+/**
+ * The name a facet itself gives a filter value, or null when it gives none (then the name
+ * comes from the value's entity): a closed list's own names (a trial's phase "3" is
+ * "Phase 3"), and what the null filter means ("Not stated"), never the word "null".
+ */
+export function facetValueOwnName(facetConfig, value) {
+    const key = String(value).toLowerCase();
+    const names = facetConfig?.valueDisplayNames;
+    if (names && Object.hasOwn(names, key)) return names[key];
+    return key === "null" ? (facetConfig?.displayNullAs ?? null) : null;
+}

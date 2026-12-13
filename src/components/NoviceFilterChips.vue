@@ -36,7 +36,7 @@ import NoviceFilterChip from '@/components/NoviceFilterChip.vue';
 import NoviceFilterDialog from '@/components/NoviceFilterDialog.vue';
 import { url } from '@/url';
 import { filtersFromUrlStr } from '@/filterConfigs';
-import { getFacetConfig, facetsByCategory } from '@/facetConfigUtils';
+import { getFacetConfig, facetsByCategory, facetValueOwnName } from '@/facetConfigUtils';
 import { facetTypeToChipType, defaultChipsByEntity, semanticDefaultChipConfigs, withoutSearchBoxControlFilters } from '@/components/Filter/basicFilterMode';
 
 defineOptions({ name: 'NoviceFilterChips' });
@@ -104,6 +104,7 @@ function chipConfigFromFacetConfig(facetConfig, isPending = false) {
     // Verbatim labels (e.g. the collection filter's "Work is in collection", #367)
     // are already sentence-cased; titleCase would wrongly capitalise every word.
     label: facetConfig.displayNameVerbatim ? facetConfig.displayName : titleCase(facetConfig.displayName),
+    falseLabel: facetValueOwnName(facetConfig, false), // a boolean whose false isn't "NOT <label>" (oxjob #3263)
     chipType,
     entityToSelect: facetConfig.entityToSelect,
     icon: facetConfig.icon,

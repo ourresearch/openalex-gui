@@ -2,11 +2,13 @@
 // feature flag that hides the entity until launch, ids and record routes.
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { CONTRACT_FIELDS, VIRTUAL_FIELDS } from "@/clinicalTrials/contractFields";
+import { facetValueOwnName } from "@/facetConfigUtils";
 import {
     SEARCH_FACETS, FACET_OVERRIDES, clinicalTrialFacetConfigs, facetKey, workTrialItems, orgItem, investigatorItem,
     sponsorItems,
 } from "@/clinicalTrials/facets";
-import { createDisplayFilter } from "@/filterConfigs";
+import { createDisplayFilter, createSimpleFilter, filtersAsUrlStr } from "@/filterConfigs";
+import { getColumnExportSpec } from "@/components/Results/Table/columnConfig";
 import { facetConfigs, facetCategories } from "@/facetConfigs";
 import { getFacetConfig } from "@/facetConfigUtils";
 import { getEntityConfig, getEntityConfigs, getEntitiesForBrowser, isEntityTypeVisible } from "@/entityConfigs";
@@ -120,6 +122,12 @@ describe("trial facets come from the schema contract", () => {
         }
     });
 
+    it("a trial lists its results works, and no protocol works (contract v3)", () => {
+        expect([...paths].filter((p) => /protocol/.test(p))).toEqual([]);
+        expect(facetConfigs(T).filter((c) => /protocol/.test(c.key))).toEqual([]);
+        expect(getFacetConfig(T, "results_works")).toBeTruthy();
+    });
+
     it("rows read a record: phase, masking, sponsors with the lead marked, countries", () => {
         const read = (key) => getFacetConfig(T, key).extractFn(trial);
         expect(read("phases")).toBe("Phase 2/3");
@@ -217,17 +225,41 @@ describe("the clinical_trials flag hides trials until launch", () => {
 });
 
 describe("a work's links to trials", () => {
-    it("one item per trial with its link types; unheld trials stay text", () => {
-        const items = workTrialItems({ clinical_trials: [
-            { id: "https://openalex.org/R1", registration_numbers: ["NCT01131676"], link_type: "results" },
-            { id: "https://openalex.org/R1", registration_numbers: ["NCT01131676", "2009-016051-36"], link_type: "citation" },
-            { id: null, registration_numbers: ["ACTRN12620000445976"], link_type: "citation" },
-        ] });
-        expect(items).toEqual([
-            { id: "https://openalex.org/R1", display_name: "NCT01131676 (results, citation)" },
-            { id: null, display_name: "ACTRN12620000445976 (citation)" },
+    const lecanemab = { clinical_trials: [ // one paper: reports one trial, cites others
+        { id: "https://openalex.org/R1", registration_numbers: ["NCT01767311"], reports_results: false },
+        { id: "https://openalex.org/R2", registration_numbers: ["NCT03887455", "2018-004739-58"], reports_results: true },
+        { id: "https://openalex.org/R3", registration_numbers: [], reports_results: false },
+        { id: null, registration_numbers: ["ACTRN12620000445976"], reports_results: false },
+        { id: null, registration_numbers: [], reports_results: false },
+    ] };
+
+    it("lists each trial once, the one whose results the work reports first and marked", () => {
+        expect(workTrialItems(lecanemab)).toEqual([
+            { id: "https://openalex.org/R2", display_name: "NCT03887455", datumNote: "results in this work" },
+            { id: "https://openalex.org/R1", display_name: "NCT01767311" },
+            { id: "https://openalex.org/R3", display_name: "R3" },
+            { id: null, display_name: "ACTRN12620000445976" },
         ]);
         expect(workTrialItems({})).toEqual([]);
+        expect(workTrialItems({ clinical_trials: null })).toEqual([]);
+    });
+
+    it("works filter by yes or no on reporting a trial's results; no trial link types", () => {
+        withFlag(true);
+        const keys = facetConfigs("works").map((c) => c.key).filter((k) => k.includes("clinical_trial"));
+        expect(keys.sort()).toEqual([
+            "cited_by_clinical_trial_count", "clinical_trials.id", "clinical_trials.registration_numbers", "clinical_trials.reports_results",
+        ]);
+        const facet = getFacetConfig("works", "clinical_trials.reports_results");
+        expect(facet).toMatchObject({ type: "boolean", displayName: "Reports a trial's results", displayNameVerbatim: true });
+        expect(facet.actions).toEqual(["filter"]);
+        // false matches a paper that reports one trial and cites another, so it never reads "NOT reports"
+        expect(facetValueOwnName(facet, false)).toBe("Cites a trial without reporting its results");
+        expect(facetValueOwnName(getFacetConfig("works", "has_abstract"), false)).toBe(null); // others keep "NOT"
+        for (const value of [true, false]) {
+            expect(filtersAsUrlStr([createSimpleFilter("works", facet.key, value)])).toBe(`clinical_trials.reports_results:${value}`);
+        }
+        expect(getColumnExportSpec("works", "clinical_trials.id").path).toBe("clinical_trials.registration_numbers");
     });
 });
 
@@ -298,6 +330,17 @@ describe("the trial page's facts, timeline and eligibility line", async () => {
     });
 });
 
+describe("the Works tab before Launch B", () => {
+    it("says how many linked works it can't list, never 'no works'", async () => {
+        const { unlistedWorksNote } = await import("@/clinicalTrials/trialPage");
+        expect(unlistedWorksNote(5, 0)).toBe("5 linked works can't be listed here yet.");
+        expect(unlistedWorksNote(79, 43)).toBe("36 more linked works can't be listed here yet.");
+        expect(unlistedWorksNote(44, 43)).toBe("1 more linked work can't be listed here yet.");
+        expect(unlistedWorksNote(43, 43)).toBe(null);
+        expect(unlistedWorksNote(undefined, 0)).toBe(null);
+    });
+});
+
 describe("trial vocabulary ids shorten like entity ids", () => {
     it("status and intervention-type filters carry their vocabulary for typed search", () => {
         withFlag(true);
@@ -305,6 +348,49 @@ describe("trial vocabulary ids shorten like entity ids", () => {
             const opts = getFacetConfig(T, key)?.localOptions;
             expect(opts?.length, key).toBeGreaterThan(2);
             expect(opts.every((o) => o.id.startsWith("https://openalex.org/") && o.display_name), key).toBe(true);
+        }
+    });
+
+    it("the lists carry ClinicalTrials.gov's values, in its order (contract v3)", () => {
+        withFlag(true);
+        const pairs = (key) => getFacetConfig(T, key).localOptions.map((o) => [openalexId.getShortId(o.id), o.display_name]);
+        expect(pairs("status.id")).toEqual([
+            ["not-yet-recruiting", "Not yet recruiting"], ["recruiting", "Recruiting"],
+            ["enrolling-by-invitation", "Enrolling by invitation"], ["active-not-recruiting", "Active, not recruiting"],
+            ["suspended", "Suspended"], ["terminated", "Terminated"], ["completed", "Completed"], ["withdrawn", "Withdrawn"],
+        ]);
+        expect(pairs("interventions.type.id")).toEqual([
+            ["drug", "Drug"], ["device", "Device"], ["biological", "Biological/Vaccine"], ["procedure", "Procedure/Surgery"],
+            ["radiation", "Radiation"], ["behavioral", "Behavioral"], ["genetic", "Genetic"],
+            ["dietary-supplement", "Dietary Supplement"], ["combination-product", "Combination Product"],
+            ["diagnostic-test", "Diagnostic Test"], ["other", "Other"],
+        ]);
+    });
+
+    it("a trial with no stated intervention type reads 'Not stated', never 'Other' or 'null'", () => {
+        withFlag(true);
+        expect(createDisplayFilter(T, "interventions.type.id", "null", false, "null").displayValue).toBe("Not stated");
+        // what the basic search box's chip shows (api.getFilterValueDisplayName)
+        const named = (key, value) => facetValueOwnName(getFacetConfig(T, key), value);
+        expect(named("interventions.type.id", "null")).toBe("Not stated");
+        expect(named("status.id", "null")).toBe("Unknown");
+        expect(named("phases", "null")).toBe("Not stated");
+        expect(named("phases", "3")).toBe("Phase 3");
+        expect(named("interventions.type.id", "drug")).toBe(null); // named by its vocabulary
+        expect(named("phases", "constructor")).toBe(null);
+    });
+
+    it("every registry in the launch has a number filter", () => {
+        withFlag(true);
+        const labels = {
+            nct: "NCT number", isrctn: "ISRCTN", drks: "DRKS number", eclaire: "ECLAIRE number", humres: "HumRes number",
+            renis: "RENIS number", healthcanada: "Health Canada number", tfda: "Taiwan FDA number",
+        };
+        for (const [reg, label] of Object.entries(labels)) {
+            const f = getFacetConfig(T, `ids.${reg}`);
+            expect(f?.displayName, reg).toBe(label);
+            expect(f.actions, reg).toContain("filter");
+            expect(f.extractFn({ ids: { [reg]: "X1" } }), reg).toBe("X1");
         }
     });
 
