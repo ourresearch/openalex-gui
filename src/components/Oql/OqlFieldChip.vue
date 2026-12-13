@@ -41,6 +41,7 @@
     :all-keys="ctx.allFieldKeys"
     :popular-keys="ctx.popularFields"
     :get-display-name="ctx.getFieldDisplayName"
+    :get-search-text="ctx.getFieldSearchText"
     :get-icon="ctx.getFieldIcon"
     location="bottom start"
     :offset="[4, 0]"

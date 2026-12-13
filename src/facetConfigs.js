@@ -602,6 +602,20 @@ const facetConfigs = function (entityType) {
             verb: "is exactly",
         },
         {
+            // The authors' names as printed on the paper, whichever profiles the work is on: OQL's
+            // "byline" (oxjob #3396). displayName equals the registry's; searchWords also finds it
+            // in the field pickers when someone types "author name".
+            key: "raw_author_name.search",
+            entityToFilter: "works",
+            displayName: "byline",
+            searchWords: "author name as printed",
+            type: "search",
+            actions: ["filter",],
+            actionsPopular: [],
+            category: "search",
+            icon: "mdi-account-edit-outline",
+        },
+        {
             key: "doi_starts_with",
             entityToFilter: "works",
             type: "search",

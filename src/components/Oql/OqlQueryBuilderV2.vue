@@ -578,7 +578,7 @@ import { buildAddrIndex, buildAddrById, pathForAddr } from "@/components/Oql/oql
 // import OqlBuilderFooter from "@/components/Oql/OqlBuilderFooter.vue";
 import { reconcileTreeIds } from "@/components/Oql/reconcileIds";
 import { oqlForUrl } from "@/oqlSerialize";
-import { fieldKeys, popularFieldKeys, fieldIcon, fieldDisplayName } from "@/components/OqlPlayground/builderFieldMeta";
+import { fieldKeys, popularFieldKeys, fieldIcon, fieldDisplayName, fieldSearchText } from "@/components/OqlPlayground/builderFieldMeta";
 import { OQL_ROLE_CSS_VARS } from "@/components/Oql/oqlPalette";
 import { useChipDrag } from "@/components/Oql/useChipDrag";
 
@@ -798,6 +798,7 @@ const treeIndex = computed(() => {
 const allFieldKeys = computed(() => fieldKeys(getRows.value));
 const popularFields = computed(() => popularFieldKeys(getRows.value, allFieldKeys.value));
 const getFieldDisplayName = (k) => fieldDisplayName(getRows.value, k);
+const getFieldSearchText = (k) => fieldSearchText(getRows.value, k);
 const getFieldIcon = (k) => fieldIcon(getRows.value, k);
 
 // The brick types OqlBrick dispatches (oxjob #467). The anchorOnly entity pickers
@@ -904,6 +905,7 @@ const brickCtx = computed(() => ({
   allFieldKeys: allFieldKeys.value,
   popularFields: popularFields.value,
   getFieldDisplayName,
+  getFieldSearchText,
   getFieldIcon,
   openFieldMenuId: openFieldMenuId.value,
   properties: properties.value,

@@ -42,6 +42,7 @@
       <novice-filter-chips v-if="chipsShown" cap-to-slots />
     </div>
     <search-error-alert v-if="searchError" :message="searchError" class="ma-3 mt-0" />
+    <search-syntax-note v-else class="ma-3 mt-0" />
   </v-card>
 
   <!-- The OQL editor (the IDE: suggestions, name lookup, hover help, `#` notes to the chat). -->
@@ -110,6 +111,7 @@ import { basicCanRepresent, chipSlotCount } from '@/components/Filter/basicFilte
 import { isPipelineResponse } from '@/oqlPipeline';
 import NoviceFilterChips from '@/components/NoviceFilterChips.vue';
 import SearchErrorAlert from '@/components/SearchErrorAlert.vue';
+import SearchSyntaxNote from '@/components/SearchSyntaxNote.vue';
 import OqlStatusChip from '@/components/OqlPlayground/OqlStatusChip.vue';
 import { validateOql } from '@/components/OqlPlayground/oqlEditorApi';
 import { oqlForPageUrl } from '@/components/NlSearch/nlChat';

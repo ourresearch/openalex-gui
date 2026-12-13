@@ -25,6 +25,7 @@
       <div class="search-card-body">
         <search-box single-row borderless />
         <search-error-alert v-if="searchError" :message="searchError" class="mt-3" />
+        <search-syntax-note v-else class="mt-3" />
       </div>
       <div class="search-card-foot">
         <complex-query-card v-if="isComplexQuery" @view-oql="onModeSelect('advanced')" />
@@ -58,6 +59,7 @@
         @update:oqo="onBuilderOqo"
       />
       <search-error-alert v-if="searchError" :message="searchError" class="mb-4 mt-4" />
+      <search-syntax-note v-else class="mb-4 mt-4" />
     </template>
 
     <!-- OQL: the raw query-language view, promoted from the old "view code" dialog
@@ -130,6 +132,7 @@
         </div>
       </v-card>
       <search-error-alert v-if="searchError" :message="searchError" class="mb-4" />
+      <search-syntax-note v-else class="mb-4" />
     </template>
 
     <serp-api-editor v-if="url.isViewSet($route, 'api')" class="mb-6" />
@@ -298,6 +301,7 @@ import ComplexQueryCard from '@/components/ComplexQueryCard.vue';
 import SerpApiEditor from '@/components/SerpApiEditor.vue';
 import SearchBox from '@/components/SearchBox.vue';
 import SearchErrorAlert from '@/components/SearchErrorAlert.vue';
+import SearchSyntaxNote from '@/components/SearchSyntaxNote.vue';
 import DbSearchNotes from '@/components/DbSearchNotes.vue';
 import SerpDiceButton from '@/components/SerpDiceButton.vue';
 import SerpModeTabs from '@/components/Serp/SerpModeTabs.vue';

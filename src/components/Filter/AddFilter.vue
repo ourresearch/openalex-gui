@@ -127,7 +127,7 @@ import { api } from '@/api';
 import filters from '@/filters';
 import { createSimpleFilter } from '@/filterConfigs';
 import { facetConfigs } from '@/facetConfigs';
-import { getFacetConfig } from '@/facetConfigUtils';
+import { getFacetConfig, facetSearchText } from '@/facetConfigUtils';
 
 import EntityValuePicker from '@/components/Filter/EntityValuePicker.vue';
 import SelectionMenu from '@/components/Misc/SelectionMenu.vue';
@@ -210,7 +210,7 @@ const potentialFiltersPopular = computed(() =>
 const potentialFiltersSearchResults = computed(() => {
   const query = searchString.value.toLowerCase();
   return potentialFilters.value.filter(f =>
-    f.displayName.toLowerCase().includes(query)
+    facetSearchText(f).includes(query)
   );
 });
 

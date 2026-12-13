@@ -22,7 +22,7 @@
 // (OqlQueryBuilder) bridges them via OQL_FIELD_KEY_ALIASES on select — the exact same
 // bridge the dialog's select path uses, so the two pickers can never diverge.
 
-import { facetsByCategory } from "@/facetConfigUtils";
+import { facetsByCategory, facetSearchText } from "@/facetConfigUtils";
 import { onCatalogUpdated } from "@/metaCatalog";
 import filters from "@/filters";
 
@@ -82,6 +82,11 @@ export function popularFieldKeys(entity, allKeys) {
 
 export function fieldDisplayName(entity, key) {
   return labelFor(curatedFacets(entity)[key]) || key;
+}
+
+/** What the picker's search box matches for a field (its name and its other words). */
+export function fieldSearchText(entity, key) {
+  return facetSearchText(curatedFacets(entity)[key]) || key;
 }
 
 export function fieldIcon(entity, key) {

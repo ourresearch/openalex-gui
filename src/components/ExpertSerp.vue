@@ -15,6 +15,7 @@
           <!-- Search error shown right under the box, where the user typed, not
                buried down in the results card (zd#9012 / oxjob #397). -->
           <search-error-alert v-if="searchError" :message="searchError" class="mb-4" />
+          <search-syntax-note v-else class="mb-4" />
 
           <!-- #378 C3: a complex (non-flat) OQL query → card instead of chips. -->
           <complex-query-card v-if="isComplexQuery" class="mb-4" @view-oql="showOql = true" />
@@ -148,6 +149,7 @@
       <div v-if="searchError" class="mx-auto mb-4" style="max-width: 800px; width: 100%;">
         <search-error-alert :message="searchError" />
       </div>
+      <search-syntax-note v-else class="mx-auto mb-4" style="max-width: 800px; width: 100%;" />
 
       <!-- Read-only "Show as OQL" render (oxjob #346), flag-gated + kebab-toggled. -->
       <div v-if="oqlFlag && showOql" class="mx-auto mb-4" style="max-width: 800px; width: 100%;">
@@ -271,6 +273,7 @@ import SerpOqlPanel from '@/components/SerpOqlPanel.vue';
 import SerpApiEditor from '@/components/SerpApiEditor.vue';
 import SearchBox from '@/components/SearchBox.vue';
 import SearchErrorAlert from '@/components/SearchErrorAlert.vue';
+import SearchSyntaxNote from '@/components/SearchSyntaxNote.vue';
 import FilterStyleMenu from '@/components/FilterStyleMenu.vue';
 import { importSource } from '@/collectionImportSource';
 

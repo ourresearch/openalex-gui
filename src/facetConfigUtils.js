@@ -150,7 +150,7 @@ const facetsByCategory = function (
 ) {
     const filtered = facetConfigs(entityType)
         .filter(c => {
-            return !searchString || c.displayName.toLowerCase().match(searchString?.toLowerCase())
+            return !searchString || facetSearchText(c).includes(searchString.toLowerCase())
         })
         .filter(c => {
             return !includeOnlyTypes.length || includeOnlyTypes.includes(c.type)
@@ -185,8 +185,15 @@ const facetsByCategory = function (
 }
 
 
+/** What a field picker's search box matches: the field's name, and its other words if it has any. */
+function facetSearchText(config) {
+    return [config?.displayName, config?.searchWords].filter(Boolean).join(" ").toLowerCase()
+}
+
+
 export {
     getFacetConfig,
+    facetSearchText,
     canonicalFilterKey,
     findFacetConfigs,
     facetsByCategory,

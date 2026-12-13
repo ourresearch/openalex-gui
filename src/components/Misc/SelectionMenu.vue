@@ -224,6 +224,11 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
+  // The text a search matches, when it's more than the name shown.
+  getSearchText: {
+    type: Function,
+    default: null
+  },
   getDisplayName: {
     type: Function,
     required: true
@@ -320,7 +325,7 @@ const initialInput = ref(null);
 function searchMatches(query) {
   const q = query.toLowerCase();
   const hits = props.allKeys.filter(key =>
-    props.getDisplayName(key).toLowerCase().includes(q)
+    (props.getSearchText ?? props.getDisplayName)(key).toLowerCase().includes(q)
   );
   if (!q) return hits;
   return hits.sort((a, b) => {
