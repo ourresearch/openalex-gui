@@ -8,7 +8,8 @@ import {
     sponsorItems,
 } from "@/clinicalTrials/facets";
 import { createDisplayFilter, createSimpleFilter, filtersAsUrlStr } from "@/filterConfigs";
-import { getColumnExportSpec, resolveColumn } from "@/components/Results/Table/columnConfig";
+import { getColumnExportSpec, isColumnEligible, resolveColumn } from "@/components/Results/Table/columnConfig";
+import { buildCell, cellToText } from "@/components/Results/Table/cellFormat";
 import { facetConfigs, facetCategories } from "@/facetConfigs";
 import { facetsByCategory, getFacetConfig } from "@/facetConfigUtils";
 import { getEntityConfig, getEntityConfigs, getEntitiesForBrowser, isEntityTypeVisible } from "@/entityConfigs";
@@ -119,8 +120,20 @@ describe("trial facets come from the schema contract", () => {
             expect(getFacetConfig(T, key)?.actions, `group_by ${key}`).toContain("group_by");
         }
         for (const key of cfg.defaultColumns) {
-            expect(getFacetConfig(T, key)?.extractFn, `column ${key}`).toBeTypeOf("function");
+            expect(resolveColumn(T, key), `column ${key}`).toBeTruthy();
         }
+    });
+
+    it("every field that claims a table column has a cell to show it in", () => {
+        const claims = clinicalTrialFacetConfigs().filter((c) => c.actions.includes("column"));
+        expect(claims.filter((c) => !isColumnEligible(c)).map((c) => c.key)).toEqual([]);
+        const cell = (key) => {
+            const col = resolveColumn(T, key);
+            return cellToText(buildCell(col.extractFn(trial), col.render, col.booleanValues));
+        };
+        expect(cell("registration_number")).toBe("NCT00000001");
+        expect(cell("secondary_ids")).toBe("PROTO-1");
+        expect(cell("id")).toBe(trial.id.split("/").pop());
     });
 
     it("the plain word is the filter with an institution's parts, listed before the exact one", () => {

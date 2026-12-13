@@ -1,5 +1,5 @@
 <template>
-  <span class="cell-value" :class="{ 'cell-clamp': !cell.multi }" :title="cellText">
+  <span class="cell-value" :class="{ 'cell-clamp': !cell.multi, 'cell-break-anywhere': hasLongToken }" :title="cellText">
     <!-- empty -->
     <span v-if="cell.empty" class="cell-empty">—</span>
 
@@ -88,6 +88,9 @@ const visibleItems = computed(() => {
   if (!cell.value.multi || expanded.value) return cell.value.items;
   return cell.value.items.slice(0, props.maxItems);
 });
+// A URL or a long id may break mid-word, so it can't stretch its column; words don't, so on a
+// narrow screen the column keeps its longest word whole ("Completed", not "Complete / d").
+const hasLongToken = computed(() => visibleItems.value.some((item) => /\S{21,}/.test(item.text)));
 const hiddenCount = computed(() => {
   if (!cell.value.multi || expanded.value) return 0;
   return Math.max(0, cell.value.items.length - props.maxItems);
@@ -101,8 +104,12 @@ const canCollapse = computed(() =>
 .cell-value {
   display: inline-block;
   max-width: 100%;
-  /* Wrap freely: titles and author lists may span several lines (Scopus/WoS
-     style). Long unbroken tokens (URLs, IDs) break rather than overflow. */
+  /* Wrap freely between words: titles and author lists may span several lines
+     (Scopus/WoS style). */
+  overflow-wrap: break-word;
+}
+/* Long unbroken tokens (URLs, IDs) break rather than widen the column. */
+.cell-break-anywhere {
   overflow-wrap: anywhere;
 }
 /* Only scalar cells (titles, text) get a pathological-length cap — normal

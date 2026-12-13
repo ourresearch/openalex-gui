@@ -387,6 +387,15 @@ function derivedType(field, override) {
 // Exact dates sort and show; filtering by date runs through the year ranges.
 const isDatePath = (path) => /_date$/.test(path);
 
+// How a text field shows in a table cell. The table reads the cell off the facet's type and has
+// none for 'search' (the type of every text field here): without one, a field is missing from the
+// column list and a default column vanishes under its raw key.
+function textColumnRender(field) {
+    if (field.path === 'id') return { kind: 'stringList', bareId: true };
+    if (isDatePath(field.path)) return { kind: 'date' };
+    return { kind: field.path.includes('[]') || field.type.startsWith('list') ? 'stringList' : 'text' };
+}
+
 function derivedActions(field) {
     const actions = [];
     if (field.filter && !isDatePath(field.path)) actions.push('filter');
@@ -476,12 +485,13 @@ function buildTrialFacets() {
         const extractFn = rest.extractFn ?? (offered ? defaultReader(field.path, rest) : undefined);
         if (extractFn && !actions.includes('column')) actions.push('column');
         const category = rest.category ?? 'other';
+        const type = rest.type ?? derivedType(field, rest);
         // A trial vocabulary's values, searched locally when typing in its filter.
         const localOptions = VOCABULARIES[rest.entityToSelect];
         out.push({
             key: facetKey(field.path),
             entityToFilter: TRIALS,
-            type: derivedType(field, rest),
+            type,
             icon: DEFAULT_ICONS[category],
             displayName: humanize(field.path),
             ...rest,
@@ -489,6 +499,7 @@ function buildTrialFacets() {
             actions,
             actionsPopular: (popular || []).filter((a) => actions.includes(a)),
             extractFn,
+            ...(type === 'search' && extractFn ? { column: { render: textColumnRender(field), ...rest.column } } : {}),
             ...(localOptions ? { localOptions } : {}),
         });
     }
