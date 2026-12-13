@@ -125,7 +125,7 @@ describe("trial facets come from the schema contract", () => {
     it("the plain word is the filter with an institution's parts, listed before the exact one", () => {
         const menu = facetsByCategory(T).flatMap((c) => c.filterConfigs.map((f) => f.key));
         for (const [field, word] of [["institutions", "institution"], ["sponsors.institution", "sponsor"],
-            ["sites.institution", "site"], ["investigators.institutions", "investigator institution"]]) {
+            ["lead_sponsor", "lead sponsor"], ["sites.institution", "site"], ["investigators.institutions", "investigator institution"]]) {
             const exact = getFacetConfig(T, `${field}.id`);
             expect(getFacetConfig(T, `${field}.lineage`).displayName).toBe(word);
             expect(exact.displayName).toBe(`exact ${word}`);

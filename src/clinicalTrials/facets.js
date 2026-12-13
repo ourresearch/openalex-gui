@@ -291,9 +291,9 @@ export const FACET_OVERRIDES = {
         displayName: 'results work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.results_works),
     },
-    referenced_works_count: { category: 'citation' },
+    referenced_works_count: { displayName: 'reference count', category: 'citation' },
     referenced_works: {
-        displayName: 'referenced work', category: 'citation', entityToSelect: 'works', isManyOptions: true,
+        displayName: 'cites', category: 'citation', entityToSelect: 'works', isManyOptions: true,
         extractFn: (t) => workIds(t.referenced_works),
     },
 
@@ -331,9 +331,13 @@ const VIRTUAL_FACETS = {
     has_posted_results: { displayName: 'has posted results', category: 'citation', icon: 'mdi-file-check-outline', popular: ['filter'] },
     has_doi: { displayName: 'has DOI', category: 'ids', icon: 'mdi-identifier' },
     // The sponsor marked is_lead (no lead_sponsor field, as works have no first-author field).
-    'lead_sponsor.id': {
+    'lead_sponsor.lineage': {
         displayName: 'lead sponsor', category: 'sponsor', type: 'selectEntity', entityToSelect: 'institutions',
         isManyOptions: true, popular: ['filter', 'group_by'],
+    },
+    'lead_sponsor.id': {
+        ...exactInstitution('lead sponsor'), category: 'sponsor', type: 'selectEntity', entityToSelect: 'institutions',
+        isManyOptions: true,
         extractFn: (t) => { const o = orgItem(leadSponsor(t)); return o ? [o] : []; },
     },
     'lead_sponsor.type': {

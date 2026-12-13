@@ -341,6 +341,7 @@ export const VIRTUAL_FIELDS = [
     {"name":"search","kind":["search"],"fills":"day-one"},
     {"name":"outcomes.search","kind":["search"],"fills":"day-one"},
     {"name":"lead_sponsor.id","kind":["filter","group_by"],"fills":"day-one"},
+    {"name":"lead_sponsor.lineage","kind":["filter","group_by"],"fills":"day-one"},
     {"name":"lead_sponsor.type","kind":["filter","group_by"],"fills":"day-one"},
     {"name":"author.id","kind":["filter"],"fills":"matching"},
     {"name":"author.orcid","kind":["filter"],"fills":"matching"},
