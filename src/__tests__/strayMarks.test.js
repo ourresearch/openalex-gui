@@ -39,4 +39,15 @@ describe('strayMarkNotes', () => {
     expect(notes[0]).toMatch(/^A quotation mark has no partner/);
     expect(notes[1]).toMatch(/^2 parentheses have no partner/);
   });
+
+  it.each([
+    ['climate AND', 'AND'], ['climate change AND policy OR ', 'OR'], ['climate NOT', 'NOT'], ['(climate AND)', 'AND'],
+  ])('names the operator a search ends on: %s', (text, operator) => {
+    expect(strayMarkNotes(text)).toEqual([`${operator} has no word after it, so it was ignored.`]);
+  });
+
+  it.each([['"climate AND"'], ['climate and'], ['AND'], ['BRAND'], ['climate AND policy'], ['logic gate OR1']])(
+    'says nothing about a word that only looks like one: %s',
+    (text) => { expect(strayMarkNotes(text)).toEqual([]); },
+  );
 });

@@ -46,6 +46,12 @@ export function strayMarks(search) {
   return { quotes: quotes.size, parens: parens + open };
 }
 
+// The AND, OR or NOT a search ends on (`climate AND`), which finds what `climate` does. Capitals
+// only: a lowercase one is a word people type.
+function lastOperator(search) {
+  return String(search ?? '').replace(/[\s()]+$/, '').match(/\s(AND|OR|NOT)$/)?.[1];
+}
+
 /** What to tell the person who typed `search`: one sentence or two per kind of mark, [] when all pair up. */
 export function strayMarkNotes(search) {
   const { quotes, parens } = strayMarks(search);
@@ -59,5 +65,7 @@ export function strayMarkNotes(search) {
       ? 'A parenthesis has no partner, so these results may not be what you meant. Add the missing one to group your words.'
       : `${parens} parentheses have no partner, so these results may not be what you meant. Add the missing ones to group your words.`);
   }
+  const operator = lastOperator(search);
+  if (operator) notes.push(`${operator} has no word after it, so it was ignored.`);
   return notes;
 }
