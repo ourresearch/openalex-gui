@@ -285,7 +285,11 @@ export const FACET_OVERRIDES = {
     'eligibility.maximum_age_years': { displayName: 'maximum age (years)', category: 'eligibility' },
 
     // links to works
-    cited_by_count: { skip: true }, // injected for every entity (facetConfigs.js citedByCountFilters)
+    // Labeled here, not injected as for other entities: the label catalog has no trials before launch.
+    cited_by_count: {
+        displayName: 'citation count', category: 'citation', icon: 'mdi-format-quote-close', popular: ['column', 'sort'],
+        isDisplayedAsCount: true,
+    },
     results_works_count: { category: 'citation', icon: 'mdi-file-check-outline', popular: ['sort'] },
     results_works: {
         displayName: 'results work', category: 'citation', entityToSelect: 'works', isManyOptions: true,

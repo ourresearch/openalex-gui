@@ -102,6 +102,7 @@ describe("trial facets come from the schema contract", () => {
         const seen = new Set();
         for (const c of facetConfigs(T)) {
             expect(c.displayName, c.key).toBeTruthy();
+            expect(c.displayName, `${c.key}: a raw key`).not.toMatch(/_/);
             expect(categories.has(c.category), `${c.key}: category ${c.category}`).toBe(true);
             expect(seen.has(c.key), `duplicate ${c.key}`).toBe(false);
             seen.add(c.key);

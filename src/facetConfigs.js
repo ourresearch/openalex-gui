@@ -5169,7 +5169,8 @@ const facetConfigs = function (entityType) {
         // #294: exclude 'locations' too — /locations has no works_count/cited_by_count
         // field, so the injected filter+sort chips 400. oxjob #2065: /link-types (formerly
         // /relationships) has works_count but no cited_by_count; so has /author-types (oxjob #2437).
-        .filter(name => !['works', 'awards', 'locations', 'link-types', 'author-types'].includes(name))
+        // Clinical trials have their own, with its label (src/clinicalTrials/facets.js).
+        .filter(name => !['works', 'awards', 'locations', 'link-types', 'author-types', 'clinical-trials'].includes(name))
         .map(name => {
             return {
                 key: "cited_by_count",
