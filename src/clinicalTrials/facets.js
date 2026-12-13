@@ -72,6 +72,13 @@ const numberChoices = (namesByNumber) => ({
     displayNullAs: 'Not stated',
 });
 
+// As on works and authors (oxjob #594), the plain word ("sponsor") is the lineage filter, an
+// institution with its parts, and the id alone is "exact sponsor". A table column and a row
+// on a trial's page show the sponsor itself, so they keep the plain word.
+const exactInstitution = (word) => ({
+    displayName: `exact ${word}`, displayNameOnEntityPage: word, column: { label: word },
+});
+
 // ---------- the overrides ----------
 
 // Keyed by the contract path. `skip` leaves a contract field without a facet (a
@@ -157,7 +164,7 @@ export const FACET_OVERRIDES = {
 
     // sponsors, funders and grants
     'sponsors[].institution.id': {
-        displayName: 'sponsor', category: 'sponsor', entityToSelect: 'institutions',
+        ...exactInstitution('sponsor'), category: 'sponsor', entityToSelect: 'institutions',
         isManyOptions: true, extractFn: sponsorItems,
     },
     'sponsors[].institution.type': {
@@ -167,7 +174,7 @@ export const FACET_OVERRIDES = {
         displayName: 'sponsor country', category: 'sponsor', entityToSelect: 'countries', isCountry: true, icon: 'mdi-earth',
     },
     'sponsors[].institution.lineage': {
-        displayName: 'sponsor (with parents)', category: 'sponsor', entityToSelect: 'institutions', isManyOptions: true,
+        displayName: 'sponsor', category: 'sponsor', entityToSelect: 'institutions', isManyOptions: true,
     },
     'sponsors[].institution.ror': { displayName: 'sponsor ROR', category: 'sponsor' },
     // Alone it says only that some sponsor is the lead; the lead_sponsor filters ask the real question.
@@ -194,10 +201,10 @@ export const FACET_OVERRIDES = {
         displayName: 'investigator role', category: 'investigator', entityToSelect: 'contributor-roles', icon: 'mdi-account-cog-outline',
     },
     'investigators[].institutions[].id': {
-        displayName: 'investigator institution', category: 'investigator', entityToSelect: 'institutions', isManyOptions: true,
+        ...exactInstitution('investigator institution'), category: 'investigator', entityToSelect: 'institutions', isManyOptions: true,
     },
     'investigators[].institutions[].lineage': {
-        displayName: 'investigator institution (with parents)', category: 'investigator', entityToSelect: 'institutions', isManyOptions: true,
+        displayName: 'investigator institution', category: 'investigator', entityToSelect: 'institutions', isManyOptions: true,
     },
     'investigators[].institutions[].type': {
         displayName: 'investigator institution type', category: 'investigator', entityToSelect: 'institution-types',
@@ -217,10 +224,10 @@ export const FACET_OVERRIDES = {
     secondary_outcomes_count: { category: 'design' },
     other_outcomes_count: { category: 'design' },
     'sites[].institution.id': {
-        displayName: 'site', category: 'geo', entityToSelect: 'institutions', icon: 'mdi-hospital-building', isManyOptions: true,
+        ...exactInstitution('site'), category: 'geo', entityToSelect: 'institutions', icon: 'mdi-hospital-building', isManyOptions: true,
     },
     'sites[].institution.lineage': {
-        displayName: 'site (with parents)', category: 'geo', entityToSelect: 'institutions', isManyOptions: true,
+        displayName: 'site', category: 'geo', entityToSelect: 'institutions', isManyOptions: true,
     },
     'sites[].institution.type': { displayName: 'site type', category: 'geo', entityToSelect: 'institution-types' },
     'sites[].institution.country_code': { skip: true }, // the same as sites[].country_code
@@ -234,12 +241,12 @@ export const FACET_OVERRIDES = {
     },
     countries_distinct_count: { displayName: 'countries count', category: 'geo', icon: 'mdi-earth' },
     'institutions[].id': {
-        displayName: 'institution (any role)', category: 'institution', entityToSelect: 'institutions',
+        ...exactInstitution('institution'), category: 'institution', entityToSelect: 'institutions',
         isManyOptions: true,
         extractFn: (t) => list(t.institutions).filter((i) => i?.id),
     },
     'institutions[].lineage': {
-        displayName: 'institution (any role, with parents)', category: 'institution', entityToSelect: 'institutions', isManyOptions: true,
+        displayName: 'institution', category: 'institution', entityToSelect: 'institutions', isManyOptions: true,
     },
     'institutions[].type': { displayName: 'institution type (any role)', category: 'institution', entityToSelect: 'institution-types' },
     'institutions[].country_code': {

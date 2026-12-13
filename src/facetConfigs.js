@@ -5267,8 +5267,10 @@ const facetConfigs = function (entityType) {
         })
         .filter(config => !hiddenTypes.has(config.entityToFilter) && !hiddenTypes.has(config.linkedEntity))
 
+    // Alphabetical, with "exact institution" right after "institution", its broader twin.
+    const sortName = (config) => config.displayName.toLowerCase().replace(/^exact (.+)/, "$1 ")
     manipulated.sort((a, b) => {
-        return a.displayName.toLowerCase() > b.displayName.toLowerCase() ? 1 : -1
+        return sortName(a) > sortName(b) ? 1 : -1
     })
 
     return manipulated

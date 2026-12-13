@@ -8,9 +8,9 @@ import {
     sponsorItems,
 } from "@/clinicalTrials/facets";
 import { createDisplayFilter, createSimpleFilter, filtersAsUrlStr } from "@/filterConfigs";
-import { getColumnExportSpec } from "@/components/Results/Table/columnConfig";
+import { getColumnExportSpec, resolveColumn } from "@/components/Results/Table/columnConfig";
 import { facetConfigs, facetCategories } from "@/facetConfigs";
-import { getFacetConfig } from "@/facetConfigUtils";
+import { facetsByCategory, getFacetConfig } from "@/facetConfigUtils";
 import { getEntityConfig, getEntityConfigs, getEntitiesForBrowser, isEntityTypeVisible } from "@/entityConfigs";
 import { setFeatureFlagSource, CLINICAL_TRIALS_FLAG } from "@/featureFlags";
 import * as openalexId from "@/openalexId";
@@ -119,6 +119,20 @@ describe("trial facets come from the schema contract", () => {
         }
         for (const key of cfg.defaultColumns) {
             expect(getFacetConfig(T, key)?.extractFn, `column ${key}`).toBeTypeOf("function");
+        }
+    });
+
+    it("the plain word is the filter with an institution's parts, listed before the exact one", () => {
+        const menu = facetsByCategory(T).flatMap((c) => c.filterConfigs.map((f) => f.key));
+        for (const [field, word] of [["institutions", "institution"], ["sponsors.institution", "sponsor"],
+            ["sites.institution", "site"], ["investigators.institutions", "investigator institution"]]) {
+            const exact = getFacetConfig(T, `${field}.id`);
+            expect(getFacetConfig(T, `${field}.lineage`).displayName).toBe(word);
+            expect(exact.displayName).toBe(`exact ${word}`);
+            expect(menu.indexOf(`${field}.id`)).toBe(menu.indexOf(`${field}.lineage`) + 1);
+            // A column and a page row show the institution itself under the plain word.
+            expect(exact.displayNameOnEntityPage).toBe(word);
+            expect(resolveColumn(T, `${field}.id`).label).toBe(word);
         }
     });
 
