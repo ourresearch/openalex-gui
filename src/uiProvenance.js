@@ -22,6 +22,8 @@
 //   challenge unsolved, mint error, storage blocked) just means "no token" →
 //   requests go out without it and are priced like any keyless call.
 //   Nothing here may ever block, delay, or break an API call. It's best-effort.
+//   Only a search the API has already refused for lack of a token waits for one
+//   (waitForUiToken, called by withRefusalPolicy; oxjob #3423).
 // - Fully async / fire-and-forget: never awaited by the render path.
 
 import axios from 'axios';
@@ -43,6 +45,15 @@ const STATUS_HEADER = 'x-openalex-ui-token'; // axios lower-cases response heade
 export function getUiToken() {
     if (_token && Date.now() < _expiresAtMs) return _token;
     return null;
+}
+
+/** Resolves with the token as soon as there is one, or null after timeoutMs. Never rejects. */
+export async function waitForUiToken(timeoutMs = 8_000) {
+    const deadline = Date.now() + timeoutMs;
+    while (!getUiToken() && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 100));
+    }
+    return getUiToken();
 }
 
 function setToken(token, expiresAtMs) {

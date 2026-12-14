@@ -105,20 +105,35 @@ const TRANSIENT_KINDS = new Set(["throttle", "rate_limited", "timeout", "network
 const isTransient = (refusal) => TRANSIENT_KINDS.has(refusal.kind)
     || (refusal.kind === "other" && refusal.status >= 500);
 
+// Under heavy load the API pauses works searches that carry neither an API key nor the
+// website token: a 429, or a 503 at the worst (openalex-api-proxy, "ANON-SEARCH LADDER").
+// Both messages start this way; if that wording changes, the refusal is shown as before.
+function isAnonymousSearchPause(refusal) {
+    return (refusal.status === 429 || refusal.status === 503) && /^anonymous search\b/i.test(refusal.message || "");
+}
+
 // The refusal policy every API call shares: wait out a short throttle once and retry;
+// send a search refused for lack of the website token once more when the token arrives
+// (a new visitor's first search can leave before it does, oxjob #3423);
 // show the "today's free limit" dialog to a signed-out visitor whose budget is spent.
-// `send` makes the request; `onDailyLimitSignedOut` opens the dialog; `isSignedIn` and
+// `send` makes the request, with headers read afresh each time; `waitForWebsiteToken`
+// resolves with the token, or null when none comes; `onDailyLimitSignedOut` opens the dialog; `isSignedIn` and
 // `wait` are passed in so this stays a plain module (tests drive it without a store).
 // `retries` (default 0) opts in to more: a caller that sends many requests in a row
 // (the collection import, oxjob #1923) retries any transient refusal that many times,
 // waiting Retry-After, else 1, 2, 4 s. A spent budget or a plan gate is never retried.
-export async function withRefusalPolicy(send, { isSignedIn, onDailyLimitSignedOut, wait, retries = 0 } = {}) {
+export async function withRefusalPolicy(send, { isSignedIn, onDailyLimitSignedOut, waitForWebsiteToken, wait, retries = 0 } = {}) {
     const pause = wait || defaultWait;
+    let askedForToken = false;
     for (let attempt = 0; ; attempt++) {
         try {
             return await send();
         } catch (e) {
             const refusal = classifyRequestError(e);
+            if (waitForWebsiteToken && !askedForToken && isAnonymousSearchPause(refusal)) {
+                askedForToken = true;
+                if (await waitForWebsiteToken()) continue;
+            }
             if (refusal.kind === "throttle" && attempt === 0) {
                 await pause(refusal.retryAfterMs);
                 continue;

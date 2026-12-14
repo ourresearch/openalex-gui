@@ -12,7 +12,7 @@ vi.mock('axios', () => ({
 vi.mock('@/apiConfig', () => ({ urlBase: { api: 'https://api.test' }, UI_PROVENANCE_SITEKEY: 'sitekey' }));
 
 import axios from 'axios';
-import { getUiToken, handleUiTokenStatus, initUiProvenance, _resetForTests } from '@/uiProvenance';
+import { getUiToken, handleUiTokenStatus, initUiProvenance, waitForUiToken, _resetForTests } from '@/uiProvenance';
 
 function fakeBrowser() {
     const store = new Map();
@@ -104,6 +104,16 @@ describe('website token (uiProvenance)', () => {
         handleUiTokenStatus(undefined);
         expect(getUiToken()).toBe('tok-2');
         expect(widget.resets).toBe(0);
+    });
+
+    it('waitForUiToken resolves when the mint lands, and with null when none comes in time', async () => {
+        const { widget } = fakeBrowser();
+        axios.post.mockResolvedValue({ data: { token: 'tok-1', expiresIn: 1800 } });
+        expect(await waitForUiToken(150)).toBeNull();
+        await initUiProvenance();
+        const waiting = waitForUiToken(2000);
+        widget.callback('solve');
+        expect(await waiting).toBe('tok-1');
     });
 
     it('a failed mint keeps a still-valid token', async () => {

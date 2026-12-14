@@ -161,6 +161,38 @@ describe("one refusal policy for GET and the OQL POSTs (withRefusalPolicy)", () 
     expect(dialog).not.toHaveBeenCalled();
   });
 
+  // oxjob #3423: a new visitor's first search can leave before the website token arrives.
+  const searchPaused = (status = 429) => httpError(status, {
+    message: "Anonymous search is temporarily rate-limited while the search cluster is under elevated load.", retryAfter: 35,
+  }, { "retry-after": "35" });
+
+  it("a search refused for lack of the website token is sent once more when the token arrives", async () => {
+    for (const status of [429, 503]) {
+      const waitForWebsiteToken = vi.fn().mockResolvedValue("tok");
+      const send = vi.fn().mockRejectedValueOnce(searchPaused(status)).mockResolvedValueOnce({ data: "ok" });
+      await expect(withRefusalPolicy(send, { wait: noWait, waitForWebsiteToken })).resolves.toEqual({ data: "ok" });
+      expect(send).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("no token, or refused again with one: the refusal is shown, after one wait at most", async () => {
+    for (const [token, sends] of [[null, 1], ["tok", 2]]) {
+      const waitForWebsiteToken = vi.fn().mockResolvedValue(token);
+      const send = vi.fn().mockRejectedValue(searchPaused());
+      await expect(withRefusalPolicy(send, { wait: noWait, waitForWebsiteToken })).rejects.toMatchObject({ response: { status: 429 } });
+      expect(send).toHaveBeenCalledTimes(sends);
+      expect(waitForWebsiteToken).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("no other refusal waits for the token", async () => {
+    for (const e of [httpError(429, { message: "Insufficient budget. ..." }), httpError(429, { message: "Too many broad searches" }), httpError(503), httpError(400, { message: "Invalid filter" })]) {
+      const waitForWebsiteToken = vi.fn().mockResolvedValue("tok");
+      await expect(withRefusalPolicy(() => Promise.reject(e), { wait: noWait, isSignedIn: () => true, waitForWebsiteToken })).rejects.toBe(e);
+      expect(waitForWebsiteToken).not.toHaveBeenCalled();
+    }
+  });
+
   // oxjob #1923: the collection import sends many lookups in a row and opts in to more tries.
   const networkError = () => Object.assign(new Error("Network Error"), { request: {} });
 

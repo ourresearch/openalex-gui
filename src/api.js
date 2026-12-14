@@ -18,6 +18,7 @@ import store from "@/store";
 import {edgeOn, edgeSupports, edgeRows} from "@/edgeAutocomplete";
 import {isServerRender} from "@/utils/env";
 import {withRefusalPolicy} from "@/requestRefusal";
+import {waitForUiToken} from "@/uiProvenance";
 
 // Response cache for this browser tab. Never used on the server (#1689): a
 // module-level cache there would be shared by every visitor and grow forever.
@@ -85,8 +86,9 @@ const api = (function () {
         // config: extra axios options (e.g. {signal} to abort a stale
         // autocomplete request) merged over the standard auth headers.
         // retries: extra tries on transient refusals (withRefusalPolicy).
-        config = config ? {...axiosConfig(), ...config} : axiosConfig();
-        
+        // Built per send: a retry may have a website token the first try lacked.
+        const requestConfig = () => ({...axiosConfig(), ...config});
+
         if (!url.startsWith("http")) { 
             url = urlBase.api + url;
         }
@@ -107,7 +109,7 @@ const api = (function () {
             return cachedResponse;
         }
 
-        const res = await sendWithRefusalPolicy(() => axios.get(url, config), { retries });
+        const res = await sendWithRefusalPolicy(() => axios.get(url, requestConfig()), { retries });
         stockCache(url, res.data);
         return res.data;
     }
@@ -118,6 +120,7 @@ const api = (function () {
             retries,
             isSignedIn: () => !!store.state.user.id,
             onDailyLimitSignedOut: () => store.commit('showCreditLimitDialog'),
+            waitForWebsiteToken: waitForUiToken,
         });
     }
 
