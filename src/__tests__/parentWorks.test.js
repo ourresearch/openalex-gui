@@ -28,7 +28,9 @@ describe("parent and child works", () => {
     expect(entityLinkItems(fc.extractFn({ parent_works: [BOOK] }))).toEqual([BOOK]);
     expect(fc.extractFn({ parent_works: [] })).toEqual([]);
     const rows = getEntityConfig("works").rowsToShowOnEntityPage;
-    expect(rows.indexOf("parent_works.id")).toBe(rows.indexOf("primary_location.source.id") + 1);
+    // In the source block: Source, its Publisher (oxjob #2881), then the parent work.
+    expect(rows.indexOf("parent_works.id")).toBe(rows.indexOf("primary_location.source.host_organization_lineage") + 1);
+    expect(rows.indexOf("parent_works.id")).toBeGreaterThan(rows.indexOf("primary_location.source.id"));
   });
 
   it("the parts metric reads child_works_count and is not dropped from the metrics", () => {

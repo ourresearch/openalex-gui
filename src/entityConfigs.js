@@ -43,6 +43,7 @@ const entityConfigs = reactive({
             "clinical_trials.id",
             "abstract",
             "primary_location.source.id",
+            "primary_location.source.host_organization_lineage",   // oxjob #2881: the source's publisher, linked (ZD 28988)
             "parent_works.id",   // oxjob #2065: the works this work is part of (a chapter's book)
             "doi",
             "ids.arxiv",   // oxjob #2177: the work's arXiv id, linked to arxiv.org like the DOI (EntityNew.vue)

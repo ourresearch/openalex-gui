@@ -1140,6 +1140,14 @@ const facetConfigs = function (entityType) {
             category: "source",
             actions: ["filter", "group_by",],
             icon: "mdi-domain",
+            // oxjob #2881: the work page's Publisher row. The primary source's host, by the
+            // source page's rule (#2880): any source type with a host, except repositories,
+            // whose host is the institution that runs them.
+            extractFn: (e) => {
+                const s = e.primary_location?.source
+                if (!s?.host_organization || s.type === "repository") return
+                return { id: s.host_organization, display_name: s.host_organization_name }
+            },
         },
 
         // works: institutions
