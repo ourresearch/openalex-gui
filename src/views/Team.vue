@@ -69,6 +69,7 @@ import teamImg16 from '@/assets/team/Maria-Gould.jpg';
 import teamImg17 from '@/assets/team/Viviana-Martinovich.jpg';
 import teamImg18 from '@/assets/team/Gael-Bernard.jpg';
 import teamImg19 from '@/assets/team/nick-selby.jpg';
+import teamImg20 from '@/assets/team/maica-poirier-murphy.jpg';
 import PersonCard from "@/components/PersonCard";
 import StaticPage from "@/components/StaticPage/StaticPage.vue";
 import StaticSection from "@/components/StaticPage/StaticSection.vue";
@@ -168,6 +169,17 @@ export default {
         links: [
         ],
         bio: "Nick is a software engineer who is passionate about engineering that centers users and their communities. He has a background in renewable energy and holds a B.S. in Mechanical Engineering from the Georgia Institute of Technology, an M.S. in Mechanical Engineering from MIT, and a Ph.D. in Electrical Engineering and Computer Science from MIT."
+      },
+
+      {
+        name: "Maïca Poirier Murphy",
+        img: teamImg20,
+        title: "Community Lead",
+        fte: "full-time",
+        categories: ["staff"],
+        links: [
+        ],
+        bio: "Maïca Poirier Murphy is OpenAlex's Community Lead. She has spent 15 years of her career in Canadian higher education, advising colleges and universities on strategy and convening the conversations the sector has been eager to have. Along the way, she became an OpenAlex user herself, building bibliometric benchmarks for Canadian universities from its open data. Now she brings together the people who rely on the research record for their own work and believe it should be open to everyone.<br><br>Maïca holds degrees in English literature and cultural theory and is fully bilingual in French and English. She lives in Nova Scotia, Canada, where you'll usually find her either running or enjoying time by the ocean or in the woods.<br><br>If you work with research data, or care about who gets to see it, she'd love to hear from you."
       },
 
       {
