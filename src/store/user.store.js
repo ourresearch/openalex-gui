@@ -52,6 +52,7 @@ export function signedOutUser() {
         emails: [],
         claim: null,
         claimEligibility: null,  // 'instant' | 'review' (users-api /users/me)
+        claimCheckEmail: null,   // a university address to check against the profile, when not instant (#3382)
         verifiedOrcid: null,     // ORCID iD proven by ORCID sign-in (#1466)
         canLogInWithOrcid: false, // this account can log in with that iD (#2538)
         savedSearches: [],
@@ -165,6 +166,7 @@ export default {
             state.emails = apiResp.emails || []
             state.claim = apiResp.claim || null
             state.claimEligibility = apiResp.claim_eligibility || null
+            state.claimCheckEmail = apiResp.claim_check_email || null
             state.verifiedOrcid = apiResp.verified_orcid || null
             state.canLogInWithOrcid = !!apiResp.can_log_in_with_orcid
         },
@@ -988,6 +990,7 @@ export default {
         needsEvidenceClaim: (state) =>
             state.claim && state.claim.decision === 'needs_evidence' ? state.claim : null,
         claimEligibility: (state) => state.claimEligibility,
+        claimCheckEmail: (state) => state.claimCheckEmail,
         verifiedOrcid: (state) => state.verifiedOrcid,
         canLogInWithOrcid: (state) => state.canLogInWithOrcid,
         hasAnyClaim: (state) => !!(state.authorId || (state.claim && state.claim.decision === 'pending')),

@@ -25,6 +25,11 @@ describe('claim copy (oxjob #1466)', () => {
     for (const code of ['merged_profile', 'already_owned', 'institution_email_unclear']) expect(showFastestFix(code)).toBe(false);
   });
 
+  it('offers to check a university email the account already has (oxjob #3382)', () => {
+    expect(copy.checkEmail.body('v1234@dac.unicamp.br')).toContain('v1234@dac.unicamp.br');
+    expect(reasonText('no_link', ctx)).toMatch(/^Your email alone does not show that this profile is yours/);
+  });
+
   it('picks the claim window screen', () => {
     const c = (decision, author_id = 'https://openalex.org/A1') => ({ decision, author_id });
     expect(claimView({ claim: null, eligibility: 'instant', authorId: 'A1' })).toBe('instant');

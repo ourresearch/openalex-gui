@@ -25,6 +25,14 @@ export const copy = {
       + 'When your account has a university email, we approve your claim right away.',
     button: 'Add a university email',
   },
+  // The account has a university email, but it isn't approved at once: we check it
+  // against this profile, with no link to send (users-api claim_check_email, #3382).
+  checkEmail: {
+    title: 'Fastest: let us check your university email',
+    body: (email) => `Your account has this university email: ${email}. `
+      + 'We check it against the universities on this profile. You get an answer in a few minutes.',
+    button: 'Check my email',
+  },
   orcid: {
     title: 'Or link your ORCID',
     body: (orcid) =>
@@ -151,7 +159,8 @@ export function reasonText(code, { email, link } = {}) {
     + 'Or sign in with ORCID, if this profile shows your ORCID iD.';
   switch (code) {
     case 'no_link':
-      return `We did not find a link in what you sent. ${works}`;
+      return 'Your email alone does not show that this profile is yours, '
+        + `and we did not find a link in what you sent. ${works}`;
     case 'unreachable':
       return `We could not open this page: ${page}. It may need a login, or the site may be down. `
         + 'Please send a link that anyone can open.';

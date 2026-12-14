@@ -125,7 +125,7 @@
           <template v-else-if="view === 'needs_evidence'">
             <p class="font-weight-medium">{{ copy.notYet }}</p>
             <p style="white-space: pre-line;">{{ reason }}</p>
-            <div v-if="showFastestFix(userClaim?.feedback_code)" class="claim-option best">
+            <div v-if="!checkEmail && showFastestFix(userClaim?.feedback_code)" class="claim-option best">
               <p>{{ copy.fastestFix }}</p>
               <v-btn size="small" rounded color="primary" variant="flat" @click="goToEmails">
                 {{ copy.universityEmail.button }}
@@ -151,7 +151,14 @@
 
           <!-- The form: university email, ORCID, or a link -->
           <template v-else>
-            <div class="claim-option best">
+            <div v-if="checkEmail" class="claim-option best">
+              <div class="font-weight-bold mb-1">{{ copy.checkEmail.title }}</div>
+              <p>{{ copy.checkEmail.body(checkEmail) }}</p>
+              <v-btn size="small" rounded color="primary" variant="flat" :disabled="isLoading" @click="submitClaim({ noLink: true })">
+                {{ copy.checkEmail.button }}
+              </v-btn>
+            </div>
+            <div v-else class="claim-option best">
               <div class="font-weight-bold mb-1">{{ copy.universityEmail.title }}</div>
               <p>{{ copy.universityEmail.body }}</p>
               <v-btn size="small" rounded color="primary" variant="flat" @click="goToEmails">
@@ -263,6 +270,7 @@ const pendingClaim = computed(() => store.getters['user/pendingClaim']);
 const isAdmin = computed(() => store.getters['user/isAdmin']);
 const userClaim = computed(() => store.getters['user/userClaim']);
 const claimEligibility = computed(() => store.getters['user/claimEligibility']);
+const checkEmail = computed(() => store.getters['user/claimCheckEmail']);
 const claimedByUser = ref(null);
 const pollTimedOut = ref(false);
 const profileOrcid = ref(null);
@@ -442,14 +450,14 @@ function closeEvidenceDialog() {
   isEvidenceDialogOpen.value = false;
 }
 
-async function submitClaim() {
+async function submitClaim({ noLink = false } = {}) {
   errorMessage.value = '';
   isLoading.value = true;
   pollTimedOut.value = false;
   try {
     const data = await store.dispatch('user/setAuthorId', {
       authorId: props.authorId,
-      evidence: ['instant', 'orcid'].includes(view.value) ? '' : evidence.value,
+      evidence: noLink || ['instant', 'orcid'].includes(view.value) ? '' : evidence.value,
     });
     evidence.value = '';
     isLoading.value = false;
