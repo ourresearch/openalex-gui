@@ -211,6 +211,7 @@
               :entity-id="trialsEntityId"
             />
             <template v-else>
+            <h2 v-if="listHeading" class="text-subtitle-1 font-weight-bold px-4 pt-3">{{ listHeading }}</h2>
             <selection-toolbar :selectable="worksSelectable" :disable-master="isAuthorOwner && worksFilterActive">
               <template #trailing>
                 <v-spacer/>
@@ -534,7 +535,7 @@ import { getEntityConfig, isEntityTypeVisible } from '@/entityConfigs';
 import { tagRecordData, recordDataFor } from '@/ssr/recordData';
 import { createSimpleFilter, filtersAsUrlStr } from '@/filterConfigs';
 import { getFacetConfig } from '@/facetConfigUtils';
-import { recordHead, apiUrl } from '@/seo/recordHead.mjs';
+import { recordHead, apiUrl, worksListHeading } from '@/seo/recordHead.mjs';
 
 import EntityNew from '@/components/Entity/EntityNew.vue';
 import AgentNotice from '@/components/Entity/AgentNotice.vue';
@@ -708,6 +709,8 @@ const showWorksList = computed(() => {
   if (isAward.value) return (entityData.value?.funded_outputs_count || 0) > 0;
   return true;
 });
+
+const listHeading = computed(() => worksListHeading(myEntityType.value, entityData.value));
 
 // The Works | Awards switch: which awards filter names this entity.
 const AWARDS_TABS = {

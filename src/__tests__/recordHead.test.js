@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   recordHead, recordDescription, recordJsonLd, canonicalUrl, apiUrl, bareDoi, recordTitle, surname, plain, jsonForScript, DESCRIPTION_MAX,
+  saysPapers, worksListHeading,
 } from '@/seo/recordHead.mjs';
 import { noindexReason, isIndexable } from '@/seo/indexable.mjs';
 
@@ -98,7 +99,7 @@ describe('descriptions', () => {
     expect(recordDescription('sources', RECORDS.sources)).toMatch(/^Journal published by PeerJ, Inc\./);
     expect(recordDescription('institutions', RECORDS.institutions)).toMatch(/^Educational institution in Cambridge, United States/);
     expect(recordDescription('funders', RECORDS.funders)).toMatch(/^Research funder in United States/);
-    expect(recordDescription('topics', RECORDS.topics)).toMatch(/^Topic in Information Systems and Management, Decision Sciences, with/);
+    expect(recordDescription('topics', { ...RECORDS.topics, id: 'https://openalex.org/T10048' })).toMatch(/^Topic in Information Systems and Management, Decision Sciences, with/);
   });
   it('long venues and many authors shrink to fit', () => {
     const long = {
@@ -113,6 +114,45 @@ describe('descriptions', () => {
   it('a bare work still says something true', () => {
     expect(recordDescription('works', { id: 'W1', type: 'dataset' })).toBe('Dataset');
     expect(recordDescription('works', { id: 'W1', publication_year: 2020, type: 'book-chapter', cited_by_count: 1 })).toBe('2020 book chapter; 1 citation');
+  });
+});
+
+// Half of the topic and keyword pages say "papers" (oxjob #1686). The job's probe script computes the same split, so
+// these ids pin it: a change here breaks that comparison.
+describe('subject pages that say papers', () => {
+  const kw = (id, more = {}) => ({ id: `https://openalex.org/keywords/${id}`, display_name: 'Snapchat', works_count: 2999, cited_by_count: 46221, ...more });
+  it('splits on the id', () => {
+    const on = (type, id) => saysPapers(type, { id: `https://openalex.org/${id}`, display_name: 'X', works_count: 25 });
+    expect(['keywords/quranic-exegesis', 'keywords/open-access', 'keywords/glucagon-like-peptide-1'].map((id) => on('keywords', id))).toEqual([true, true, true]);
+    expect(['keywords/snapchat', 'keywords/companions-of-the-prophet', 'keywords/4fe-4s-cluster'].map((id) => on('keywords', id))).toEqual([false, false, false]);
+    expect(['T10330', 'T13607', 'T12874', 'T10048', 'T11937'].map((id) => on('topics', id))).toEqual([true, true, true, false, false]);
+  });
+  it('the changed half says it in the title, the description and the list heading', () => {
+    const r = kw('open-access', { description: 'An app.' });
+    expect(recordTitle('keywords', r)).toBe('Snapchat: research papers | OpenAlex');
+    expect(recordDescription('keywords', r)).toBe('2,999 papers and other works on Snapchat, most cited first. An app.');
+    expect(worksListHeading('keywords', r)).toBe('Most-cited papers and other works on Snapchat');
+    expect(meta(recordHead('keywords', r), 'og:title')).toBe('Snapchat');
+  });
+  it('the other half is unchanged', () => {
+    const r = kw('snapchat');
+    expect(recordTitle('keywords', r)).toBe('Snapchat | OpenAlex');
+    expect(recordDescription('keywords', r)).toBe('Keyword with 2,999 works and 46,221 citations');
+    expect(worksListHeading('keywords', r)).toBe('');
+  });
+  it('a name that already says research or papers keeps its title', () => {
+    expect(recordTitle('keywords', kw('open-access', { display_name: 'Cancer research' }))).toBe('Cancer research | OpenAlex');
+  });
+  it('never on other entity types, short lists or nameless records', () => {
+    expect(saysPapers('works', kw('open-access'))).toBe(false);
+    expect(saysPapers('subfields', kw('open-access'))).toBe(false);
+    expect(saysPapers('keywords', kw('open-access', { works_count: 24 }))).toBe(false);
+    expect(saysPapers('keywords', kw('open-access', { display_name: null }))).toBe(false);
+    expect(saysPapers('keywords', null)).toBe(false);
+  });
+  it('long names still fit the description limit', () => {
+    const d = recordDescription('topics', { id: 'https://openalex.org/T10330', display_name: 'A '.repeat(90), works_count: 30, description: 'Long.' });
+    expect(d.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
   });
 });
 

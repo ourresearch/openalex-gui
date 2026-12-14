@@ -157,9 +157,30 @@ export function recordName(type, r) {
   return plain(r.display_name) || plain(r.title) || plain(r.funder_award_id) || shortId(r.id);
 }
 
+// Topic and keyword pages list the papers on a subject but never said so, while people and AI agents search for
+// "papers on X". A stable half of these pages (split on the id) says it, in the title, the description and the
+// list's heading, so the two halves can be compared on the same day (oxjob #1686; the split is mirrored in that
+// job's subject_split_probe.py). Only pages with enough works to fill the list.
+const LIST_LENGTH = 25;
+export function saysPapers(type, r) {
+  if (type !== 'topics' && type !== 'keywords') return false;
+  if (!(r?.works_count >= LIST_LENGTH) || !plain(r.display_name)) return false;
+  let h = 0;
+  for (const c of shortId(r.id).toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return ((h >>> 8) & 1) === 1;
+}
+
+// The heading over the page's works list, or '' for none.
+export function worksListHeading(type, r) {
+  return saysPapers(type, r) ? `Most-cited papers and other works on ${recordName(type, r)}` : '';
+}
+
 export function recordTitle(type, r) {
   const name = recordName(type, r);
-  return name ? `${name} | ${SITE_NAME}` : SITE_NAME;
+  if (!name) return SITE_NAME;
+  // "Cancer research: research papers" says it twice.
+  const suffix = saysPapers(type, r) && !/\b(research|papers?)\b/i.test(name) ? ': research papers' : '';
+  return `${name}${suffix} | ${SITE_NAME}`;
 }
 
 // ---------- descriptions ----------
@@ -284,7 +305,8 @@ function termDescription(type, r) {
   const where = [plain(r.subfield?.display_name), plain(r.field?.display_name)].filter(Boolean).join(', ');
   const counts = countsText(r).replace(', ', ' and ');
   const head = `${cap(SINGULAR[type] || 'entity')}${where ? ` in ${where}` : ''}`;
-  const facts = truncate(counts ? `${head}${where ? ',' : ''} with ${counts}` : head, DESCRIPTION_MAX);
+  const facts = truncate(saysPapers(type, r) ? `${num(r.works_count)} papers and other works on ${recordName(type, r)}, most cited first`
+    : counts ? `${head}${where ? ',' : ''} with ${counts}` : head, DESCRIPTION_MAX);
   const description = plain(r.description);
   if (!description) return facts;
   const room = DESCRIPTION_MAX - facts.length - 2;
