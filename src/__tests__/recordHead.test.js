@@ -150,6 +150,13 @@ describe('recordHead', () => {
     expect(ld.abstract).toBe('Despite growing interest in Open Access...');
     expect(ld.datePublished).toBe('2018-02-13');
   });
+  it('works: the arXiv id as an identifier and a sameAs link, an old-style one with its archive (#2177)', () => {
+    const ld = (arxiv) => recordJsonLd('works', { ...work, ids: { ...work.ids, arxiv } });
+    const old = ld('https://arxiv.org/abs/hep-th/9901001');
+    expect(old.identifier).toContainEqual({ '@type': 'PropertyValue', propertyID: 'arXiv', value: 'hep-th/9901001' });
+    expect(old.sameAs).toContain('https://arxiv.org/abs/hep-th/9901001');
+    expect(JSON.stringify(ld(undefined))).not.toMatch(/arxiv/i);
+  });
   it('JSON-LD types per entity', () => {
     const types = Object.fromEntries(Object.entries(RECORDS).map(([t, r]) => [t, recordJsonLd(t, r)['@type']]));
     expect(types).toEqual({

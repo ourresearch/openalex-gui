@@ -143,6 +143,12 @@ export function bareDoi(doi) {
   return /^10\.\S+\/\S+/.test(s) ? s : '';
 }
 
+// The arXiv id without its resolver (oxjob #2177): "0704.0028", or "hep-th/9901001" with its archive for an
+// old-style id; '' unless the value is an arxiv.org/abs link, the form the API serves in ids.arxiv.
+export function bareArxivId(url) {
+  return /^https:\/\/arxiv\.org\/abs\/(\S+)$/.exec(String(url ?? '').trim())?.[1] || '';
+}
+
 // ---------- titles ----------
 
 export function recordName(type, r) {
@@ -331,6 +337,7 @@ const WORK_LD_TYPES = {
 
 function workLd(w, canonical, abstract) {
   const doi = w.doi ? String(w.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '') : '';
+  const arxivId = bareArxivId(w.ids?.arxiv);
   const src = w.primary_location?.source;
   const authorships = w.authorships || [];
   let ldType = WORK_LD_TYPES[w.type] || 'ScholarlyArticle';
@@ -364,9 +371,10 @@ function workLd(w, canonical, abstract) {
       doi ? { '@type': 'PropertyValue', propertyID: 'DOI', value: doi } : null,
       w.ids?.pmid ? { '@type': 'PropertyValue', propertyID: 'PMID', value: tail(w.ids.pmid) } : null,
       w.ids?.pmcid ? { '@type': 'PropertyValue', propertyID: 'PMCID', value: tail(w.ids.pmcid) } : null,
+      arxivId ? { '@type': 'PropertyValue', propertyID: 'arXiv', value: arxivId } : null,
       openalexIdentifier(w),
     ].filter(Boolean),
-    sameAs: urls(doi ? `https://doi.org/${doi}` : null, w.ids?.pmid),
+    sameAs: urls(doi ? `https://doi.org/${doi}` : null, w.ids?.pmid, arxivId ? w.ids.arxiv : null),
     isAccessibleForFree: w.open_access ? !!w.open_access.is_oa : undefined,
     about: (w.topics || []).slice(0, 3).map((t) => compact({ '@type': 'DefinedTerm', name: plain(t.display_name), url: canonicalUrl(t) || undefined })),
     keywords: (w.keywords || []).map((k) => plain(k.display_name)).filter(Boolean).join(', ') || undefined,

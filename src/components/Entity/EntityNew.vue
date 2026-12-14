@@ -18,6 +18,13 @@
           <v-icon size="x-small" class="ml-1">mdi-open-in-new</v-icon>
         </a>
       </div>
+      <!-- oxjob #2177: the arXiv id, the same way. -->
+      <div v-else-if="filterKey === 'ids.arxiv' && type === 'works'" :key="'data-arxiv'" class="px-4 pb-1">
+        <span class="font-weight-bold">arXiv ID:</span> <a :href="data.ids.arxiv" target="_blank">
+          {{ arxivId }}
+          <v-icon size="x-small" class="ml-1">mdi-open-in-new</v-icon>
+        </a>
+      </div>
       <!-- oxjob #3033: someone who may edit this work's funding gets the Funders and Grants rows with a pencil
            (WorkFundingRows, loaded on demand); everyone else gets the plain rows below. -->
       <work-funding-rows
@@ -63,7 +70,7 @@ import { getEntityConfig, isEntityTypeVisible } from '@/entityConfigs';
 import { getFacetConfig } from '@/facetConfigUtils';
 import EntityDatumRow from '@/components/Entity/EntityDatumRow.vue';
 import * as openalexId from '@/openalexId';
-import { bareDoi } from '@/seo/recordHead.mjs';
+import { bareArxivId, bareDoi } from '@/seo/recordHead.mjs';
 import { hasReviews } from '@/workReviews';
 // Loaded on demand: only works with reviews render it (about 1.3M of them).
 const WorkReviews = defineAsyncComponent(() => import('@/components/Entity/WorkReviews.vue'));
@@ -87,6 +94,7 @@ const myEntityConfig = computed(() => type.value ? getEntityConfig(type.value) :
 const hasData = (filterKey) => {
   if (filterKey === null) return true; // Dividers are handled separately
   if (filterKey === 'doi' && type.value === 'works') return !!doi.value;
+  if (filterKey === 'ids.arxiv' && type.value === 'works') return !!arxivId.value;
   if (filterKey === 'reviews') return type.value === 'works' && hasReviews(props.data);
   // An editor sees the Funders row even when the work has none, so the pencil can add one (oxjob #3033).
   if (filterKey === 'funders.id' && fundingMode.value) return true;
@@ -146,6 +154,7 @@ const firstDividerIndex = computed(() => rowsToShow.value.indexOf(null));
 
 const doi = computed(() => bareDoi(props.data?.doi));
 const doiUrl = computed(() => (doi.value ? `https://doi.org/${doi.value}` : null));
+const arxivId = computed(() => bareArxivId(props.data?.ids?.arxiv));
 
 // Null when the id doesn't parse, which hides the row.
 const openAlexIdShort = computed(() => openalexId.toDisplayFormat(props.data?.id, 'short'));

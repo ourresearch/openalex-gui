@@ -45,6 +45,7 @@ const entityConfigs = reactive({
             "primary_location.source.id",
             "parent_works.id",   // oxjob #2065: the works this work is part of (a chapter's book)
             "doi",
+            "ids.arxiv",   // oxjob #2177: the work's arXiv id, linked to arxiv.org like the DOI (EntityNew.vue)
             "authorships.author.id",   // each author's CRediT roles show after the name (oxjob #2075)
             "authorships.institutions.lineage",
             "language",
