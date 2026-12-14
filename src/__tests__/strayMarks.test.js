@@ -37,7 +37,8 @@ describe('strayMarkNotes', () => {
     const notes = strayMarkNotes('"climate change AND ((policy');
     expect(notes).toHaveLength(2);
     expect(notes[0]).toMatch(/^A quotation mark has no partner/);
-    expect(notes[1]).toMatch(/^2 parentheses have no partner/);
+    expect(notes[1]).toMatch(/^2 parentheses have no partner, so they were ignored/);
+    expect(strayMarkNotes('policy OR law) AND climate')[0]).toMatch(/^A parenthesis has no partner, so it was ignored/);
   });
 
   it.each([
