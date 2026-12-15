@@ -185,7 +185,7 @@
             <template v-if="showAwardsTab || showTrialsTab">
               <v-tabs v-model="listTab" density="compact" bg-color="transparent" class="entity-list-tabs">
                 <v-tab value="works" class="text-none">
-                  Works<span v-if="entityData.works_count" class="ml-1 text-medium-emphasis">{{ filters.toPrecision(entityData.works_count) }}</span>
+                  Works<span v-if="worksTabCount" class="ml-1 text-medium-emphasis">{{ filters.toPrecision(worksTabCount) }}</span>
                 </v-tab>
                 <v-tab v-if="showAwardsTab" value="awards" class="text-none">
                   Awards<span v-if="awardsCount" class="ml-1 text-medium-emphasis">{{ filters.toPrecision(awardsCount) }}</span>
@@ -816,7 +816,7 @@ const worksSelectable = computed(() => isAuthorOwner.value);
 // On the server the list is trimmed to what a row shows (src/ssr/recordRoutes.js);
 // if it was slow, the server sends `{deferred: true}` and the browser fetches it
 // after hydration (onMounted below).
-const { data: worksFirstPageAsync, refresh: refreshWorksFirstPage } = useAsyncData(
+const { data: worksFirstPageAsync, refresh: refreshWorksFirstPage, status: worksFirstPageStatus } = useAsyncData(
   () => `entity-works:${apiPath.value}`,
   async () => {
     const path = apiPath.value;
@@ -831,6 +831,23 @@ const { data: worksFirstPageAsync, refresh: refreshWorksFirstPage } = useAsyncDa
 const worksFirstPage = computed(() => recordDataFor(worksFirstPageAsync.value, apiPath.value) ?? {});
 const worksMore = ref(null);
 const worksResultObject = computed(() => worksMore.value ?? worksFirstPage.value ?? {});
+// The works list's own count, for an institution's lineage count row: it reads this instead of
+// asking the API again, in the server render too, and waits while the list is on its way
+// (EntityMetrics, src/institutionWorksCounts.js, oxjob #3453). Only the default-corpus list.
+provide('entityWorksListCount', computed(() => {
+  const page = worksFirstPage.value;
+  if (!myWorksFilter.value || page?.allCorpora) return null;
+  const count = page?.meta?.count;
+  return {
+    filter: filtersAsUrlStr([myWorksFilter.value]),
+    count: Number.isFinite(count) ? count : null,
+    pending: !!page?.deferred || ['idle', 'pending'].includes(worksFirstPageStatus.value),
+  };
+}));
+// The Works tab's number: an institution's is its list's count, as its count rows are (oxjob #3453).
+const worksTabCount = computed(() => (myEntityType.value === 'institutions'
+  ? worksResultObject.value?.meta?.count
+  : entityData.value?.works_count));
 const addMenuOpen = ref(false);
 const worksCuration = useAuthorWorksCuration({
   authorId: computed(() => (isAuthorOwner.value ? entityData.value?.id || '' : '')),

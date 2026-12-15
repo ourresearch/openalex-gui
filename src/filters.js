@@ -35,7 +35,9 @@ const filters = {
   // repositories included, so a repository's count opens the primary filter too;
   // its any-location works sit on the page's works list, the More menu and the
   // Harvest tab (oxjob #106: EUR's 81,500 used to open a list of 221,860).
-  entityWorksLink(id, filterKeyOverride) {
+  // allCorpora: false opens the default search instead, for a count that is that search's own
+  // (an institution's, oxjob #3453): include_xpac=true also lists pieces of other works.
+  entityWorksLink(id, filterKeyOverride, { allCorpora = true } = {}) {
     const entityType = openalexId.getEntityType(id);
     if (!id || !entityType) { return; }
     const shortId = openalexId.getShortId(id);
@@ -51,7 +53,7 @@ const filters = {
     return {
       name: "Serp",
       params: { entityType: "works" },
-      query: { filter: filter.asStr, include_xpac: 'true' },
+      query: allCorpora ? { filter: filter.asStr, include_xpac: 'true' } : { filter: filter.asStr },
     };
   },
   /**

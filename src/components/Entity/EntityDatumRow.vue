@@ -118,6 +118,9 @@
       <span>{{ valueString }}</span>
     </span>
 
+    <!-- An institution's count is asked of the search it opens; until it answers (oxjob #3453). -->
+    <span v-else-if="isInstitutionCount && valueWorksCount === null" class="text-medium-emphasis">…</span>
+
     <span v-else-if="valueWorksCount !== null">
       <router-link v-if="valueWorksCount > 0 && valueWorksCountLink" :to="valueWorksCountLink">
         {{ filters.toPrecision(valueWorksCount) }}
@@ -174,6 +177,7 @@ import { getFacetConfig } from '@/facetConfigUtils';
 import * as openalexId from '@/openalexId';
 import * as entityDatumValues from '@/components/Entity/entityDatumValues';
 import { authorTypeTag } from '@/authorType';
+import { INSTITUTION_COUNT_KEYS } from '@/institutionWorksCounts';
 
 defineOptions({ name: 'EntityDatumRow' });
 
@@ -209,6 +213,15 @@ const ownerVisibleNames = computed(() => {
     .filter((name) => !ownerCuration.isNameRemoved(name))
     .map((name) => ({ name, pending: ownerCuration.isNamePending(name) }));
 });
+
+// An institution's works counts are the live counts of the default searches they open, so each
+// number matches its list (oxjob #3453; src/institutionWorksCounts.js). EntityMetrics provides
+// them: {filterKey, count} per shown row, null for a hidden one.
+const institutionWorksCounts = inject('institutionWorksCounts', null);
+const isInstitutionCount = computed(() => entityType.value === 'institutions' && INSTITUTION_COUNT_KEYS.includes(props.filterKey));
+const institutionCount = computed(() => (isInstitutionCount.value
+  ? (institutionWorksCounts?.value?.[props.filterKey] ?? null)
+  : null));
 
 const isTruncateSet = ref(true);
 const maxLen = ref({ string: 200, array: 5 });
@@ -288,18 +301,11 @@ const isDisplayed = computed(() => {
   if (isValueAnArray.value) return !!rawValue.value.length;
   // A work's count of parts shows only when it has parts (oxjob #2065).
   if (props.filterKey === 'child_works_count') return rawValue.value > 0;
-  // An institution's wider works counts show only when they add works (#1823).
-  const narrower = INSTITUTION_NARROWER_COUNT[props.filterKey];
-  if (narrower && entityType.value === 'institutions') {
-    return typeof rawValue.value === 'number' && rawValue.value > (props.data?.[narrower] ?? 0);
-  }
+  // An institution's works counts: the institution itself, then the lineage filter when it adds
+  // works (#1823); a count whose search failed hides (oxjob #3453; src/institutionWorksCounts.js).
+  if (isInstitutionCount.value) return !!institutionCount.value;
   return rawValue.value !== null && rawValue.value !== undefined;
 });
-
-const INSTITUTION_NARROWER_COUNT = {
-  works_count_with_children: 'works_count',
-  works_count_with_children_and_predecessors: 'works_count_with_children',
-};
 
 const valueEntityLinks = computed(() => {
   return entityDatumValues.entityLinkItems(rawValue.value);
@@ -344,6 +350,7 @@ const valueString = computed(() => {
 });
 
 const valueWorksCount = computed(() => {
+  if (isInstitutionCount.value) return institutionCount.value?.count ?? null;  // null until the search answers
   if (['works_count', 'funded_outputs_count', 'awards_count',
     'works_count_with_children', 'works_count_with_children_and_predecessors'].includes(props.filterKey)) {
     return rawValue.value ?? null;  // Return the value (including 0), or null if undefined
@@ -355,14 +362,9 @@ const valueWorksCountLink = computed(() => {
   if (props.filterKey === 'awards_count') {
     return filters.funderAwardsLink(props.data?.id);
   }
-  // Each institution count opens the works it counts: works_count the works
-  // linked to the institution itself, the widest count the lineage filter. No
-  // filter selects "with children but not predecessors", so that count has no link (#1823).
-  if (props.filterKey === 'works_count' && entityType.value === 'institutions') {
-    return filters.entityWorksLink(props.data?.id, 'authorships.institutions.id');
-  }
-  if (props.filterKey === 'works_count_with_children_and_predecessors') {
-    return filters.entityWorksLink(props.data?.id);
+  // Each institution count opens the default search it counts (#1823, oxjob #3453).
+  if (isInstitutionCount.value) {
+    return filters.entityWorksLink(props.data?.id, institutionCount.value?.filterKey, { allCorpora: false });
   }
   if (props.filterKey === 'works_count' || props.filterKey === 'funded_outputs_count') {
     return filters.entityWorksLink(props.data?.id);

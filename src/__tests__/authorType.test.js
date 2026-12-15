@@ -29,6 +29,8 @@ vi.mock("@/filters", () => ({
   },
 }));
 vi.mock("@/url", () => ({ url: {} }));
+// Institution count rows ask the API in the browser (oxjob #3453); none of these rows does.
+vi.mock("@/api", () => ({ api: {} }));
 const { default: EntityDatumRow } = await import("@/components/Entity/EntityDatumRow.vue");
 
 const works = (str) => filtersFromUrlStr("works", str);

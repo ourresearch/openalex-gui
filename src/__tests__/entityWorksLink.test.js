@@ -25,6 +25,12 @@ describe('entityWorksLink', () => {
     expect(link.query.filter).toBe('authorships.institutions.id:i141945490');
   });
 
+  // oxjob #3453: an institution's counts are its default searches' own, so their links send no corpus.
+  it('opens the default search when asked (allCorpora: false)', () => {
+    const link = filters.entityWorksLink('https://openalex.org/I1294671590', 'authorships.institutions.lineage', { allCorpora: false });
+    expect(link.query).toEqual({ filter: 'authorships.institutions.lineage:i1294671590' });
+  });
+
   it('returns nothing without an id', () => {
     expect(filters.entityWorksLink(undefined)).toBeUndefined();
   });
