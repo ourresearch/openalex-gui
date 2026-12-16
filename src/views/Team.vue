@@ -59,17 +59,17 @@ import teamImg6 from '@/assets/team/ethan-white.png';
 import teamImg7 from '@/assets/team/johanna-mcentyre.jpg';
 import teamImg8 from '@/assets/team/Juan-Pablo-Alperin.jpg';
 import teamImg9 from '@/assets/team/eric-jeangirard.png';
-import teamImg10 from '@/assets/team/richard-tankerly.jpg';
-import teamImg11 from '@/assets/team/ashley-farley.jpg';
-import teamImg12 from '@/assets/team/euan-adie.jpg';
+import teamImg10 from '@/assets/team/rick-tankersley.jpg';
 import teamImg13 from '@/assets/team/Amelie-Church.jpg';
-import teamImg14 from '@/assets/team/Joanna-Ball.jpg';
 import teamImg15 from '@/assets/team/Nees-Jan-van-Eck.jpg';
-import teamImg16 from '@/assets/team/Maria-Gould.jpg';
-import teamImg17 from '@/assets/team/Viviana-Martinovich.jpg';
 import teamImg18 from '@/assets/team/Gael-Bernard.jpg';
 import teamImg19 from '@/assets/team/nick-selby.jpg';
 import teamImg20 from '@/assets/team/maica-poirier-murphy.jpg';
+import teamImg21 from '@/assets/team/Adam-Buttrick.jpg';
+import teamImg22 from '@/assets/team/Laetitia-Bracco.jpg';
+import teamImg23 from '@/assets/team/Meredith-Schmehl.jpg';
+import teamImg24 from '@/assets/team/Alysson-Fernandes-Mazoni.jpg';
+import teamImg25 from '@/assets/team/Andrea-Collivignarelli.jpg';
 import PersonCard from "@/components/PersonCard";
 import StaticPage from "@/components/StaticPage/StaticPage.vue";
 import StaticSection from "@/components/StaticPage/StaticSection.vue";
@@ -246,7 +246,7 @@ export default {
       },
 
       {
-        name: "Richard Tankerly",
+        name: "Rick Tankersley",
         img: teamImg10,
         title: "Advisory Board",
         fte: "volunteer",
@@ -254,28 +254,6 @@ export default {
         links: [
         ],
         bio: "Rick is Vice President for Research and Dean of the Graduate School at Portland State University, where he leads efforts to enhance research excellence, support graduate education, and measure the societal impact of PSU’s work. With nearly 30 years of experience, he focuses on leveraging research data analytics and intelligence to grow and strengthen PSU’s research enterprise and support evidence-based decision-making. A former NSF program director and researcher in marine ecology, Rick is passionate about using data-driven strategies to foster innovation and collaboration, aligning with OpenAlex’s mission to improve access to and understanding of global research trends."
-      },
-
-      {
-        name: "Ashley Farley",
-        img: teamImg11,
-        title: "Advisory Board",
-        fte: "volunteer",
-        categories: ["advisory board"],
-        links: [
-        ],
-        bio: "Ashley Farley is the Senior Officer of Knowledge & Research Services at the Gates Foundation. In this capacity she leads the foundation’s Open Access Policy’s implementation and associated initiatives. This includes leading the work of Gates Open Research. Much of her work advocates for knowledge to be a global good. She completed her Masters in Library and Information Sciences through the University of Washington’s Information School. She has a deep passion for open access, believing that freely accessible knowledge has the power to improve and save lives."
-      },
-
-      {
-        name: "Euan Adie",
-        img: teamImg12,
-        title: "Advisory Board",
-        fte: "volunteer",
-        categories: ["advisory board"],
-        links: [
-        ],
-        bio: "Euan is the director of Overton.io, a database of public policy and its links to research. He previously founded and spent six years growing Altmetric, which is now owned by Digital Science, and before that worked at Nature Publishing Group and as a researcher in medical genetics (despite not knowing how to hold a pipette properly) at the University of Edinburgh."
       },
 
       {
@@ -290,17 +268,6 @@ export default {
       },
 
       {
-        name: "Joanna Ball",
-        img: teamImg14,
-        title: "Advisory Board",
-        fte: "volunteer",
-        categories: ["advisory board"],
-        links: [
-        ],
-        bio: "Joanna Ball is the Managing Director of DOAJ, and is responsible for ensuring that DOAJ fulfils its mission by setting strategic direction, leading on advocacy and engagement, and securing the organisation's sustainability. Joanna joined DOAJ in 2022 after spending over 25 years in academic library management and leadership roles in the UK and Denmark."
-      },
-
-      {
         name: "Nees Jan van Eck",
         img: teamImg15,
         title: "Advisory Board",
@@ -312,28 +279,6 @@ export default {
       },
 
       {
-        name: "Maria Gould",
-        img: teamImg16,
-        title: "Advisory Board",
-        fte: "volunteer",
-        categories: ["advisory board"],
-        links: [
-        ],
-        bio: "Maria Gould is the Product Director at DataCite and Director of ROR. Prior to joining DataCite, she held roles at the California Digital Library, UC Berkeley Library, and PLOS. She is actively involved in US-based and global community initiatives around persistent identifiers, scholarly infrastructure, and open metadata."
-      },
-
-      {
-        name: "Viviana Martinovich",
-        img: teamImg17,
-        title: "Advisory Board",
-        fte: "volunteer",
-        categories: ["advisory board"],
-        links: [
-        ],
-        bio: "Viviana is the editor-in-chief of the diamond open access journal Salud Colectiva, editorial director of the open access book series Cuadernos del ISCo, professor and researcher in the master's and doctoral programs of the Instituto de Salud Colectiva at Universidad Nacional de Lanús (UNLa), Argentina. She is the co-founder of Red Sara and co-creator and lecturer of the course Editorial Management Systems and Open Science in the Bachelor’s degree program in Systems at UNLa. From the history of scientific journals, she explores the diverse mediating actions that enable a scientific text to reach the public sphere, as well as the scientific rationalities driving these actions. From a contemporary perspective, she analyzes the effects of the industrialization and technologization of science and scientific narratives, along with the role of commercial scientific bibliography databases in the productive machinery of the scientific-industrial publishing complex. From this standpoint, she proposes rethinking the ways in which we search for, analyze, and compile scientific literature, recovering the political dimension of the open access and open science movement."
-      },
-
-      {
         name: "Gaël Bernard",
         img: teamImg18,
         title: "Advisory Board",
@@ -342,6 +287,61 @@ export default {
         links: [
         ],
         bio: "Gaël Bernard is a data scientist in the Institutional Data and Analytics unit at EPFL in Lausanne, Switzerland. He enjoys designing and implementing algorithms, developing innovative web-based applications, and exploring new use cases for AI. He holds a PhD in Information Systems and co-founded Odaia, an AI-driven customer engagement platform tailored to the Life Sciences industry."
+      },
+
+      {
+        name: "Adam Buttrick",
+        img: teamImg21,
+        title: "Advisory Board",
+        fte: "volunteer",
+        categories: ["advisory board"],
+        links: [
+        ],
+        bio: "Adam Buttrick is a Data Engineer at DataCite, where he works on the quality, completeness and connectedness of metadata for DataCite and ROR. Before DataCite, he was product manager for the persistent identifier portfolio at the California Digital Library, where he helped grow ROR into the default identifier for research and funding organizations, and earlier, at Crossref, he built ROR’s first data infrastructure. He also helped launch the Collaborative Metadata Enrichment Taskforce (COMET), which channels community enrichment into persistent identifier records."
+      },
+
+      {
+        name: "Laetitia Bracco",
+        img: teamImg22,
+        title: "Advisory Board",
+        fte: "volunteer",
+        categories: ["advisory board"],
+        links: [
+        ],
+        bio: "Laetitia Bracco is Deputy Head of Research Support Services at the Université de Lorraine library in France. Since 2021 she has led the development of the French Open Science Monitor for data and software, and since 2024 she has coordinated the Open Science Monitoring Initiative (OSMI). At her university she trains people to use OpenAlex and leads the work on improving its data, as the university moves its bibliometric practice to OpenAlex in line with the Barcelona Declaration."
+      },
+
+      {
+        name: "Andrea Collivignarelli",
+        img: teamImg25,
+        title: "Advisory Board",
+        fte: "volunteer",
+        categories: ["advisory board"],
+        links: [
+        ],
+        bio: "Andrea Collivignarelli works in the Open Science Policy Support Office at the University of Milan and on the university’s diamond open access publishing. Andrea’s focus is diamond open access: research that is free to read and free to publish, run by independent academic editorial boards. That means complete and accurate metadata so that scholar-led journals are fully indexed, better dissemination, and community tools that let academics enrich and check the data themselves."
+      },
+
+      {
+        name: "Alysson Fernandes Mazoni",
+        img: teamImg24,
+        title: "Advisory Board",
+        fte: "volunteer",
+        categories: ["advisory board"],
+        links: [
+        ],
+        bio: "Alysson Fernandes Mazoni is a postdoctoral researcher at the University of Campinas (Unicamp) in Brazil and a visiting researcher at Leiden University. Alysson runs the data infrastructure for the <a href=\"https://multiobs.org\">multiobs.org</a> research group at Unicamp, where OpenAlex is one of the main links between its datasets, and has used OpenAlex since its first versions. Alysson wants to enrich OpenAlex with local and national data, improve its disambiguation, and build data infrastructure that lets more people use it whatever their computing resources."
+      },
+
+      {
+        name: "Meredith Schmehl",
+        img: teamImg23,
+        title: "Advisory Board",
+        fte: "volunteer",
+        categories: ["advisory board"],
+        links: [
+        ],
+        bio: "Meredith Schmehl is Open Science Strategy Program Coordinator at the Howard Hughes Medical Institute (HHMI). She led the redesign of HHMI’s publication tracking with OpenAlex data at its core, which produced a Compliance Dashboard where HHMI lab heads see their research outputs in one place and how they meet HHMI’s publication policies, and she was a key architect of HHMI’s Immediate Access to Research policy. She is interested in the metadata infrastructure, from ORCID iDs to grant IDs, that builds trust in scientific publishing, especially for preprints and other outputs that have not traditionally been treated as first-class scholarly objects."
       },
 
     ]
