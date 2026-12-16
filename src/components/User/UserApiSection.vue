@@ -19,7 +19,7 @@
         <div v-if="rateLimitData" class="text-caption text-medium-emphasis mt-1">
           {{ formatUsd(rateLimitData.daily_used_usd) }} used today
           · {{ formatUsd(rateLimitData.daily_remaining_usd) }} remaining
-          · resets at midnight UTC
+          · resets daily at {{ budgetReset(rateLimitData.resets_at).clock }}
         </div>
       </div>
     </SettingsRow>
@@ -58,6 +58,7 @@ import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import axios from 'axios';
 import { formatUsd } from '@/store';
+import { budgetReset } from '@/budgetReset';
 import { urlBase } from '@/apiConfig';
 import ApiKeyDisplay from '@/components/ApiKeyDisplay.vue';
 import SettingsSection from '@/components/Settings/SettingsSection.vue';

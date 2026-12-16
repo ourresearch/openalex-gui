@@ -242,6 +242,7 @@ import { formatUsd } from '@/store';
 import SettingsSection from '@/components/Settings/SettingsSection.vue';
 import SettingsRow from '@/components/Settings/SettingsRow.vue';
 import CreditProgressBar from '@/components/Credits/CreditProgressBar.vue';
+import { budgetReset } from '@/budgetReset';
 
 defineOptions({ name: 'MePlan' });
 
@@ -431,12 +432,8 @@ const dailyBudgetSummary = computed(() => {
 });
 
 const resetDescription = computed(() => {
-  const now = new Date();
-  const midnightUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-  const diffMs = midnightUTC - now;
-  const hours = Math.floor(diffMs / (1000 * 60 * 60));
-  const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-  return `Your daily budget refills at midnight UTC (in ${hours} hr ${minutes} min).`;
+  const { clock, hours, minutes } = budgetReset(rateLimitData.value?.resets_at);
+  return `Your daily budget refills every day at ${clock} (in ${hours} hr ${minutes} min).`;
 });
 
 const prepaidSubtitle = computed(() => {

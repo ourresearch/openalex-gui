@@ -97,6 +97,7 @@ import CreditProgressBar from '@/components/Credits/CreditProgressBar.vue';
 import OrganizationApiSection from '@/components/Organization/OrganizationApiSection.vue';
 import SettingsSection from '@/components/Settings/SettingsSection.vue';
 import SettingsRow from '@/components/Settings/SettingsRow.vue';
+import { budgetReset } from '@/budgetReset';
 
 defineOptions({ name: 'SettingsOrgUsage' });
 
@@ -201,12 +202,8 @@ const dailyBudgetSummary = computed(() => {
 });
 
 const resetDescription = computed(() => {
-  const n = new Date();
-  const midnightUTC = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1));
-  const diffMs = midnightUTC - n;
-  const hours = Math.floor(diffMs / (1000 * 60 * 60));
-  const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-  return `Your daily budget resets in ${hours} hr ${minutes} min.`;
+  const { clock, hours, minutes } = budgetReset(orgRateLimitData.value?.resets_at);
+  return `Your daily budget resets every day at ${clock} (in ${hours} hr ${minutes} min).`;
 });
 
 // Fetch org usage from rate-limit endpoint using org API keys
@@ -230,17 +227,20 @@ async function fetchOrgUsage() {
     // Aggregate: sum daily_used_usd across keys, take daily_budget_usd from first
     let totalUsed = 0;
     let budget = null;
+    let resetsAt = null;
     for (const res of responses) {
       const rl = res.data?.rate_limit ?? res.data;
       totalUsed += rl.daily_used_usd ?? 0;
       if (budget == null && rl.daily_budget_usd != null) {
         budget = rl.daily_budget_usd;
       }
+      resetsAt = resetsAt ?? rl.resets_at ?? null;
     }
 
     orgRateLimitData.value = {
       daily_used_usd: totalUsed,
       daily_budget_usd: budget,
+      resets_at: resetsAt,
     };
     lastFetchedAt.value = Date.now();
     now.value = Date.now();

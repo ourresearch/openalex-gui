@@ -407,7 +407,7 @@
           </v-expansion-panel-title>
           <v-expansion-panel-text class="faq-answer">
             If you want, you can just wait till the next day. Your free $1 daily budget
-            resets every midnight UTC, or you can buy more prepaid usage anytime to
+            refills once a day at a time fixed for your account, or you can buy more prepaid usage anytime to
             keep going. If you have no more daily budget or prepaid usage, your API
             requests will return a rate-limit error.
           </v-expansion-panel-text>

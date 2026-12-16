@@ -59,7 +59,7 @@ export function classifyRequestError(e) {
 
 const FALLBACK_TEXT = {
     throttle: "Too many requests at once. Please try again in a moment.",
-    daily_limit: "You've used today's free budget. It resets at midnight UTC.",
+    daily_limit: "You've used today's free budget. It refills once a day, at your own reset time (see Settings, Usage).",
     rate_limited: "OpenAlex is limiting requests right now. Please try again in a moment.",
     plan_gate: "This needs a paid plan. See https://openalex.org/pricing",
     timeout: "The query took too long and was stopped. Try narrowing it.",

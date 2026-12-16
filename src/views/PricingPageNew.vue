@@ -454,11 +454,11 @@ watch(context, () => {
 const developerFaqs = [
   {
     question: 'What are credits and how do they work?',
-    answer: 'Credits are our unit of API usage. Different endpoints cost different amounts based on computational complexity. Your credits reset every day at midnight UTC. Free accounts get 10,000 credits/day, Pro accounts get 50,000 credits/day.'
+    answer: 'Credits are our unit of API usage. Different endpoints cost different amounts based on computational complexity. Your credits reset once a day, at a time of day fixed for your account. Free accounts get 10,000 credits/day, Pro accounts get 50,000 credits/day.'
   },
   {
     question: 'What happens if I run out of credits?',
-    answer: 'When you exhaust your daily credits, API requests will return a rate limit error until your credits reset at midnight UTC. You can upgrade to a higher tier for more daily credits, or contact sales for custom volume pricing.'
+    answer: 'When you exhaust your daily credits, API requests will return a rate limit error until your credits reset at the daily reset time for your account. You can upgrade to a higher tier for more daily credits, or contact sales for custom volume pricing.'
   },
   {
     question: 'Can I try Pro before committing?',

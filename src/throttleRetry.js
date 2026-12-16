@@ -1,6 +1,6 @@
 // The API's per-second throttles (one semantic search a second, broad boolean
 // searches, the burst cap) answer 429 with a Retry-After of about a second; the
-// daily credit limit answers 429 with a Retry-After of hours (until midnight UTC).
+// daily credit limit answers 429 with a Retry-After of hours (until the caller's daily reset).
 // Kyle, 2026-10-16: one semantic search on the SERP failed because the page itself
 // fetched twice within the second. A short throttle is worth waiting out once; a
 // daily limit is not.
