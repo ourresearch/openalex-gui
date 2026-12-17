@@ -102,7 +102,7 @@ async function choose(chosen) {
     await store.dispatch('libkey/chooseLibrary', chosen);
     pickerOpen.value = false;
     store.commit('snackbar', `Papers now open through ${chosen.name}.`);
-  } catch (e) {
+  } catch {
     store.commit('snackbar', "Sorry, that didn't save. Please try again.");
   } finally {
     saving.value = false;
@@ -114,7 +114,7 @@ async function clear() {
   try {
     await store.dispatch('libkey/clearLibrary');
     pickerOpen.value = false;
-  } catch (e) {
+  } catch {
     store.commit('snackbar', "Sorry, that didn't save. Please try again.");
   } finally {
     saving.value = false;

@@ -5,14 +5,14 @@
 // options (link resolver, interlibrary loan), or LibKey's retraction notice. Version 1 is link-only: the address is
 // built here, so a page view never calls LibKey. users-api serves the Library List and the reader's saved library.
 
-export const LIBKEY_LINK_BASE = 'https://libkey.io/libraries';
+const LIBKEY_LINK_BASE = 'https://libkey.io/libraries';
 
 // Work types LibKey knows: journal articles and their kin. Datasets, preprints and theses land on its "not found" page.
 const JOURNAL_ARTICLE_TYPES = new Set(['article', 'review', 'letter', 'editorial', 'erratum', 'retraction']);
 
 // localStorage keys: the browser's library ({id, name}) and "my library isn't listed".
 export const BROWSER_LIBRARY_KEY = 'libkeyLibrary';
-export const NOT_LISTED_KEY = 'libkeyNotListed';
+const NOT_LISTED_KEY = 'libkeyNotListed';
 
 // "10.1021/x" from "https://doi.org/10.1021/x", "doi:10.1021/x" or "10.1021/x"; null when there is no DOI.
 export function bareDoi(doi) {
@@ -64,9 +64,9 @@ export function foldForSearch(text) {
 
 // Libraries whose name holds every word of the query (any order); names that start with it first.
 export function matchLibraries(libraries, query, limit = 50) {
-    const words = foldForSearch(query).split(' ').filter(Boolean);
-    if (!words.length) return libraries.slice(0, limit);
     const folded = foldForSearch(query);
+    const words = folded.split(' ').filter(Boolean);
+    if (!words.length) return libraries.slice(0, limit);
     const hits = [];
     for (const library of libraries) {
         const name = library._folded ?? foldForSearch(library.name);
@@ -88,8 +88,8 @@ export function readBrowserLibrary(storage) {
 }
 
 export function writeBrowserLibrary(storage, library) {
-    const valid = validLibrary(library);
     if (!storage) return;
+    const valid = validLibrary(library);
     if (valid) {
         storage.setItem(BROWSER_LIBRARY_KEY, JSON.stringify(valid));
         storage.removeItem(NOT_LISTED_KEY);

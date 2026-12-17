@@ -18,8 +18,10 @@ const STATUS_CACHE_MS = 5 * 60 * 1000;
 
 function readStatusCache(libraryId) {
     try {
-        const c = JSON.parse(sessionStorage.getItem(STATUS_CACHE_KEY) || 'null');
-        if (c && Date.now() - c.at < STATUS_CACHE_MS && c.libraryId === (libraryId ?? null)) return c;
+        const cached = JSON.parse(sessionStorage.getItem(STATUS_CACHE_KEY) || 'null');
+        if (cached && Date.now() - cached.at < STATUS_CACHE_MS && cached.libraryId === (libraryId ?? null)) {
+            return cached;
+        }
     } catch { /* no cache */ }
     return null;
 }
@@ -29,6 +31,14 @@ function writeStatusCache(libraryId, enabled, library) {
         sessionStorage.setItem(STATUS_CACHE_KEY, JSON.stringify(
             { at: Date.now(), libraryId: libraryId ?? null, enabled, library }));
     } catch { /* storage full or off: fine */ }
+}
+
+// Save the reader's own library on their account (null clears it), then reload /users/me, which carries the library
+// their button now uses.
+async function saveAccountLibrary(dispatch, userId, libraryId) {
+    await axios.patch(`${urlBase.userApi}/users/${userId}`,
+        { libkey_library_id: libraryId }, axiosConfig({ userAuth: true }));
+    await dispatch('user/fetchUser', null, { root: true });
 }
 
 let initInFlight = null;
@@ -90,8 +100,7 @@ export default {
         // Once per page load, in the browser only. Asks users-api only when there is something to ask: a signed-out
         // reader (is it on?), or a browser library to check.
         init({ state, dispatch }) {
-            if (!hasBrowser) return Promise.resolve();
-            if (state.initialized) return Promise.resolve();
+            if (!hasBrowser || state.initialized) return Promise.resolve();
             if (!initInFlight) {
                 // Wait for /users/me, so a signed-in reader is never asked about as a signed-out one.
                 initInFlight = dispatch('user/ensureUser', null, { root: true })
@@ -105,6 +114,8 @@ export default {
             commit('setNotListed', readNotListed(localStorage));
             const saved = readBrowserLibrary(localStorage);
             const signedIn = getters.signedIn;
+            // Signed in, users-api already answered in /users/me; ask only to check this browser's library, which is
+            // used when the button is on and the account has none.
             if (signedIn && (!rootState.user.features?.libkey || rootState.user.libkeyLibrary || !saved)) {
                 commit('setStatus', { anonEnabled: false, browserLibrary: null });
                 return Promise.resolve();
@@ -151,9 +162,7 @@ export default {
             const valid = validLibrary(library);
             if (!valid) return;
             if (getters.signedIn) {
-                await axios.patch(`${urlBase.userApi}/users/${rootState.user.id}`,
-                    { libkey_library_id: valid.id }, axiosConfig({ userAuth: true }));
-                await dispatch('user/fetchUser', null, { root: true });
+                await saveAccountLibrary(dispatch, rootState.user.id, valid.id);
             } else {
                 writeBrowserLibrary(localStorage, valid);
                 writeStatusCache(valid.id, true, valid);
@@ -165,9 +174,7 @@ export default {
 
         async clearLibrary({ commit, getters, dispatch, rootState }) {
             if (getters.signedIn && rootState.user.libkeyOwnLibraryId) {
-                await axios.patch(`${urlBase.userApi}/users/${rootState.user.id}`,
-                    { libkey_library_id: null }, axiosConfig({ userAuth: true }));
-                await dispatch('user/fetchUser', null, { root: true });
+                await saveAccountLibrary(dispatch, rootState.user.id, null);
             }
             writeBrowserLibrary(localStorage, null);
             commit('setBrowserLibrary', null);

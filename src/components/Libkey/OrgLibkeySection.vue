@@ -1,11 +1,11 @@
 <template>
   <!-- The organization's library (oxjob #3635): its members' library button uses it unless they choose their own. -->
   <SettingsSection title="Your members' library">
-    <SettingsRow
-      :label="currentName || 'No library set'"
-      description="Your members get a &quot;Read through your library&quot; button on journal articles, through this
-        library's access, unless they choose their own library."
-    >
+    <SettingsRow :label="currentName || 'No library set'">
+      <template #description>
+        Your members get a "Read through your library" button on journal articles, through this library's access,
+        unless they choose their own library.
+      </template>
       <v-btn v-if="!editing" variant="outlined" size="small" @click="editing = true">
         {{ libraryId ? 'Change' : 'Choose' }}
       </v-btn>

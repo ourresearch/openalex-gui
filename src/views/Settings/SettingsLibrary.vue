@@ -8,10 +8,11 @@
     </p>
 
     <SettingsSection title="Library">
-      <SettingsRow
-        :label="library ? library.name : 'No library chosen'"
-        :description="currentDescription"
-      />
+      <!-- The description slot, not the prop: SettingsRow renders the prop as HTML, and this text holds the
+           organization's name. -->
+      <SettingsRow :label="library ? library.name : 'No library chosen'">
+        <template #description>{{ currentDescription }}</template>
+      </SettingsRow>
     </SettingsSection>
 
     <SettingsSection :title="library ? 'Change your library' : 'Choose your library'">
@@ -75,7 +76,7 @@ async function clear() {
   try {
     await store.dispatch('libkey/clearLibrary');
     store.commit('snackbar', 'Library removed.');
-  } catch (e) {
+  } catch {
     store.commit('snackbar', "Sorry, that didn't save. Please try again.");
   } finally {
     saving.value = false;
