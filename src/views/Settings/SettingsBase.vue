@@ -159,6 +159,10 @@ const mySettingsItems = computed(() => {
   if (grantCurationEnabled.value) {
     items.splice(2, 0, { title: 'Grant reporting', route: '/settings/grants', icon: 'mdi-hand-coin-outline' });
   }
+  // LibKey library links (oxjob #3635), while users-api gives this account features.libkey.
+  if (store.state.user.features?.libkey) {
+    items.splice(1, 0, { title: 'Your library', route: '/settings/library', icon: 'mdi-library' });
+  }
   return items;
 });
 

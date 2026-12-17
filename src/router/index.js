@@ -49,6 +49,7 @@ const MeAppearance = () => import('@/views/Me/MeAppearance.vue');
 
 const SettingsBase = () => import('@/views/Settings/SettingsBase.vue');
 const SettingsLabs = () => import('@/views/Settings/SettingsLabs.vue');
+const SettingsLibrary = () => import('@/views/Settings/SettingsLibrary.vue');
 // Grant reporting (oxjob #2653).
 const SettingsGrants = () => import('@/views/Settings/SettingsGrants.vue');
 const SettingsGrant = () => import('@/views/Settings/SettingsGrant.vue');
@@ -339,6 +340,13 @@ export const routes = [
                 path: 'labs',
                 name: 'settings-labs',
                 component: SettingsLabs,
+            },
+            // LibKey library links (oxjob #3635): only for readers users-api gives features.libkey.
+            {
+                path: 'library',
+                name: 'settings-library',
+                component: SettingsLibrary,
+                meta: { requiresLibkey: true },
             },
             {
                 path: 'plan',
@@ -979,6 +987,10 @@ router.beforeEach(async (to) => {
 
     // Grant curation's dark launch (oxjob #3033): only accounts with users-api's features.grant_curation.
     if (to.matched.some(record => record.meta.requiresGrantCuration) && !store.getters["user/grantCurationEnabled"]) {
+        return { name: 'settings-profile' };
+    }
+
+    if (to.matched.some(record => record.meta.requiresLibkey) && !store.state.user.features?.libkey) {
         return { name: 'settings-profile' };
     }
 

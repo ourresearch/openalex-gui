@@ -30,6 +30,12 @@
         :can-edit="canEdit"
         @updated="fetchOrganization"
       />
+      <!-- LibKey (oxjob #3635): owners set the library their members' button uses -->
+      <OrgLibkeySection
+        v-if="canEdit && libkeyEnabled"
+        :organization="organization"
+        @updated="fetchOrganization"
+      />
     </template>
 
     <!-- No organization -->
@@ -46,6 +52,7 @@ import { useHead } from '@unhead/vue';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import OrganizationProfileSection from '@/components/Organization/OrganizationProfileSection.vue';
+import OrgLibkeySection from '@/components/Libkey/OrgLibkeySection.vue';
 
 defineOptions({ name: 'SettingsOrgProfile' });
 
@@ -60,6 +67,7 @@ const error = ref('');
 const organizationId = computed(() => store.state.user.organizationId);
 const organizationRole = computed(() => store.state.user.organizationRole);
 const canEdit = computed(() => organizationRole.value === 'owner');
+const libkeyEnabled = computed(() => !!store.state.user.features?.libkey);
 
 async function fetchOrganization() {
   if (!organizationId.value) {

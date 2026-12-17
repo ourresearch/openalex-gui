@@ -46,6 +46,10 @@ export function signedOutUser() {
         organizationFunderIds: [],
         // Features users-api switches on per account (oxjob #3033): {grant_curation: bool} during the dark launch.
         features: {},
+        // LibKey (oxjob #3635): the library this reader's button uses ({id, name, source}: their own, else their
+        // organization's), and the id they chose themselves.
+        libkeyLibrary: null,
+        libkeyOwnLibraryId: null,
         activeBoost: null,
         rateThrottled: false,
         orgRateThrottled: false,
@@ -160,6 +164,8 @@ export default {
             state.organizationFunderIds = normalizeFunderIds(
                 apiResp.organization?.funder_ids ?? apiResp.organization_funder_ids)
             state.features = apiResp.features && typeof apiResp.features === 'object' ? apiResp.features : {}
+            state.libkeyLibrary = apiResp.libkey_library || null
+            state.libkeyOwnLibraryId = apiResp.libkey_library_id || null
             state.activeBoost = apiResp.active_boost || null
             state.rateThrottled = !!apiResp.rate_throttled
             state.orgRateThrottled = !!apiResp.org_rate_throttled

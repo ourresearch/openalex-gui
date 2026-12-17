@@ -6,6 +6,7 @@ import selection from "@/store/selection.store";
 import collections from "@/store/collections.store";
 import oqlBuilder from "@/store/oqlBuilder.store";
 import query from "@/store/query.store";
+import libkey from "@/store/libkey.store";
 import { entityConfigs } from '@/entityConfigs';
 import { facetsByCategory } from '@/facetConfigUtils';
 import { urlBase, axiosConfig } from '@/apiConfig';
@@ -118,6 +119,7 @@ const clearPerUserStateOnLogout = (store) => {
     store.subscribe((mutation) => {
         if (mutation.type === 'user/logout') {
             store.commit('collections/clear');
+            store.commit('libkey/reset');
             // Per-user feature flags must not outlive the session — since
             // #464 Phase 3b the `legacy_ui` flag forks the whole interface,
             // so a stale copy would keep the legacy UI after logout.
@@ -136,6 +138,7 @@ return createStore({
         collections,
         oqlBuilder,
         query,
+        libkey,
     },
     plugins: [clearPerUserStateOnLogout],
     mutations: {

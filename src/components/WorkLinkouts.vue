@@ -34,12 +34,16 @@
       PDF
     </v-btn>
 
+    <!-- Read through the reader's library, with LibKey (oxjob #3635) -->
+    <LibkeyButton :work="data" />
+
   </div>
 </template>
 
 
 <script setup>
 import { computed } from 'vue';
+import LibkeyButton from '@/components/Libkey/LibkeyButton.vue';
 
 defineOptions({ name: 'WorkLinkouts' });
 
