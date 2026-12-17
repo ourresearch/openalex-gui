@@ -7,7 +7,7 @@ import {oqlForUrl} from "@/oqlSerialize";
 import {createDisplayFilter, createSimpleFilter, filtersAsUrlStr} from "@/filterConfigs";
 import {openAlexCountries} from "@/countries";
 import {isSmallVocabType, searchVocab} from "@/vocabAutocomplete";
-import {getFacetConfig, facetValueOwnName} from "@/facetConfigUtils";
+import {getFacetConfig, facetValueOwnName, groupByColumn} from "@/facetConfigUtils";
 import {collectionMatchType, filterCollectionsForField} from "@/collectionFilter";
 import {openAlexSdgs} from "@/sdgs";
 import {isListedInKey, listedInLabel} from "@/listedIn";
@@ -353,7 +353,9 @@ const api = (function () {
         // starting set's works, the same as for any other query, including a split's
         // listed values (`by institution in (...)`, #1744; startingSetOqo). A sample stays
         // out too: the API refuses a sample with a group by (#2033; groupBySetOqo).
-        return { ...groupBySetOqo(oqo), group_by: [{ column_id: filterKey }] }
+        // the facet's group-by column (#3642: Publisher counts publishers, not repository hosts)
+        const column_id = groupByColumn(oqo.get_rows || "works", filterKey)
+        return { ...groupBySetOqo(oqo), group_by: [{ column_id }] }
     }
     const GROUP_BY_PARAMS = { per_page: 200 }
 

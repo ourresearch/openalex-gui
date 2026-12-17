@@ -1133,6 +1133,11 @@ const facetConfigs = function (entityType) {
             // Canonical key (#455); the old alias `primary_location.source.publisher_lineage`
             // still resolves via the fold in facetConfigUtils.getFacetConfig.
             key: "primary_location.source.host_organization_lineage",
+            // Its groups: publishers only. The lineage also holds the institutions that run
+            // repositories (NIH, GBIF, arXiv ranked as publishers; choosing one asked
+            // publishers/I... and got a 404), which the work page's Publisher row leaves out too
+            // (#2881). The API ranks that kind alone (#3642).
+            groupByKey: "primary_location.source.publisher_lineage",
             entityToFilter: "works",
             entityToSelect: "publishers",
             type: "selectEntity",

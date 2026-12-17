@@ -185,6 +185,19 @@ const facetsByCategory = function (
 }
 
 
+/**
+ * The column a facet's groups are counted by: its own key, unless the config names a
+ * `groupByKey` whose groups are the ones the facet lists. The Publisher facet filters on
+ * host_organization_lineage but groups by publisher_lineage: that lineage also holds the
+ * institutions that run repositories, which ranked as publishers (NIH, GBIF, arXiv; #3642).
+ */
+function groupByColumn(entityType, key) {
+    const [column, ...options] = String(key).split(":")   // `:include_unknown` stays on
+    const groupColumn = findExactFacetConfig(entityType, column)?.groupByKey ?? column
+    return [groupColumn, ...options].join(":")
+}
+
+
 /** What a field picker's search box matches: the field's name, and its other words if it has any. */
 function facetSearchText(config) {
     return [config?.displayName, config?.searchWords].filter(Boolean).join(" ").toLowerCase()
@@ -193,6 +206,7 @@ function facetSearchText(config) {
 
 export {
     getFacetConfig,
+    groupByColumn,
     facetSearchText,
     canonicalFilterKey,
     findFacetConfigs,

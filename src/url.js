@@ -15,7 +15,7 @@ import {
 import {getEntityConfig} from "@/entityConfigs";
 import * as openalexId from "@/openalexId";
 import {getActionConfig, getActionDefaultValues} from "@/actionConfigs";
-import {getFacetConfig} from "@/facetConfigUtils";
+import {getFacetConfig, groupByColumn} from "@/facetConfigUtils";
 import {urlBase} from "@/apiConfig";
 import {oqlForUrl} from "@/oqlSerialize";
 import {SEMANTIC_MAX_PER_PAGE} from "@/semanticLimits";
@@ -1414,10 +1414,12 @@ const makeGroupByUrl = function (entityType, groupByKey, options) {
     // set required params
     const url = new URL(urlBase.api)
     url.pathname = entityType
+    // each facet's groups come from its group-by column (#3642: Publisher)
+    const columns = groupByKey.split(",").map(k => groupByColumn(entityType, k)).join(",")
     if (options.isMultipleGroups) {
-        url.searchParams.set("group_bys", groupByKey) // comma-separated list of keys
+        url.searchParams.set("group_bys", columns) // comma-separated list of keys
     } else {
-        url.searchParams.set("group_by", groupByKey)
+        url.searchParams.set("group_by", columns)
 
     }
 
