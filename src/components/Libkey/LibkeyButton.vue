@@ -65,7 +65,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { isLibkeyWork, libkeyUrl } from '@/libkey';
 import LibkeyPicker from '@/components/Libkey/LibkeyPicker.vue';
@@ -79,6 +79,7 @@ const props = defineProps({
 const store = useStore();
 const mounted = ref(false);
 const saving = ref(false);
+const pickerOpen = ref(false);
 
 const enabled = computed(() => store.getters['libkey/enabled']);
 const library = computed(() => store.getters['libkey/library']);
@@ -89,11 +90,6 @@ const eligible = computed(() => isLibkeyWork(props.work));
 // stays until they choose their own.
 const canClear = computed(() => !!store.state.user.libkeyOwnLibraryId || !!store.state.libkey.browserLibrary);
 const href = computed(() => libkeyUrl(library.value?.id, props.work?.doi));
-
-const pickerOpen = computed({
-  get: () => store.state.libkey.pickerOpen,
-  set: (v) => store.commit('libkey/setPickerOpen', v),
-});
 
 function openPicker() {
   pickerOpen.value = true;
@@ -126,11 +122,23 @@ async function clear() {
 
 function notListedClicked() {
   store.dispatch('libkey/markNotListed');
+  pickerOpen.value = false;
+}
+
+// Only a work that can get a button asks anything (moving between works in the app reuses this component).
+function initIfEligible() {
+  if (mounted.value && eligible.value) store.dispatch('libkey/init');
 }
 
 onMounted(() => {
   mounted.value = true;
-  store.dispatch('libkey/init');
+  initIfEligible();
+});
+watch(eligible, initIfEligible);
+// Signing in or out changes whose library it is: start over.
+watch(() => store.state.user.id, () => {
+  store.commit('libkey/reset');
+  initIfEligible();
 });
 </script>
 

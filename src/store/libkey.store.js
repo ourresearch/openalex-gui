@@ -2,14 +2,14 @@
 //
 // Signed in, users-api decides: /users/me carries features.libkey and libkey_library (the reader's own library, else
 // their organization's). The browser's own choice (localStorage) is used signed out, and signed in when the account
-// has none; GET /libkey says whether the button is on for a signed-out reader and whether that library is still on
-// LibKey's list. The list itself (GET /libkey/libraries) loads only when the picker opens.
+// has none; GET /libkey says whether the button is on for a signed-out reader (asked only once SIGNED_OUT_READERS is
+// on, at launch) and whether that library is still on LibKey's list. The list itself (GET /libkey/libraries) loads only when the picker opens.
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import { hasBrowser } from '@/utils/env';
 import {
-    chooseLibrary, foldForSearch, readBrowserLibrary, readNotListed, validLibrary, writeBrowserLibrary,
-    writeNotListed,
+    browserStorage, chooseLibrary, foldForSearch, readBrowserLibrary, readNotListed, SIGNED_OUT_READERS, validLibrary,
+    writeBrowserLibrary, writeNotListed,
 } from '@/libkey';
 
 // GET /libkey's answer for a signed-out reader, kept per tab for a few minutes so full page loads don't repeat it.
@@ -41,22 +41,29 @@ async function saveAccountLibrary(dispatch, userId, libraryId) {
     await dispatch('user/fetchUser', null, { root: true });
 }
 
+function forgetStatusCache() {
+    try {
+        sessionStorage.removeItem(STATUS_CACHE_KEY);
+    } catch { /* nothing to forget */ }
+}
+
 let initInFlight = null;
+
+const initialState = () => ({
+    initialized: false,
+    // Signed out: is the button on (GET /libkey)?
+    anonEnabled: false,
+    // The browser's library, once users-api confirmed it is still on the list.
+    browserLibrary: null,
+    notListed: false,
+    libraries: null,
+    librariesLoading: false,
+    librariesError: null,
+});
 
 export default {
     namespaced: true,
-    state: () => ({
-        initialized: false,
-        // Signed out: is the button on (GET /libkey)?
-        anonEnabled: false,
-        // The browser's library, once users-api confirmed it is still on the list.
-        browserLibrary: null,
-        notListed: false,
-        libraries: null,
-        librariesLoading: false,
-        librariesError: null,
-        pickerOpen: false,
-    }),
+    state: initialState,
     getters: {
         signedIn: (state, getters, rootState) => !!rootState.user.id,
         enabled: (state, getters, rootState) =>
@@ -88,12 +95,11 @@ export default {
             state.librariesLoading = loading;
             state.librariesError = error;
         },
-        setPickerOpen(state, open) {
-            state.pickerOpen = !!open;
-        },
+        // On sign-in and sign-out: the next init starts over (the list differs too: library 1390 is for flagged
+        // accounts only).
         reset(state) {
-            state.initialized = false;
-            state.libraries = null;
+            Object.assign(state, initialState());
+            forgetStatusCache();
         },
     },
     actions: {
@@ -111,15 +117,19 @@ export default {
         },
 
         checkStatus({ commit, getters, rootState }) {
-            commit('setNotListed', readNotListed(localStorage));
-            const saved = readBrowserLibrary(localStorage);
             const signedIn = getters.signedIn;
-            // Signed in, users-api already answered in /users/me; ask only to check this browser's library, which is
-            // used when the button is on and the account has none.
-            if (signedIn && (!rootState.user.features?.libkey || rootState.user.libkeyLibrary || !saved)) {
+            const off = () => {
                 commit('setStatus', { anonEnabled: false, browserLibrary: null });
                 return Promise.resolve();
-            }
+            };
+            // Readers who can't get the button cost nothing: no storage read, no request.
+            if (signedIn ? !rootState.user.features?.libkey : !SIGNED_OUT_READERS) return off();
+            const storage = browserStorage();
+            commit('setNotListed', readNotListed(storage));
+            const saved = readBrowserLibrary(storage);
+            // Signed in, users-api already answered in /users/me; ask only to check this browser's library, which is
+            // used when the account has none.
+            if (signedIn && (rootState.user.libkeyLibrary || !saved)) return off();
             const cached = !signedIn && readStatusCache(saved?.id);
             if (cached) {
                 commit('setStatus', { anonEnabled: cached.enabled, browserLibrary: cached.library });
@@ -164,11 +174,11 @@ export default {
             if (getters.signedIn) {
                 await saveAccountLibrary(dispatch, rootState.user.id, valid.id);
             } else {
-                writeBrowserLibrary(localStorage, valid);
+                writeBrowserLibrary(browserStorage(), valid);
                 writeStatusCache(valid.id, true, valid);
                 commit('setBrowserLibrary', valid);
             }
-            writeNotListed(localStorage, false);
+            writeNotListed(browserStorage(), false);
             commit('setNotListed', false);
         },
 
@@ -176,14 +186,13 @@ export default {
             if (getters.signedIn && rootState.user.libkeyOwnLibraryId) {
                 await saveAccountLibrary(dispatch, rootState.user.id, null);
             }
-            writeBrowserLibrary(localStorage, null);
+            writeBrowserLibrary(browserStorage(), null);
             commit('setBrowserLibrary', null);
         },
 
         markNotListed({ commit }) {
-            writeNotListed(localStorage, true);
+            writeNotListed(browserStorage(), true);
             commit('setNotListed', true);
-            commit('setPickerOpen', false);
         },
     },
 };

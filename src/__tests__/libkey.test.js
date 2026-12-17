@@ -1,6 +1,7 @@
 // oxjob #3635: LibKey "Read through your library" links: the link, which works get one, which library wins,
 // accent-blind search, the browser's own choice, and the store's getters.
 import { describe, it, expect, vi } from "vitest";
+import axios from "axios";
 
 vi.mock("axios", () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 vi.mock("@/url", () => ({ url: {} }));
@@ -46,6 +47,14 @@ describe("the link", () => {
         expect(libkeyUrl(411, doi)).toBe("https://libkey.io/libraries/411/10.1002/(sici)1097-4571(199703)"
             + "48%3A3%3C274%3A%3Aaid-asi8%3E3.0.co%3B2-u?utm_source=openalex");
         expect(encodeDoiPath("10.1000/a#b?c")).toBe("10.1000/a%23b%3Fc");
+    });
+
+    it("never lets a DOI climb out of the library's path", () => {
+        expect(libkeyUrl(411, "10.1234/../../x")).toBe(
+            "https://libkey.io/libraries/411/10.1234/%2E%2E/%2E%2E/x?utm_source=openalex");
+        expect(encodeDoiPath("10.1234/./x")).toBe("10.1234/%2E/x");
+        expect(bareDoi("10.1000/abc def")).toBeNull();
+        expect(bareDoi("10.1000/abc\nhttps://evil.example")).toBeNull();
     });
 
     it("needs a library id and a DOI", () => {
@@ -114,6 +123,12 @@ describe("search", () => {
         expect(matchLibraries(libraries, "university stanford").map((l) => l.id)).toEqual([866]);
         expect(matchLibraries(libraries, "univ").map((l) => l.id)).toEqual([500, 1, 411, 866]);
     });
+    it("keeps letters of every script", () => {
+        const tokyo = [{ id: 7, name: "東京大学" }, { id: 8, name: "Αριστοτέλειο Πανεπιστήμιο" }];
+        expect(matchLibraries(tokyo, "東京").map((l) => l.id)).toEqual([7]);
+        expect(matchLibraries(tokyo, "αριστοτελειο").map((l) => l.id)).toEqual([8]);
+        expect(matchLibraries(tokyo, "東京", 1)).toHaveLength(1);
+    });
     it("lists the first ones with an empty query", () => {
         expect(matchLibraries(libraries, "", 2)).toHaveLength(2);
     });
@@ -129,6 +144,21 @@ describe("the browser's own choice", () => {
         expect(readNotListed(s)).toBe(false);
         writeBrowserLibrary(s, null);
         expect(readBrowserLibrary(s)).toBeNull();
+    });
+    it("'not listed' fades after 30 days", () => {
+        const s = memoryStorage();
+        const day = 24 * 60 * 60 * 1000;
+        writeNotListed(s, true, 0 + day);
+        expect(readNotListed(s, 29 * day)).toBe(true);
+        expect(readNotListed(s, 32 * day)).toBe(false);
+    });
+    it("survives storage that throws", () => {
+        const broken = { getItem() { throw new Error("SecurityError"); }, setItem() { throw new Error("Quota"); },
+            removeItem() { throw new Error("SecurityError"); } };
+        expect(readBrowserLibrary(broken)).toBeNull();
+        expect(readNotListed(broken)).toBe(false);
+        expect(() => writeBrowserLibrary(broken, { id: 1, name: "x" })).not.toThrow();
+        expect(() => writeNotListed(broken, true)).not.toThrow();
     });
     it("shrugs off junk", () => {
         expect(readBrowserLibrary(memoryStorage({ [BROWSER_LIBRARY_KEY]: "{oops" }))).toBeNull();
@@ -169,5 +199,34 @@ describe("store getters", () => {
         expect(s.libkeyLibrary.name).toBe("Maastricht University");
         expect(s.libkeyOwnLibraryId).toBe(411);
         expect(signedOutUser()).toMatchObject({ libkeyLibrary: null, libkeyOwnLibraryId: null });
+    });
+});
+
+describe("who costs users-api a request", () => {
+    function run(rootState) {
+        const commits = [];
+        const getters = { signedIn: !!rootState.user.id };
+        axios.get.mockClear();
+        return libkeyStore.actions.checkStatus({ commit: (...a) => commits.push(a), getters, rootState })
+            .then(() => ({ commits, asked: axios.get.mock.calls.length }));
+    }
+
+    it("nobody signed out, until launch", async () => {
+        const { commits, asked } = await run({ user: { id: "" } });
+        expect(asked).toBe(0);
+        expect(commits).toContainEqual(["setStatus", { anonEnabled: false, browserLibrary: null }]);
+    });
+
+    it("no signed-in reader without the feature, nor one whose account has a library", async () => {
+        expect((await run({ user: { id: "u1", features: {} } })).asked).toBe(0);
+        expect((await run({ user: { id: "u1", features: { libkey: true },
+            libkeyLibrary: { id: 411, name: "Maastricht University" } } })).asked).toBe(0);
+    });
+
+    it("reset forgets everything", () => {
+        const state = { ...libkeyStore.state(), initialized: true, anonEnabled: true, notListed: true,
+            browserLibrary: { id: 1390, name: "Developer Test Library" }, libraries: [] };
+        libkeyStore.mutations.reset(state);
+        expect(state).toEqual(libkeyStore.state());
     });
 });

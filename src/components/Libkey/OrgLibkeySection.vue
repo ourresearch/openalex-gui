@@ -69,5 +69,6 @@ async function save(library) {
   }
 }
 
-onMounted(() => store.dispatch('libkey/loadLibraries'));
+// The list (about 0.4 MB) loads only to name a library already set; the picker loads it when opened.
+onMounted(() => { if (libraryId.value) store.dispatch('libkey/loadLibraries'); });
 </script>
