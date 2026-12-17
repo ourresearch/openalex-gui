@@ -53,7 +53,7 @@
           <LibkeyPicker
             :current-id="library?.id ?? null"
             :saving="saving"
-            :allow-clear="!!library && library.source !== 'organization'"
+            :allow-clear="canClear"
             @select="choose"
             @not-listed="notListedClicked"
             @clear="clear"
@@ -85,6 +85,9 @@ const library = computed(() => store.getters['libkey/library']);
 const signedIn = computed(() => store.getters['libkey/signedIn']);
 const notListed = computed(() => store.state.libkey.notListed);
 const eligible = computed(() => isLibkeyWork(props.work));
+// Only a library the reader chose (on their account, or in this browser) can be removed here; their organization's
+// stays until they choose their own.
+const canClear = computed(() => !!store.state.user.libkeyOwnLibraryId || !!store.state.libkey.browserLibrary);
 const href = computed(() => libkeyUrl(library.value?.id, props.work?.doi));
 
 const pickerOpen = computed({
