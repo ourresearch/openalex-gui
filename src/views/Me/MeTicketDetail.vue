@@ -3,7 +3,10 @@
        users-api, which reads Zendesk's Requests API — public comments only by
        construction, so private agent notes can never appear here. Closed
        tickets are immutable in Zendesk: render read-only and point at
-       /support for a new request (the slim portal has no follow-up flow). -->
+       /support for a new request (the slim portal has no follow-up flow).
+       A site admin can open anyone's request here (oxjob #3717): users-api
+       adds admin_view, the page reads as the requester sees it, and there is
+       no reply box (replies and internal notes live in Zendesk). -->
   <div>
     <div class="d-flex align-center mb-6">
       <v-btn
@@ -38,6 +41,18 @@
       </v-card-text>
 
       <v-card-text v-else class="py-4">
+        <v-alert
+          v-if="adminView"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
+        >
+          Admin view: this is {{ adminView.requester_name || "a user" }}'s request, shown as they see it.
+          To reply or read internal notes,
+          <a :href="adminView.zendesk_url" target="_blank" rel="noopener">open it in Zendesk</a>.
+        </v-alert>
+
         <div
           v-for="comment in ticket.comments"
           :key="comment.id"
@@ -45,7 +60,7 @@
           :class="{ 'comment--mine': comment.is_me }"
         >
           <div class="comment-meta">
-            <span class="comment-author">{{ comment.is_me ? 'You' : comment.author_name }}</span>
+            <span class="comment-author">{{ authorLabel(comment) }}</span>
             <v-tooltip location="top" aria-label="Exact date">
               <template v-slot:activator="{ props }">
                 <span v-bind="props" class="comment-date cursor-pointer">
@@ -63,14 +78,14 @@
           </div>
         </div>
 
-        <!-- Reply, or the closed notice -->
-        <div v-if="ticket.is_closed" class="closed-notice">
+        <!-- Reply, or the closed notice; neither on the admin view -->
+        <div v-if="ticket.is_closed && !adminView" class="closed-notice">
           This request is closed and can't be reopened.
           <router-link :to="{ name: 'Support' }">File a new request</router-link>
           if you need anything else.
         </div>
 
-        <form v-else class="reply-form" @submit.prevent="submitReply">
+        <form v-else-if="!adminView" class="reply-form" @submit.prevent="submitReply">
           <v-textarea
             v-model="replyBody"
             variant="outlined"
@@ -122,6 +137,15 @@ const error = ref(null);
 const replyBody = ref('');
 const submitting = ref(false);
 const replyError = ref('');
+
+// Set only when a site admin opens someone else's request (oxjob #3717).
+const adminView = computed(() => ticket.value?.admin_view || null);
+
+// is_me marks the requester's own messages; on the admin view that's the requester, not the admin.
+const authorLabel = (comment) => {
+  if (!comment.is_me) return comment.author_name;
+  return adminView.value ? (comment.author_name || 'Requester') : 'You';
+};
 
 const statusLabel = computed(() => ticketStatusLabel(ticket.value || {}));
 const statusColor = computed(() => ticketStatusColor(ticket.value || {}));
