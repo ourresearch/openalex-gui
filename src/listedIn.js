@@ -83,6 +83,8 @@ const listedInLabels = {
     "tci-2": "TCI (Thailand), Tier 2",
     // Canadian scholarly journals, Coalition Publica (Borealis doi:10.5683/SP4/YBWVYC; ZD 27313, oxjob #1205, 2026-11-24)
     "canadian-journals": "Canadian scholarly journals (Coalition Publica)",
+    // XinRui Journal Ranking (China), Top journals, 2026 edition, by XinRui Scholar (ZD 28239, oxjob #3714, 2026-12-19)
+    "xinrui-top": "XinRui Journal Ranking (China), Top",
 };
 
 const isListedInKey = (filterKey) =>
