@@ -53,6 +53,35 @@
             cited by {{ result.cited_by_count.toLocaleString() }} works
           </v-tooltip>
         </template>
+        <!-- oxjob #2399 (ZD 6553): the DOI last, in grey, linked to doi.org, with a copy button.
+             Inline !important: the global anchor rule paints every link blue (see pendingTitleStyle). -->
+        <template v-if="workDoi">
+          <span v-if="hasMetaBeforeDoi"> · </span>
+          <span class="result-doi">
+            <a
+              :href="workDoi.href"
+              target="_blank"
+              rel="noopener"
+              class="result-doi-link"
+              style="color:rgba(0,0,0,0.6) !important;"
+              @click.stop
+            >{{ workDoi.doi }}</a>
+            <v-tooltip location="top" aria-label="Copy DOI">
+              <template v-slot:activator="{ props: copyTipProps }">
+                <button
+                  v-bind="copyTipProps"
+                  type="button"
+                  class="result-doi-copy"
+                  :aria-label="`Copy DOI ${workDoi.doi}`"
+                  @click.stop="onCopyDoi"
+                >
+                  <v-icon size="14">mdi-content-copy</v-icon>
+                </button>
+              </template>
+              Copy DOI
+            </v-tooltip>
+          </span>
+        </template>
       </template>
       <template v-else-if="myEntityType === 'languages'">
         <span v-if="endonym">{{ endonym }}</span>
@@ -134,6 +163,7 @@ import WorkAuthorsString from '@/components/WorkAuthorsString.vue';
 import EntityCollectionsRow from '@/components/Collection/EntityCollectionsRow.vue';
 import { trialSubheaderParts } from '@/clinicalTrials/trialPage';
 import { sourceOaChip } from '@/sourceOaChip'; // oxjob #3532
+import { rowDoi, copyDoi } from '@/serpDoi';
 
 defineOptions({
   name: 'SerpResultsListItem',
@@ -186,6 +216,21 @@ const asideKind = computed(() => {
   if (isWorks.value) return props.result.best_oa_location?.pdf_url ? 'pdf' : null;
   return countValue.value ? 'count' : null;
 });
+
+// oxjob #2399: the work's DOI for the end of the meta line (null for non-works and works without one).
+const workDoi = computed(() => (isWorks.value ? rowDoi(props.result) : null));
+const hasMetaBeforeDoi = computed(() => !!(
+  props.result.publication_year
+  || props.result.authorships?.length
+  || props.result.primary_location?.source?.display_name
+  || props.result.cited_by_count
+));
+function onCopyDoi() {
+  copyDoi(workDoi.value.doi, {
+    clipboard: globalThis.navigator?.clipboard,
+    notify: (msg) => store.commit('snackbar', msg),
+  });
+}
 
 const pdfHostname = computed(() => {
   try {
@@ -344,7 +389,7 @@ const unworkSubheader = computed(() => {
 
 const hasMetadata = computed(() => {
   if (isWorks.value) {
-    return props.result.publication_year || props.result.authorships?.length || props.result.primary_location?.source?.display_name;
+    return props.result.publication_year || props.result.authorships?.length || props.result.primary_location?.source?.display_name || workDoi.value;
   }
   if (myEntityType.value === 'languages') return true;
   return !!unworkSubheader.value;
@@ -480,6 +525,27 @@ function toggleSelection() {
 
 .cited-by:hover {
   text-decoration: underline;
+}
+
+/* oxjob #2399: grey like the row's other facts; a long DOI breaks only when it can't fit a line by itself. */
+.result-doi-link {
+  overflow-wrap: anywhere;
+}
+
+.result-doi-copy {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -2px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.result-doi-copy:hover {
+  color: rgba(0, 0, 0, 0.87);
 }
 
 .pdf-btn {
