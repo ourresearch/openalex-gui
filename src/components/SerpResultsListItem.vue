@@ -133,6 +133,7 @@ import languageEndonyms from '@/languageEndonyms';
 import WorkAuthorsString from '@/components/WorkAuthorsString.vue';
 import EntityCollectionsRow from '@/components/Collection/EntityCollectionsRow.vue';
 import { trialSubheaderParts } from '@/clinicalTrials/trialPage';
+import { sourceOaChip } from '@/sourceOaChip'; // oxjob #3532
 
 defineOptions({
   name: 'SerpResultsListItem',
@@ -271,7 +272,7 @@ const unworkSubheader = computed(() => {
     sources: [
       r.type,
       r.host_organization_name,
-      r.is_oa ? 'open access' : 'toll-access',
+      sourceOaChip(r), // oxjob #3532: no 'toll-access' on a repository
     ],
     institutions: [
       getLocationString(r),
