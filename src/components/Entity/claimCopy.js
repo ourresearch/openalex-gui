@@ -211,7 +211,10 @@ export function claimView({ claim, eligibility, authorId, orcidMatch = false }) 
   const here = claim && shortId(claim.author_id) === shortId(authorId);
   if (here && claim.decision === 'approved') return 'approved';
   if (here && claim.decision === 'pending') return 'checking';
-  if (here && claim.decision === 'needs_evidence') return 'needs_evidence';
+  // A claim sent back for evidence, and the profile has since gained the linked iD
+  // (oxjob #3773): the one-click ORCID screen, not the old answer. The answer's
+  // screen hides the ORCID option when the iDs match (orcidOffer).
+  if (here && claim.decision === 'needs_evidence') return orcidMatch ? 'orcid' : 'needs_evidence';
   if (eligibility === 'instant') return 'instant';
   return orcidMatch ? 'orcid' : 'form';
 }

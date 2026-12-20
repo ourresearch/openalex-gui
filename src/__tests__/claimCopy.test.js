@@ -56,6 +56,14 @@ describe('claim copy (oxjob #1466)', () => {
     expect(claimView({ claim: { decision: 'pending', author_id: 'A1' }, eligibility: 'review', authorId: 'A1', orcidMatch: true })).toBe('checking');
   });
 
+  it('offers the one-click ORCID screen after a claim was sent back, once the profile shows the linked iD (#3773)', () => {
+    const sentBack = { decision: 'needs_evidence', author_id: 'https://openalex.org/A1' };
+    expect(claimView({ claim: sentBack, eligibility: 'review', authorId: 'A1', orcidMatch: true })).toBe('orcid');
+    expect(claimView({ claim: sentBack, eligibility: 'review', authorId: 'A1', orcidMatch: false })).toBe('needs_evidence');
+    // An approved claim still shows its answer.
+    expect(claimView({ claim: { decision: 'approved', author_id: 'A1' }, eligibility: 'review', authorId: 'A1', orcidMatch: true })).toBe('approved');
+  });
+
   it('compares ORCID iDs in any shape', () => {
     expect(bareOrcid('https://orcid.org/0000-0002-1825-009x')).toBe('0000-0002-1825-009X');
     expect(sameOrcid('0000-0002-1825-0097', 'https://orcid.org/0000-0002-1825-0097')).toBe(true);
