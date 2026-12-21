@@ -34,8 +34,6 @@ const NlWorkbench = () => import('@/views/NlWorkbench.vue');
 const QuestionMap = () => import('@/views/QuestionMap.vue');
 const Funders2026Page = () => import('@/views/Funders2026.vue');
 const Paris2026Page = () => import('@/views/Paris2026.vue');
-const PricingPage = () => import('@/views/PricingPage.vue');
-const PricingPageNew = () => import('@/views/PricingPageNew.vue');
 const MembersPage = () => import('@/views/MembersPage.vue');
 
 const MeAbout = () => import('@/views/Me/MeProfile.vue');
@@ -556,8 +554,9 @@ export const routes = [
     // Legacy /oql-playground paths.
     redirect('/oql-playground', "https://help.openalex.org/access/oql"),
     {path: '/oql-playground/cases/:id', redirect: to => `/query/oql/cases/${to.params.id}`},
-    {path: '/dev/pricing', name: 'Pricing', component: PricingPage, meta: {chrome: 'site'}},
-    {path: '/dev/pricing-new', name: 'PricingNew', component: PricingPageNew, meta: {chrome: 'site'}},
+    // The two earlier pricing drafts are retired: their plans and prices are no longer sold.
+    {path: '/dev/pricing', redirect: '/pricing'},
+    {path: '/dev/pricing-new', redirect: '/pricing'},
     {path: '/pricing', name: 'PricingNewer', component: () => import('@/views/PricingPageNewer.vue'), meta: {chrome: 'site'}},
     {path: '/pricing/institutions', redirect: '/pricing#subscriptions'},
     {path: '/pricing/developers', redirect: '/pricing#subscriptions'},
