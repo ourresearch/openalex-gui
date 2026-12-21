@@ -10,6 +10,7 @@
 # record pages and company pages; not faceted search or list URLs.
 User-agent: *
 Disallow: /works?
+Disallow: /changelog?
 Disallow: /authors?
 Disallow: /sources?
 Disallow: /institutions?

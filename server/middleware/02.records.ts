@@ -21,10 +21,9 @@ import { defineEventHandler, getRequestHeader, sendRedirect, setResponseHeader, 
 import { isUnderRecordPrefix, parseRecordPath, pathFromApiId, trimWorksList, worksListApiPath, worksListPlan } from '../../src/ssr/recordRoutes.js'
 import { apiGet, LIST_TIMEOUT_MS, RECORD_TIMEOUT_MS, VERIFIED_TIMEOUT_MS } from '../lib/ssrApi'
 import { showsAgentNotice } from '../lib/agentNotice.mjs'
+import { SPA_FALLBACK_HEADER, spaShell } from '../lib/spaShell'
 import { createRenderGate, createSlotStats, isVerifiedCaller, maxQueueMsFromEnv, queueAgeMs, reservedFromEnv } from '../lib/renderSlots'
 import { cpuSampler, createLoadMeter, eluSampler, shedEluFromEnv } from '../lib/processHealth'
-
-export const SPA_FALLBACK_HEADER = 'x-openalex-ssr-fallback'
 
 // Cache-Control for the responses this middleware ends or reroutes. A successfully
 // server-rendered page gets its caching headers (ETag, Cache-Control: no-cache,
@@ -32,15 +31,6 @@ export const SPA_FALLBACK_HEADER = 'x-openalex-ssr-fallback'
 // unset gets the server's default (no-cache).
 const CACHE_NOT_FOUND = 'public, max-age=0, s-maxage=3600'
 const CACHE_REDIRECT = 'public, max-age=3600, s-maxage=86400'
-// The SPA fallback (slow API) must never be cached, or crawlers keep getting it.
-const CACHE_FALLBACK = 'no-cache'
-
-function spaShell(event: any, why: string) {
-  event.context.nuxt ||= {}
-  event.context.nuxt.noSSR = true
-  setResponseHeader(event, 'x-openalex-render', `spa; ${why}`)
-  setResponseHeader(event, 'cache-control', CACHE_FALLBACK)
-}
 
 // Admission control: at most this many server renders in flight per process; a
 // request waits up to RENDER_WAIT_MS for a slot, else gets the SPA shell. Bounds the

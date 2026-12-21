@@ -15,7 +15,7 @@
 // checks the router has it) and don't call useHead in its view.
 // Descriptions: claim first, no em dashes, trade name OpenAlex.
 
-const SITE_URL = 'https://openalex.org';
+export const SITE_URL = 'https://openalex.org';
 const SITE_NAME = 'OpenAlex';
 const SHARE_IMAGE = `${SITE_URL}/brand-assets/openalex-mark-square.png`;
 
@@ -63,6 +63,11 @@ export const COMPANY_PAGES = {
     title: 'Testimonials',
     description: 'What our users say about OpenAlex, in their own words, and how to share a testimonial of your own.',
   },
+  '/changelog': {
+    title: 'Changelog',
+    description: 'New features and improvements across OpenAlex: new data, fields, filters and fixes in our API, website and snapshot, with what to do when a change affects your work.',
+    link: [{ rel: 'alternate', type: 'application/rss+xml', title: 'OpenAlex changelog', href: '/changelog/rss.xml' }],
+  },
   '/events': {
     title: 'Events',
     description: 'Webinars, office hours, conferences and community meetings: all the ways to connect with the OpenAlex team and community.',
@@ -99,8 +104,10 @@ export const COMPANY_PAGES = {
 
 // The useHead() input for a company page, or null for any other path.
 export function companyPageHead(path) {
-  const page = COMPANY_PAGES[path];
-  if (!page) return null;
+  return COMPANY_PAGES[path] ? pageHead(path, COMPANY_PAGES[path]) : null;
+}
+
+export function pageHead(path, page) {
   const title = page.titleTemplate === null ? page.title : titleTemplate(page.title);
   const url = SITE_URL + path;
   return {
@@ -116,6 +123,6 @@ export function companyPageHead(path) {
       { property: 'og:image', content: SHARE_IMAGE },
       { name: 'twitter:card', content: 'summary' },
     ],
-    link: [{ rel: 'canonical', href: url }],
+    link: [{ rel: 'canonical', href: url }, ...(page.link || [])],
   };
 }

@@ -54,6 +54,8 @@ export default defineNuxtConfig({
     // non-canonical ids, and turns SSR off per request for anything it can't load.
     // `/x/**` also matches `/x` itself (the search page), which stays client-rendered.
     ...Object.fromEntries(RECORD_TYPE_NAMES.flatMap((t) => [[`/${t}/**`, { ssr: true }], [`/${t}`, { ssr: false }]])),
+    // #3133: server-rendered from the entries server/middleware/02.changelog.ts loads.
+    '/changelog/**': { ssr: true },
     // server.js ports (#1558 aboutness viewer; caching as #860: HTML no-cache).
     '/aboutness/viewer': { proxy: '/aboutness-viewer.html' },
   },

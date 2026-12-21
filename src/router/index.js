@@ -592,6 +592,8 @@ export const routes = [
     {path: '/events', name: 'Events', component: () => import('@/views/Events.vue'), meta: {chrome: 'site'}},
     {path: '/events/funders2026', name: 'Funders2026', component: Funders2026Page, meta: {chrome: 'site'}},
     {path: '/events/paris2026', name: 'Paris2026', component: Paris2026Page, meta: {chrome: 'site'}},
+    {path: '/changelog', name: 'Changelog', component: () => import('@/views/Changelog.vue'), meta: {chrome: 'site'}},
+    {path: '/changelog/:slug', name: 'ChangelogEntry', component: () => import('@/views/ChangelogEntry.vue'), meta: {chrome: 'site'}},
     {path: '/updates', name: 'Updates', component: () => import('@/views/Subscribe.vue'), meta: {chrome: 'site'}},
     // 'Subscribe' reads as paying for access, so the page is 'Get updates'; old /subscribe links keep working.
     {path: '/subscribe', redirect: to => ({path: '/updates', query: to.query, hash: to.hash})},
