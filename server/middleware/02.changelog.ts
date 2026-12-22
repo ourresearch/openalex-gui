@@ -1,20 +1,20 @@
 // oxjob #3133: /changelog and /changelog/<slug> are rendered on the server, so search engines and AI
-// assistants read them; /changelog.json and /changelog/rss.xml are the same entries as data. Runs before
+// assistants read them; /changelog.json is the same entries as data, and the RSS lives on the Help Center. Runs before
 // 03.paths, which 404s paths that look like files.
-import { defineEventHandler, getRequestHeader, setResponseHeader, setResponseStatus } from 'h3'
-import { pageFor, rssXml } from '../../src/changelog.mjs'
+import { defineEventHandler, getRequestHeader, sendRedirect, setResponseHeader, setResponseStatus } from 'h3'
+import { RSS_URL, pageFor } from '../../src/changelog.mjs'
 import { getChangelog } from '../lib/changelog'
 import { SPA_FALLBACK_HEADER, spaShell } from '../lib/spaShell'
 
 const DATA: Record<string, { type: string, body: (feed: any) => string }> = {
   '/changelog.json': { type: 'application/json; charset=utf-8', body: JSON.stringify },
-  '/changelog/rss.xml': { type: 'application/rss+xml; charset=utf-8', body: rssXml },
 }
 
 export default defineEventHandler(async (event) => {
   const path = event.path.split('?')[0]
   if (!path.startsWith('/changelog') || (event.method !== 'GET' && event.method !== 'HEAD')) return
 
+  if (path === '/changelog/rss.xml') return sendRedirect(event, RSS_URL, 301)
   const data = DATA[path]
   if (data) {
     const feed = await getChangelog()

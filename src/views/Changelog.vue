@@ -31,8 +31,8 @@
       </div>
 
       <div class="follow">
-        <a class="novice-link" href="/changelog/rss.xml"><v-icon size="16">mdi-rss</v-icon>Get updates by RSS</a>
-        <changelog-copy-link :url="`${SITE_URL}/changelog/rss.xml`" />
+        <a class="novice-link" :href="RSS_URL"><v-icon size="16">mdi-rss</v-icon>Get updates by RSS</a>
+        <changelog-copy-link :url="RSS_URL" />
       </div>
     </aside>
 
@@ -55,8 +55,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChangelogCopyLink from '@/components/Changelog/ChangelogCopyLink.vue';
 import ChangelogTimeline from '@/components/Changelog/ChangelogTimeline.vue';
-import { FACETS, PAGE_SIZE, filterEntries, readQuery, toQuery } from '@/changelog.mjs';
-import { SITE_URL } from '@/companyPages.mjs';
+import { FACETS, PAGE_SIZE, RSS_URL, filterEntries, readQuery, toQuery } from '@/changelog.mjs';
 import { useChangelog } from '@/composables/useChangelog.js';
 
 defineOptions({ name: 'ChangelogPage' });

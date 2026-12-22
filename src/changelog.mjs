@@ -5,9 +5,10 @@
 // entry: {slug, date, stage, area, records[], title, summary, details, corrections[], live_at}.
 // summary and details are Markdown.
 import { Marked } from 'marked';
-import { SITE_URL } from './companyPages.mjs';
 
 export const PAGE_SIZE = 20;
+// Feed readers can't pass openalex.org's bot check, so the agent publishes the RSS on the Help Center (oxjob #3133).
+export const RSS_URL = 'https://help.openalex.org/changelog/rss.xml';
 
 // The filters, in the order the page lists them. `key` is both the entry's field and the query parameter.
 export const FACETS = [
@@ -77,20 +78,4 @@ export function pageFor(entries, slug, count = 8) {
   if (!slug) return { cards: entries.map(toCard) };
   const i = entries.findIndex((e) => e.slug === slug);
   return i < 0 ? null : { entry: entries[i], earlier: entries.slice(i + 1, i + 1 + count).map(toCard) };
-}
-
-export function rssXml(feed) {
-  const items = feed.entries.slice(0, 50).map((e) => {
-    const url = `${SITE_URL}/changelog/${e.slug}`;
-    const body = [e.summary, ...(e.corrections || []).map((c) => `Correction, ${formatDate(c.date)}: ${c.text}`), e.details].join('\n\n');
-    return `<item><title>${escapeHtml(e.title)}</title><link>${url}</link><guid isPermaLink="true">${url}</guid>`
-      + `<pubDate>${new Date(e.live_at).toUTCString()}</pubDate>`
-      + tagsOf(e).map((t) => `<category>${escapeHtml(t.value)}</category>`).join('')
-      + `<description>${escapeHtml(toHtml(body))}</description></item>`;
-  });
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
-    + `<title>OpenAlex changelog</title><link>${SITE_URL}/changelog</link>`
-    + '<description>New features and improvements across OpenAlex.</description><language>en</language>'
-    + `<atom:link href="${SITE_URL}/changelog/rss.xml" rel="self" type="application/rss+xml"/>`
-    + `${items.join('\n')}</channel></rss>\n`;
 }

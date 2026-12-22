@@ -1,6 +1,6 @@
 // oxjob #3133: the changelog's shared logic (filters, Markdown, RSS) and the server's feed reader.
 import { describe, it, expect, vi } from 'vitest';
-import { filterEntries, formatDate, pageFor, readQuery, rssXml, tagsOf, toCard, toHtml, toQuery } from '@/changelog.mjs';
+import { filterEntries, formatDate, pageFor, readQuery, tagsOf, toCard, toHtml, toQuery } from '@/changelog.mjs';
 import { createFeedReader } from '../../server/lib/changelog.ts';
 
 const entry = (over) => ({
@@ -43,15 +43,6 @@ describe('changelog entries', () => {
     const html = toHtml('<img src=x onerror=alert(1)>\n\n[a](javascript:alert(1)) [b](https://help.openalex.org/)');
     expect(html).not.toMatch(/<img|javascript:/);
     expect(html).toContain('<a href="https://help.openalex.org/">b</a>');
-  });
-});
-
-describe('changelog RSS', () => {
-  it('escapes titles and links each entry to its page', () => {
-    const xml = rssXml({ entries });
-    expect(xml).toContain('<title>Fix for R&amp;D &lt;funders&gt;</title>');
-    expect(xml).toContain('<guid isPermaLink="true">https://openalex.org/changelog/b</guid>');
-    expect(xml).toContain('<pubDate>Fri, 18 Dec 2026 21:00:00 GMT</pubDate>');
   });
 });
 
