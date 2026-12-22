@@ -6,6 +6,9 @@ import { RSS_URL, pageFor } from '../../src/changelog.mjs'
 import { getChangelog } from '../lib/changelog'
 import { SPA_FALLBACK_HEADER, spaShell } from '../lib/spaShell'
 
+// Read the feed as the server starts, so its first visitor doesn't wait for it.
+getChangelog()
+
 const DATA: Record<string, { type: string, body: (feed: any) => string }> = {
   '/changelog.json': { type: 'application/json; charset=utf-8', body: JSON.stringify },
 }

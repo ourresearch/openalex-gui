@@ -62,6 +62,19 @@ describe('changelog feed reader', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it('never shows a copy older than five minutes before trying a new read', async () => {
+    let time = 0;
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ entries }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ entries: entries.slice(1) }) });
+    const get = createFeedReader({ url: 'x', fetcher, now: () => time });
+    expect((await get()).entries).toHaveLength(3);
+    time = 4 * 60_000;
+    expect((await get()).entries).toHaveLength(3);
+    time = 5 * 60_000;
+    expect((await get()).entries).toHaveLength(2);
+  });
+
   it('answers null when nothing was ever read', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await createFeedReader({ url: 'x', fetcher: async () => ({ ok: false, status: 500 }) })()).toBeNull();
