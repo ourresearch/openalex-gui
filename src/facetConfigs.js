@@ -1145,6 +1145,12 @@ const facetConfigs = function (entityType) {
             category: "source",
             actions: ["filter", "group_by",],
             icon: "mdi-domain",
+            // The key is the publisher LINEAGE filter, but the column shows the primary source's host.
+            // users-api's flatten has no host_organization_lineage.display_name / .id (the lineage is a
+            // list of id strings), so the derived CSV paths exported blank (ZD 30737, oxjob #3858).
+            // Same paths as the sources "publisher" column. Repository-hosted works export their host
+            // institution here (the screen shows none), as RIS PB and WoS PU already do.
+            column: { export: { path: "primary_location.source.host_organization_name", idsPath: "primary_location.source.host_organization" } },
             // oxjob #2881: the work page's Publisher row. The primary source's host, by the
             // source page's rule (#2880): any source type with a host, except repositories,
             // whose host is the institution that runs them.
