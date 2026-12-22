@@ -322,9 +322,11 @@ export const FACET_OVERRIDES = {
     },
 };
 
-// Registry numbers filter as ids.<registry>; the contract writes the key once.
+// Registry numbers filter as ids.<registry>; the contract writes the key once. Only the registries OpenAlex holds
+// records from: the API refuses ids.<registry> for the others (EudraCT, CTIS, ChiCTR ...; oxjob #3255, 21 Dec 2026),
+// whose numbers a trial's records list in secondary_ids. Add a registry here when it starts serving.
 const REGISTRY_LABELS = {
-    nct: 'NCT number', isrctn: 'ISRCTN', eudract: 'EudraCT number', ctis: 'CTIS number', chictr: 'ChiCTR number',
+    nct: 'NCT number', isrctn: 'ISRCTN',
     drks: 'DRKS number', eclaire: 'ECLAIRE number', humres: 'HumRes number', renis: 'RENIS number',
     healthcanada: 'Health Canada number', tfda: 'Taiwan FDA number',
 };
