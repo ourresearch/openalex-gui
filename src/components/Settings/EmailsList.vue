@@ -21,25 +21,27 @@
         <div class="emails-list-row-main">
           <v-icon class="email-icon" size="18">mdi-email-outline</v-icon>
           <span class="email-text">{{ row.email }}</span>
-          <v-tooltip v-if="row.is_primary" location="top" text="This is your main organizational affiliation.">
+          <v-tooltip v-if="row.is_primary" location="top" :text="isAdminMode ? 'The main email: account notices go here.' : 'Your main email: we send account notices here.'">
             <template #activator="{props}">
               <span class="badge badge-primary" v-bind="props">Primary</span>
             </template>
           </v-tooltip>
-          <v-tooltip v-else-if="!row.verified_at" location="top" :text="isAdminMode ? 'This email has not been verified yet.' : 'Please check your inbox for verification email.'">
+          <!-- Every row says its state, the primary one included (oxjob #3840). -->
+          <span v-if="row.verified_at" class="email-status">Verified</span>
+          <v-tooltip v-else location="top" :text="isAdminMode ? 'This email has not been verified yet.' : 'Please check your inbox for verification email.'">
             <template #activator="{props}">
-              <span class="email-status" v-bind="props">Unverified</span>
+              <span class="email-status email-status-unverified" v-bind="props">Unverified</span>
             </template>
           </v-tooltip>
         </div>
-        <v-menu location="bottom end" :disabled="emails.length === 1">
+        <v-menu location="bottom end" :disabled="!hasActions(row)">
           <template v-slot:activator="{props}">
             <v-btn
               icon
               variant="plain"
               size="small"
               v-bind="props"
-              :disabled="emails.length === 1"
+              :disabled="!hasActions(row)"
               aria-label="Email actions"
             >
               <v-icon>mdi-dots-vertical</v-icon>
@@ -47,6 +49,7 @@
           </template>
           <v-list density="compact" min-width="220">
             <v-list-item
+              v-if="!isOnlyEmail"
               :disabled="!canMakePrimary(row)"
               @click="canMakePrimary(row) && makePrimary(row)"
             >
@@ -60,7 +63,7 @@
               <v-list-item-title>Resend verification</v-list-item-title>
             </v-list-item>
 
-            <v-list-item @click="remove(row)">
+            <v-list-item v-if="!isOnlyEmail" @click="remove(row)">
               <v-list-item-title class="text-error">Remove</v-list-item-title>
             </v-list-item>
           </v-list>
@@ -182,6 +185,11 @@ const submitAdd = async () => {
     }
   }
 }
+
+// The account's only email can't be removed or made primary, so its menu holds
+// just "Resend verification", and only while it is unverified (oxjob #3840).
+const isOnlyEmail = computed(() => emails.value.length === 1)
+const hasActions = (row) => !isOnlyEmail.value || !row.verified_at
 
 const canMakePrimary = (row) => !row.is_primary && !!row.verified_at
 
@@ -309,6 +317,10 @@ const resend = async (row) => {
 .email-status {
   font-size: 12px;
   color: #6B6B6B;
+}
+
+.email-status-unverified {
+  color: #B45309;
   cursor: help;
 }
 
