@@ -14,6 +14,7 @@ import {
   mergeSortPreflight,
   isSeatOnOtherProfile,
   dedupeWorksById,
+  ownerSeatForNameRow,
 } from '../components/AuthorCuration/addWorksSearch.helpers.js';
 
 // Helpers — synth fixtures shaped like the real /works API response.
@@ -1085,5 +1086,56 @@ describe('findNameRowMatch: name search typed in a non-Latin script (oxjob #1562
 
   it('refuses two matching slots', () => {
     expect(findNameRowMatch(mkWork('Иванова А.', 'Иванова А. С.'), q)).toBe(-1);
+  });
+});
+
+// oxjob #3890 (ZD 30837): a name search finds works by the typed name.
+// When the typed name is a co-author's and the profile's own name is
+// printed on another seat, the row claims the owner's seat.
+describe('ownerSeatForNameRow', () => {
+  const OWNER = 'Samir Haddad';
+  const seat = (work, typed, owner = OWNER) => ownerSeatForNameRow(
+    work, findMatchedAuthorship(work, typed), owner
+  );
+
+  it("moves a co-author search to the owner's printed name", () => {
+    expect(seat(mkWork('Omar Nadeem', 'Lina Awad', 'Samir haddad', 'Karim Saleh'), 'Omar Nadeem')).toBe(2);
+    expect(seat(mkWork('Rana Fares', 'Lina Awad', 'Omar Nadeem', 'Samir Haddad'), 'Omar Nadeem')).toBe(3);
+    expect(seat(mkWork('Nadeem, Omar', 'Haddad, Samir'), 'Omar Nadeem')).toBe(1);
+  });
+
+  it('moves a co-author who shares only a given name', () => {
+    expect(seat(mkWork('Samir Kassab', 'Samir Haddad'), 'Samir Kassab')).toBe(1);
+  });
+
+  it("keeps the typed seat when the owner's name is on no seat", () => {
+    expect(seat(mkWork('Omar Nadeem', 'Lina Awad'), 'Omar Nadeem')).toBe(0);
+  });
+
+  it("keeps the typed seat when it is the owner's", () => {
+    expect(seat(mkWork('Omar Nadeem', 'S. Haddad'), 'S Haddad')).toBe(1);
+    expect(seat(mkWork('Haddad, Samir', 'Omar Nadeem'), 'Samir Haddad')).toBe(0);
+  });
+
+  it('keeps a typed seat that carries the family name', () => {
+    // A byline printing one person twice, or a generation mark.
+    expect(seat(mkWork('Samir Haddad', 'Lina Awad', 'Samir R. Haddad Jr.'), 'Samir R. Haddad Jr.')).toBe(2);
+    const w = mkWork('Haddad, S.R.', 'Хаддад, С.Р.');
+    expect(ownerSeatForNameRow(w, 0, 'Самир Хаддад')).toBe(0);
+  });
+
+  it('never moves on the any-word overlap tier', () => {
+    // 'Lina de Haddadi' shares only 'de' with 'Rita de Sousa': tier 4.
+    const w = mkWork('Nour Faris', 'Lina de Haddadi');
+    expect(ownerSeatForNameRow(w, 0, 'Rita de Sousa')).toBe(0);
+  });
+
+  it("keeps a former name's seat when no seat prints the display name", () => {
+    expect(seat(mkWork('S. Nadeem', 'Lina Awad'), 'Samir Nadeem')).toBe(0);
+  });
+
+  it('passes through when there is no typed seat or no profile name', () => {
+    expect(ownerSeatForNameRow(mkWork('Omar Nadeem'), -1, OWNER)).toBe(-1);
+    expect(ownerSeatForNameRow(mkWork('Omar Nadeem', 'Samir Haddad'), 0, '')).toBe(0);
   });
 });

@@ -207,6 +207,7 @@ import {
   mergeSortPreflight,
   MIN_TITLE_SEARCH_WORDS,
   findMatchedAuthorshipCascade,
+  ownerSeatForNameRow,
   findNameRowMatch,
   isSeatOnOtherProfile,
   dedupeWorksById,
@@ -365,6 +366,9 @@ function clampText(s, max) {
 //   Phase 2's drop of this gate was based on the incorrect assumption
 //   that quoted-phrase scoping made it redundant. (oxjob #240 follow-up,
 //   2026-05-25.)
+//   When the typed name is a co-author's and the profile's own name is
+//   printed on another seat, the row claims that seat instead
+//   (`ownerSeatForNameRow`, oxjob #3890).
 // - non-name sources ('title', 'doi'): user has already expressed
 //   intent (typed a title fragment or pasted an exact ID), so we
 //   surface the work even if no authorship matches the profile owner;
@@ -372,6 +376,7 @@ function clampText(s, max) {
 function transformWork(work, source) {
   if (!work.authorships?.length) return null;
   let useIdx;
+  let rankName = source === 'name' ? matchName : props.authorName;
   if (source === 'name') {
     // A name typed in a non-Latin script (oxjob #1562) has no reliable
     // word order (Russian puts the family name first, the patronymic
@@ -379,10 +384,17 @@ function transformWork(work, source) {
     // word to be one of the typed words. Latin names keep #187's strict
     // gate: the ladder's widened phrases ("j priem") pull in look-alike
     // co-authors that only the strict rule keeps out.
-    useIdx = hasNonLatinLetters(matchName)
+    const typedIdx = hasNonLatinLetters(matchName)
       ? findNameRowMatch(work, matchName)
       : findMatchedAuthorship(work, matchName);
+    // oxjob #3890: when the typed name is a co-author's and the profile's
+    // own name is printed on another seat, claim that seat. A search for a
+    // co-author's name used to claim the co-author's seat (ZD 30837).
+    useIdx = ownerSeatForNameRow(work, typedIdx, props.authorName);
     if (useIdx < 0) return null;
+    // Rank a moved row by the owner's name, which is what its seat prints:
+    // counted against the typed name it would sink below every other hit.
+    if (useIdx !== typedIdx) rankName = props.authorName;
   } else {
     // oxjob #882: never guess. The old `if (useIdx < 0) useIdx = 0`
     // fallback silently attached the claimant to the FIRST author
@@ -412,10 +424,7 @@ function transformWork(work, source) {
   // Phase 3 sort-key tagging
   work._alreadyOnProfile = isAlreadyOnProfile(work, authorShortId);
   work._seatOnOtherProfile = isSeatOnOtherProfile(a, authorShortId);
-  const qTokens = source === 'name'
-    ? nameTokens(matchName)
-    : nameTokens(props.authorName);
-  work._fullMatchCount = computeFullMatchCount(a, qTokens);
+  work._fullMatchCount = computeFullMatchCount(a, nameTokens(rankName));
   work._relevanceScore = work.relevance_score || 0;
   return work;
 }

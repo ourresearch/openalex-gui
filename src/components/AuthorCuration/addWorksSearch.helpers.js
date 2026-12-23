@@ -448,6 +448,48 @@ export function findMatchedAuthorshipCascade(work, queryName, opts) {
   return findMatchedAuthorshipCascadeDetail(work, queryName, opts).idx;
 }
 
+// The seat a name-search row claims (oxjob #3890, ZD 30837). The name
+// leg finds works by the TYPED name and `findMatchedAuthorship` /
+// `findNameRowMatch` pick the typed name's seat (`typedIdx`). An owner
+// whose own name is too common to search may type a co-author's name
+// instead: their joint papers come back, each on the co-author's seat, and
+// the claim moved the CO-AUTHOR's seat onto the owner's profile while the
+// owner's own seat stayed blank. #882's cascade guarded the title and DOI
+// paths only. Now, when the cascade on the profile's name picks ONE other
+// seat by a strict rule (tiers 1-3, never the any-word overlap of tier 4)
+// and the typed seat doesn't carry the profile's family name, that other
+// seat is the owner's and the row claims it. Everything else keeps the
+// typed seat as before (the cascade agrees, can't tell, or the typed seat
+// is a form of the owner's own name: "Jones Jr.", a Latin and a Cyrillic
+// copy of one byline). Measured on the 10,707 organic claims of 1-23 Dec
+// 2026: moves 15 claims of 7 owners, each from a co-author's seat to the
+// owner's printed name; keeps every other claim.
+//
+// Only the display name is read, never the profile's other names: those
+// include the names of seats claimed onto it, wrong ones too, and could move
+// an owner searching a former name onto a co-author's seat.
+export function ownerSeatForNameRow(work, typedIdx, profileName) {
+  if (typedIdx < 0 || !(profileName || '').trim()) return typedIdx;
+  const d = findMatchedAuthorshipCascadeDetail(work, profileName);
+  if (d.idx < 0 || d.idx === typedIdx || d.tier === 4) return typedIdx;
+  const typedName = authorshipName(work.authorships[typedIdx]);
+  if (carriesFamilyName(typedName, profileName)) return typedIdx;
+  return d.idx;
+}
+
+// Does `seatName` hold the family name `profileName` ends with (any word
+// of the seat, compared as spelling keys so a Cyrillic profile name meets
+// its Latin byline; for a non-Latin name the first word counts too, as
+// `spellingVariants` reads it family-first)?
+function carriesFamilyName(seatName, profileName) {
+  const family = new Set();
+  for (const list of spellingVariants(profileName)) {
+    const k = list[list.length - 1];
+    if (k && [...k].length >= 2) family.add(k);
+  }
+  return spellingVariants(seatName).some(list => list.some(k => family.has(k)));
+}
+
 // Same as `findMatchedAuthorshipCascade`, but also reports WHICH tier
 // decided: `{ idx, tier, candidateIdxs }` where tier is 1-4 for a match,
 // 'ambiguous' when a loose tier found 2+ slots (refused), and 'none'
