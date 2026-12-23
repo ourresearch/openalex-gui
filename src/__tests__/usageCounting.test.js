@@ -19,6 +19,13 @@ describe('usageCounting', () => {
     it('says that there was a search, never what it was', async () => {
         await counter.noteSearch(response('a private topic'));
         expect(sent).toEqual([{ kind: 'search' }]);
+        expect(JSON.stringify(store)).not.toContain('private');      // nor is it kept in the browser
+    });
+
+    it('a failed account check breaks nothing', async () => {
+        const failing = createUsageCounter({ isOn: async () => { throw new Error('users-api is down'); }, send: async (b) => { sent.push(b); }, memory: {} });
+        await expect(failing.noteSearch(response('bees'))).resolves.toBeUndefined();
+        expect(sent).toEqual([]);
     });
 
     it('sends nothing for an account that is not counted', async () => {

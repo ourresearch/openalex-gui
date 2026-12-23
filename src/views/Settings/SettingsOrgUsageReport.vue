@@ -20,7 +20,7 @@
         </div>
         <div class="d-flex ga-2">
           <v-btn variant="outlined" class="text-none" :loading="downloading" @click="downloadCsv">Download CSV</v-btn>
-          <v-btn v-if="hasSummary" variant="outlined" class="text-none" :to="summaryLink">Yearly summary</v-btn>
+          <v-btn v-if="hasSummary" variant="outlined" class="text-none" :active="false" :to="summaryLink">Yearly summary</v-btn>
         </div>
       </div>
 
@@ -73,53 +73,27 @@
             from people at your organization. Finished months only.
           </p>
 
-          <h4 class="usage-subhead">On openalex.org</h4>
-          <table v-if="website.length" class="usage-table">
-            <thead>
-              <tr>
-                <th>Period</th>
-                <th class="number">Searches</th>
-                <th class="number">Work pages opened</th>
-                <th class="number">Unique works</th>
-                <th class="number">People</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="f in website" :key="f.from">
-                <td>{{ periodLabel(f) }}<span v-if="f.estimated && f.status === 'shown'" class="estimate">estimate</span></td>
-                <td v-if="f.status === 'too_few'" colspan="4" class="number text-medium-emphasis">{{ tooFew }}</td>
-                <template v-else>
-                  <td class="number">{{ count(f.searches) }}</td>
-                  <td class="number">{{ count(f.work_views) }}</td>
-                  <td class="number">{{ count(f.unique_works) }}</td>
-                  <td class="number">{{ count(f.people) }}</td>
-                </template>
-              </tr>
-            </tbody>
-          </table>
-          <p v-else class="text-body-2 text-medium-emphasis">{{ firstFigures }}</p>
-
-          <h4 class="usage-subhead mt-6">With their own API keys</h4>
-          <table v-if="personalKeys.length" class="usage-table">
-            <thead>
-              <tr>
-                <th>Period</th>
-                <th class="number">Requests</th>
-                <th class="number">People</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="f in personalKeys" :key="f.from">
-                <td>{{ periodLabel(f) }}</td>
-                <td v-if="f.status === 'too_few'" colspan="2" class="number text-medium-emphasis">{{ tooFew }}</td>
-                <template v-else>
-                  <td class="number">{{ count(f.api_requests) }}</td>
-                  <td class="number">{{ count(f.people) }}</td>
-                </template>
-              </tr>
-            </tbody>
-          </table>
-          <p v-else class="text-body-2 text-medium-emphasis">{{ firstFigures }}</p>
+          <div v-for="use in peopleUse" :key="use.measure" class="people-use">
+            <h4 class="usage-subhead">{{ use.title }}</h4>
+            <table v-if="use.figures.length" class="usage-table">
+              <thead>
+                <tr>
+                  <th>Period</th>
+                  <th v-for="[field, name] in use.columns" :key="field" class="number">{{ name }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="f in use.figures" :key="f.from">
+                  <td>{{ periodLabel(f) }}<span v-if="f.estimated && f.status === 'shown'" class="estimate">estimate</span></td>
+                  <td v-if="f.status === 'too_few'" :colspan="use.columns.length" class="number text-medium-emphasis">{{ tooFew }}</td>
+                  <template v-else>
+                    <td v-for="[field] in use.columns" :key="field" class="number">{{ count(f[field]) }}</td>
+                  </template>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="text-body-2 text-medium-emphasis">The first figures come after {{ monthLabel(report.people_use_from) }} ends.</p>
+          </div>
         </div>
       </SettingsSection>
 
@@ -141,9 +115,10 @@
           <li><strong>Who counts:</strong> people who are signed in and belong to your organization. We can't see where anyone else works, so real use is higher.</li>
           <li><strong>A search</strong> is a new set of results. Turning pages, re-sorting and reloading within 30 seconds don't count.</li>
           <li><strong>A work page</strong> counts each time someone opens one. "Unique works" counts a work once per person per hour.</li>
-          <li><strong>At least {{ report.min_people }} people</strong> are behind every figure about people. A quieter month is added to the next one until there are enough, so no figure points to anyone.</li>
+          <li><strong>At least {{ report.min_people }} people</strong> are behind every figure about people. A quieter month is added to the next one until there are enough.</li>
           <li v-if="hasEstimates"><strong>Estimates:</strong> for months before we counted on the site itself, we worked the figures out from our request log. Work pages come out too low there.</li>
-          <li><strong>What we keep:</strong> monthly totals. The note of who opened what is deleted after 90 days, and it never says what anyone searched for.</li>
+          <li v-if="report.log_gaps.length"><strong>Missing days:</strong> our request log lost {{ report.log_gaps.map(dayLabel).join(', ') }}, so figures for those months are too low.</li>
+          <li><strong>What we keep:</strong> monthly totals. The notes behind them, of who searched and which works they opened, are deleted after about three months. They never say what anyone searched for.</li>
         </ul>
       </SettingsSection>
     </template>
@@ -151,7 +126,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useStore } from 'vuex';
 import { useHead } from '@unhead/vue';
@@ -178,23 +153,27 @@ const downloading = ref(false);
 
 // ?org=<id>: another organization's report, for site admins (users-api refuses anyone else).
 const organizationId = computed(() => route.query.org || store.state.user.organizationId);
-const reportUrl = computed(() => `${urlBase.userApi}/organizations/${encodeURIComponent(organizationId.value)}/usage-report`);
+const reportUrl = (id) => `${urlBase.userApi}/organizations/${encodeURIComponent(id)}/usage-report`;
 
 const planMonths = computed(() => newestFirst(report.value.plan_use.months));
-const website = computed(() => newestFirst(report.value.people_use.website));
-const personalKeys = computed(() => newestFirst(report.value.people_use.personal_keys));
-const hasEstimates = computed(() => website.value.some((f) => f.estimated));
+// Each kind of use has its own table: the five-person rule can give them different periods.
+const PEOPLE_USE = [
+  { measure: 'searches', title: 'Searches on openalex.org', columns: [['searches', 'Searches'], ['people', 'People']] },
+  { measure: 'works', title: 'Works opened on openalex.org', columns: [['work_views', 'Work pages opened'], ['unique_works', 'Unique works'], ['people', 'People']] },
+  { measure: 'personal_keys', title: 'Personal API keys', columns: [['api_requests', 'Requests'], ['people', 'People']] },
+];
+const peopleUse = computed(() => PEOPLE_USE.map((use) => ({ ...use, figures: newestFirst(report.value.people_use[use.measure]) })));
+const hasEstimates = computed(() => peopleUse.value.some((use) => use.figures.some((f) => f.estimated)));
 const hasSummary = computed(() => !!yearSummary(report.value));
 const summaryLink = computed(() => ({ query: { ...route.query, view: 'summary' } }));
 const tooFew = computed(() => `Fewer than ${report.value.min_people} people so far`);
-const firstFigures = computed(() => `The first figures come after ${monthLabel(report.value.people_use_from)} ends.`);
 
-const keyLabel = (i) => (report.value.plan_use.today.keys.length > 1 ? `Organization key ${i + 1}` : '');
+const keyLabel = (i) => (report.value.plan_use.today.keys.length > 1 ? `Organization key ${i + 1}` : "Your organization's key");
 
 async function downloadCsv() {
   downloading.value = true;
   try {
-    const resp = await axios.get(reportUrl.value, {
+    const resp = await axios.get(reportUrl(report.value.organization.id), {      // the report on screen, whatever the URL says now
       ...axiosConfig({ userAuth: true }), params: { format: 'csv' }, responseType: 'blob',
     });
     downloadBlob(resp.data, `openalex-usage-${new Date().toISOString().slice(0, 10)}.csv`);
@@ -205,20 +184,22 @@ async function downloadCsv() {
   }
 }
 
-onMounted(async () => {
-  if (!organizationId.value) {
-    error.value = 'You are not part of an organization.';
-    loading.value = false;
-    return;
-  }
+watch(organizationId, async (id) => {
+  report.value = null;
+  error.value = id ? '' : 'You are not part of an organization.';
+  loading.value = !!id;
+  if (!id) return;
+  let loaded = null, problem = '';
   try {
-    report.value = (await axios.get(reportUrl.value, axiosConfig({ userAuth: true }))).data;
+    loaded = (await axios.get(reportUrl(id), axiosConfig({ userAuth: true }))).data;
   } catch (e) {
-    error.value = e?.response?.data?.message || "Sorry, the report didn't load. Please try again.";
-  } finally {
-    loading.value = false;
+    problem = e?.response?.data?.message || "Sorry, the report didn't load. Please try again.";
   }
-});
+  if (id !== organizationId.value) return;      // another organization was asked for meanwhile
+  report.value = loaded;
+  error.value = problem;
+  loading.value = false;
+}, { immediate: true });
 </script>
 
 <style scoped>
@@ -250,6 +231,10 @@ onMounted(async () => {
   text-align: right;
   font-variant-numeric: tabular-nums;
   padding: 10px 0 10px 12px;
+}
+
+.people-use + .people-use {
+  margin-top: 24px;
 }
 
 .usage-subhead {

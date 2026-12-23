@@ -38,32 +38,41 @@ export const newestFirst = (rows) => [...(rows || [])].reverse();
 
 const sum = (rows, field) => rows.reduce((total, row) => total + (row[field] || 0), 0);
 
-function measureYear(figures, months, fields) {
-    const inYear = (figures || []).filter((f) => f.to >= months.from && f.from <= months.to);
-    const shown = inYear.filter((f) => f.status === 'shown');
+// One kind of use over the year. A figure can span months (users-api adds quiet months together) and can't be split, so
+// one that began before the year is left out and named. status: 'shown', 'none' (nobody) or 'too_few'.
+function measureYear(figures, year, fields) {
+    const within = (figures || []).filter((f) => f.from >= year.from && f.to <= year.to);
+    const known = within.filter((f) => f.status !== 'too_few');
+    const shown = known.filter((f) => f.status === 'shown');
     return {
-        shown: shown.length > 0,
-        waiting: inYear.filter((f) => f.status === 'too_few').map(periodLabel),
+        status: shown.length ? 'shown' : known.length ? 'none' : 'too_few',
+        too_few: within.filter((f) => f.status === 'too_few').map(periodLabel),
+        began_earlier: (figures || []).filter((f) => f.from < year.from && f.to >= year.from && f.status !== 'none').map(periodLabel),
         estimated: shown.some((f) => f.estimated),
-        from: shown[0]?.from,
-        to: shown[shown.length - 1]?.to,
         most_people: Math.max(0, ...shown.map((f) => f.people)),
+        months_each: shown.every((f) => f.from.slice(0, 7) === f.to.slice(0, 7)),
         ...Object.fromEntries(fields.map((field) => [field, sum(shown, field)])),
     };
 }
 
-// The one-page summary: the last twelve finished months, or as many as there are. Adds up only figures the report shows.
+// The one-page summary: the last twelve calendar months that are over, or as many as there are. Adds up only figures
+// the report shows.
 export function yearSummary(report) {
-    const months = (report?.plan_use?.months || []).filter((m) => !m.so_far).slice(-12);
-    if (!months.length) return null;
-    const period = { from: months[0].from, to: months[months.length - 1].to };
+    const over = (report?.plan_use?.months || []).filter((m) => !m.so_far);
+    if (!over.length) return null;
+    const to = over[over.length - 1].to;
+    const [y, m] = parts(to);
+    const yearStart = new Date(Date.UTC(y, m - 12, 1)).toISOString().slice(0, 10);
+    const months = over.filter((month) => month.from >= yearStart);
+    const year = { from: months[0].from, to };
     return {
-        ...period,
+        ...year,
         months: months.length,
         requests: sum(months, 'requests'),
         usd: sum(months, 'usd'),
         affiliation_fixes: sum(months, 'affiliation_fixes'),
-        website: measureYear(report.people_use.website, period, ['searches', 'work_views', 'unique_works']),
-        personal_keys: measureYear(report.people_use.personal_keys, period, ['api_requests']),
+        searches: measureYear(report.people_use.searches, year, ['searches']),
+        works: measureYear(report.people_use.works, year, ['work_views', 'unique_works']),
+        personal_keys: measureYear(report.people_use.personal_keys, year, ['api_requests']),
     };
 }

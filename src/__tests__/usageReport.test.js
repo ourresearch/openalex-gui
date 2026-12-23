@@ -27,16 +27,18 @@ describe('usageReport', () => {
         const report = {
             plan_use: { months: [...months, month('2027-01', { requests: 999, usd: 999, affiliation_fixes: 999, so_far: true })] },
             people_use: {
-                website: [
-                    { from: '2026-10-01', to: '2026-11-30', status: 'shown', people: 6, searches: 20, work_views: 9, unique_works: 8, estimated: true },
+                searches: [
+                    { from: '2026-10-01', to: '2026-11-30', status: 'shown', people: 6, searches: 20, estimated: true },
                     { ...month('2026-12'), status: 'too_few', estimated: false }],
+                works: [{ from: '2026-10-01', to: '2026-12-31', status: 'too_few', estimated: false }],
                 personal_keys: [{ ...month('2026-10'), status: 'none', people: 0, api_requests: 0 }],
             },
         };
         const year = yearSummary(report);
         expect(year).toMatchObject({ from: '2026-10-01', to: '2026-12-31', requests: 30, usd: 3, affiliation_fixes: 6 });
-        expect(year.website).toMatchObject({ shown: true, searches: 20, most_people: 6, estimated: true, waiting: ['Dec 2026'], to: '2026-11-30' });
-        expect(year.personal_keys).toMatchObject({ shown: false, api_requests: 0 });
+        expect(year.searches).toMatchObject({ status: 'shown', searches: 20, most_people: 6, estimated: true, too_few: ['Dec 2026'], months_each: false });
+        expect(year.works).toMatchObject({ status: 'too_few', work_views: 0, too_few: ['Oct to Dec 2026'] });
+        expect(year.personal_keys).toMatchObject({ status: 'none', api_requests: 0 });
         expect(yearSummary({ plan_use: { months: [] }, people_use: {} })).toBeNull();
     });
 
@@ -44,6 +46,18 @@ describe('usageReport', () => {
         const months = Array.from({ length: 15 }, (_, i) => month(`${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`,
             { requests: 1, usd: 0, affiliation_fixes: 0, so_far: false }));
         expect(yearSummary({ plan_use: { months }, people_use: {} })).toMatchObject({ months: 12, requests: 12, from: '2026-04-01', to: '2027-03-31' });
+        // a plan that lapsed for a while: still twelve calendar months, not the last twelve rows
+        const lapsed = months.filter((_, i) => i < 5 || i > 10);
+        expect(yearSummary({ plan_use: { months: lapsed }, people_use: {} })).toMatchObject({ months: 6, from: '2026-04-01' });
+    });
+
+    it('a figure that began before the year is left out and named, never cut', () => {
+        const months = Array.from({ length: 14 }, (_, i) => month(`${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`,
+            { requests: 1, usd: 0, affiliation_fixes: 0, so_far: false }));
+        const searches = [{ from: '2026-01-01', to: '2026-04-30', status: 'shown', people: 5, searches: 40 },
+            { ...month('2026-05'), status: 'shown', people: 8, searches: 7 }];
+        expect(yearSummary({ plan_use: { months }, people_use: { searches } }).searches)
+            .toMatchObject({ searches: 7, most_people: 8, began_earlier: ['Jan to Apr 2026'] });
     });
 });
 

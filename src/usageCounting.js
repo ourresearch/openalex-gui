@@ -15,6 +15,13 @@ import store from '@/store';
 export const RELOAD_MS = 30 * 1000;
 const MEMORY_KEY = 'usageCounted';   // sessionStorage: this tab's last 30 seconds, so a reload is recognized
 
+// What is remembered of a search: enough to recognize it again, not to read it (FNV-1a, 32 bits).
+function fingerprint(text) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    return (hash >>> 0).toString(36);
+}
+
 export function createUsageCounter({ isOn, send, now = Date.now, memory }) {
     let lastResponse = null;
     let lastSearch = {};
@@ -29,8 +36,10 @@ export function createUsageCounter({ isOn, send, now = Date.now, memory }) {
     }
 
     async function note(kind, what, item) {
-        if (!(await isOn()) || again(`${kind} ${what}`)) return;
-        try { await send(item ? { kind, item } : { kind }); } catch { /* dropped */ }
+        try {
+            if (!(await isOn()) || again(`${kind} ${what}`)) return;
+            await send(item ? { kind, item } : { kind });
+        } catch { /* dropped */ }
     }
 
     return {
@@ -39,9 +48,9 @@ export function createUsageCounter({ isOn, send, now = Date.now, memory }) {
             const query = resp?.meta?.x_query?.oqo;
             if (!query || resp === lastResponse) return;     // the same response shown again (Back from a record)
             lastResponse = resp;
-            const whole = JSON.stringify(query);
+            const whole = fingerprint(JSON.stringify(query));
             const { sort_by, group_by, ...results } = query; // eslint-disable-line no-unused-vars
-            const set = JSON.stringify(results);
+            const set = fingerprint(JSON.stringify(results));
             const sameResultsRearranged = set === lastSearch.set && whole !== lastSearch.whole;
             lastSearch = { set, whole };
             if (resp.meta.page > 1 || sameResultsRearranged) return;
