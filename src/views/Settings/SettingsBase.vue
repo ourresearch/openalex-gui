@@ -117,6 +117,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
+import { canSeeUsageReport } from '@/organizationRoles';
 
 defineOptions({ name: 'SettingsBase' });
 
@@ -219,7 +220,14 @@ function applyRoleFilter(items) {
   });
 }
 
-const filteredOrgItems = computed(() => applyRoleFilter(orgItems));
+const filteredOrgItems = computed(() => {
+  const items = applyRoleFilter(orgItems);
+  // The usage report (oxjob #3827), while users-api gives this account features.usage_report.
+  if (canSeeUsageReport(store.state.user)) {
+    items.splice(1, 0, { title: 'Usage', route: '/settings/org-usage', icon: 'mdi-chart-bar' });
+  }
+  return items;
+});
 const filteredBenefitsItems = computed(() => applyRoleFilter(benefitsItems));
 </script>
 

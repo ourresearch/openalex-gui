@@ -62,6 +62,7 @@ const SettingsFunderView = () => import('@/views/Settings/Funder/FunderView.vue'
 const SettingsOrgProfile = () => import('@/views/Settings/SettingsOrgProfile.vue');
 const SettingsOrgPlan = () => import('@/views/Settings/SettingsOrgPlan.vue');
 const SettingsOrgUsage = () => import('@/views/Settings/SettingsOrgUsage.vue');
+const SettingsOrgUsageReport = () => import('@/views/Settings/SettingsOrgUsageReport.vue');
 const SettingsOrgMembers = () => import('@/views/Settings/SettingsOrgMembers.vue');
 const SettingsAffiliations = () => import('@/views/Settings/SettingsAffiliations.vue');
 const SettingsOrgAdvisoryBoard = () => import('@/views/Settings/SettingsOrgAdvisoryBoard.vue');
@@ -71,6 +72,7 @@ const SettingsOrgMeetings = () => import('@/views/Settings/SettingsOrgMeetings.v
 const SettingsSiteAffiliations = () => import('@/views/Settings/SettingsSiteAffiliations.vue');
 
 import PageNotFound from "@/views/PageNotFound.vue";
+import { canSeeUsageReport } from '@/organizationRoles';
 const AdminBase = () => import('@/views/Admin/AdminBase.vue');
 const AdminUsers = () => import('@/views/Admin/AdminUsers.vue');
 const AdminHiring = () => import('@/views/Admin/AdminHiring.vue');
@@ -424,8 +426,11 @@ export const routes = [
                 meta: { requiresOrgOwner: true },
             },
             {
+                // The usage report (oxjob #3827); without the feature, the old redirect to the API page
                 path: 'org-usage',
-                redirect: 'org-api',
+                name: 'settings-org-usage',
+                component: SettingsOrgUsageReport,
+                meta: { requiresUsageReport: true },
             },
             {
                 path: 'org-plan',
@@ -993,6 +998,10 @@ router.beforeEach(async (to) => {
 
     if (to.matched.some(record => record.meta.requiresLibkey) && !store.state.user.features?.libkey) {
         return { name: 'settings-profile' };
+    }
+
+    if (to.matched.some(record => record.meta.requiresUsageReport) && !canSeeUsageReport(store.state.user)) {
+        return { name: 'settings-org-api' };
     }
 
     // The funder portal: an owner or curator of an organization linked to funder records. Staff open it from

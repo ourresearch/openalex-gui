@@ -354,6 +354,7 @@ import { format } from 'timeago.js';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import { exportArrayToCsv } from '@/utils/csvExport';
+import { roleOptionsFor, roleTitle } from '@/organizationRoles';
 
 const props = defineProps({
   organization: {
@@ -391,11 +392,7 @@ const canManage = computed(
 );
 
 // Role filter
-const roleOptions = [
-  { title: 'Owner', value: 'owner' },
-  { title: 'Curator', value: 'curator' },
-  { title: 'Member', value: 'member' }
-];
+const roleOptions = computed(() => roleOptionsFor(store.state.user.features));
 
 // URL-synced state
 const searchQuery = ref(route.query.q || '');
@@ -556,10 +553,7 @@ function nextPage() {
   }
 }
 
-function getRoleDisplayName(role) {
-  const option = roleOptions.find(r => r.value === role);
-  return option?.title || 'Member';
-}
+const getRoleDisplayName = roleTitle;
 
 async function updateMemberRole(member, newRole) {
   if (member.organization_role === newRole) return;

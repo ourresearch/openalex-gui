@@ -557,6 +557,7 @@ import AddWorksModal from '@/components/AuthorCuration/AddWorksModal.vue';
 import { useAuthorWorksCuration } from '@/composables/useAuthorWorksCuration';
 import { entityWorksListParams } from '@/composables/useCurationDescriptor';
 import { useObservedNamesCuration } from '@/composables/useObservedNamesCuration';
+import { usageCounter } from '@/usageCounting';
 
 defineOptions({ name: 'EntityPage' });
 // Loaded only on trial pages (oxjob #3263).
@@ -751,6 +752,8 @@ const TRIALS_TABS = {
 };
 const pageMounted = ref(false);
 onMounted(() => { pageMounted.value = true; });
+// Usage reports for subscribing organizations (oxjob #3827). In the browser only, also for a page our server rendered.
+watch(() => pageMounted.value && entityData.value?.id, (id) => { if (id) usageCounter.noteRecord(id); });
 const trialsTabConfig = computed(() => (pageMounted.value && TRIALS_TABS[myEntityType.value]
   && isEntityTypeVisible('clinical-trials') ? TRIALS_TABS[myEntityType.value] : null));
 // The record's own id (the URL may carry another form of it).

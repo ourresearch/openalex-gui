@@ -90,6 +90,7 @@ import { api } from '@/api';
 import * as openalexId from '@/openalexId';
 import { canonicalRecordId } from '@/ssr/recordRoutes';
 import { drawerCloseKey } from '@/drawerCloseKey';
+import { usageCounter } from '@/usageCounting';
 import EntityNew from '@/components/Entity/EntityNew.vue';
 import EntityHeader from '@/components/Entity/EntityHeader.vue';
 import EntityMetrics from '@/components/Entity/EntityMetrics.vue';
@@ -171,6 +172,7 @@ const getEntityData = async () => {
 
   entityData.value = await api.get(apiPath);
   isLoading.value = false;
+  usageCounter.noteRecord(entityData.value?.id);   // oxjob #3827
 };
 
 const handleResize = () => {

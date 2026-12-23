@@ -24,6 +24,7 @@ import { serpTitle } from '@/serpTitle';
 import { filtersFromUrlStr } from '@/filterConfigs';
 import { refusalText } from '@/requestRefusal';
 import { inboundRunParams } from '@/store/query.store';
+import { usageCounter } from '@/usageCounting';
 
 import ExpertSerp from '@/components/ExpertSerp.vue';
 import OqlSerp from '@/components/OqlSerp.vue';
@@ -378,6 +379,9 @@ watch(
   },
   { immediate: true }
 );
+
+// Usage reports for subscribing organizations (oxjob #3827): every path above and below lands its results here.
+watch(resultsObject, (resp) => { usageCounter.noteSearch(resp); });
 
 // Phase 2a (#464): the canonical query store drives the fetch for OQL-mode queries.
 // A migrated edit surface (e.g. the sort menu) dispatches a `query/…` action that

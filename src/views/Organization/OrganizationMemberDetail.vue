@@ -97,6 +97,7 @@ import { format } from 'timeago.js';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import ApiKeyDisplay from '@/components/ApiKeyDisplay.vue';
 import DashboardBreadcrumbs from '@/components/DashboardBreadcrumbs.vue';
+import { roleTitle } from '@/organizationRoles';
 
 defineOptions({ name: 'OrganizationMemberDetail' });
 
@@ -228,7 +229,7 @@ const userFields = computed(() => {
     fields.push({ 
       key: 'organization_role', 
       label: 'Role', 
-      value: u.organization_role.charAt(0).toUpperCase() + u.organization_role.slice(1),
+      value: roleTitle(u.organization_role),
       type: u.organization_role === 'owner' ? 'chip' : undefined,
       color: u.organization_role === 'owner' ? 'primary' : undefined
     });
