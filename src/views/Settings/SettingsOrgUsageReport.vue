@@ -105,7 +105,7 @@
           </p>
           <p class="mt-2">
             If they are part of your organization, an owner can add them to its domains in
-            <router-link to="/settings/org-profile">General</router-link>. Their use counts from then on.
+            <router-link to="/settings/org-profile">General</router-link>. Their use counts from that month on.
           </p>
         </div>
       </SettingsSection>
