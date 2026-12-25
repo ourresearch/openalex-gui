@@ -1,0 +1,111 @@
+<template>
+  <div>
+    <form v-if="typing" @submit.prevent="submitTyped">
+      <v-text-field
+        v-model="typed"
+        variant="outlined"
+        density="comfortable"
+        name="institution-name"
+        :label="copy.notListedLabel"
+        maxlength="200"
+        autofocus
+        hide-details
+      />
+      <v-btn type="submit" block size="large" color="primary" variant="flat" rounded="lg" class="mt-4"
+             :disabled="!typed.trim()" :loading="saving">
+        {{ copy.save }}
+      </v-btn>
+      <v-btn block variant="text" rounded="lg" class="mt-2" :disabled="saving" @click="typing = false">{{ copy.back }}</v-btn>
+    </form>
+
+    <template v-else>
+      <v-autocomplete
+        v-model="picked"
+        v-model:search="searchText"
+        :items="items"
+        item-title="name"
+        item-value="id"
+        return-object
+        no-filter
+        variant="outlined"
+        density="comfortable"
+        :label="copy.searchLabel"
+        :loading="searching"
+        :hide-no-data="!searched || searching"
+        no-data-text="No match. Try the full name, or choose “My institution isn't listed” below."
+        prepend-inner-icon="mdi-magnify"
+        menu-icon=""
+        name="institution-search-nofill"
+        autocomplete="off"
+        hide-details
+        autofocus
+      >
+        <template #item="{ item, props: row }">
+          <v-list-item v-bind="row" :title="item.raw.name" :subtitle="item.raw.place" />
+        </template>
+      </v-autocomplete>
+      <v-btn block size="large" color="primary" variant="flat" rounded="lg" class="mt-4"
+             :disabled="!picked" :loading="saving && !!picked" @click="submitPicked">
+        {{ copy.save }}
+      </v-btn>
+      <div class="d-flex flex-column mt-4">
+        <v-btn variant="text" rounded="lg" :disabled="saving" @click="startTyping">{{ copy.notListed }}</v-btn>
+        <v-btn variant="text" rounded="lg" :disabled="saving" @click="$emit('answer', { answer: 'none' })">{{ copy.none }}</v-btn>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup>
+// Pick an institution, type one we don't list, or say there is none (oxjob #4031). Emits the body of
+// PUT /users/me/institution; the parent saves it.
+import { ref, watch, onBeforeUnmount } from 'vue';
+import { copy, searchInstitutions } from './institutionAnswer.js';
+
+defineOptions({ name: 'InstitutionPicker' });
+defineProps({ saving: { type: Boolean, default: false } });
+const emit = defineEmits(['answer']);
+
+const picked = ref(null);
+const searchText = ref('');
+const items = ref([]);
+const searching = ref(false);
+const searched = ref(false);
+const typing = ref(false);
+const typed = ref('');
+
+let timer = null;
+let newest = 0;
+watch(searchText, (text) => {
+  clearTimeout(timer);
+  // Vuetify writes the picked name into the search box: not a new search.
+  if (picked.value && text === picked.value.name) return;
+  const mine = ++newest;
+  searched.value = false;
+  if (!text || text.trim().length < 2) {
+    items.value = [];
+    searching.value = false;
+    return;
+  }
+  searching.value = true;
+  timer = setTimeout(async () => {
+    const rows = await searchInstitutions(text);
+    if (mine !== newest) return;
+    items.value = rows;
+    searching.value = false;
+    searched.value = true;
+  }, 200);
+});
+onBeforeUnmount(() => { clearTimeout(timer); newest++; });
+
+function startTyping() {
+  typed.value = picked.value ? '' : (searchText.value || '').trim();
+  typing.value = true;
+}
+function submitPicked() {
+  if (picked.value) emit('answer', { answer: 'institution', id: picked.value.id });
+}
+function submitTyped() {
+  if (typed.value.trim()) emit('answer', { answer: 'not_listed', name: typed.value.trim() });
+}
+</script>

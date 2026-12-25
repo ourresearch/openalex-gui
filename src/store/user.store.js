@@ -59,6 +59,7 @@ export function signedOutUser() {
         claimCheckEmail: null,   // a university address to check against the profile, when not instant (#3382)
         verifiedOrcid: null,     // ORCID iD proven by ORCID sign-in (#1466)
         canLogInWithOrcid: false, // this account can log in with that iD (#2538)
+        institutionNeeded: false, // a new account that hasn't said which institution it's with (#4031)
         savedSearches: [],
         // True once /saved-search has returned at least once this session
         // (oxjob #860: the list loads in the background after /users/me, so an
@@ -175,6 +176,11 @@ export default {
             state.claimCheckEmail = apiResp.claim_check_email || null
             state.verifiedOrcid = apiResp.verified_orcid || null
             state.canLogInWithOrcid = !!apiResp.can_log_in_with_orcid
+            state.institutionNeeded = !!apiResp.institution_needed
+        },
+        // Answered, or let through after the save failed twice (oxjob #4031).
+        skipInstitutionQuestion(state) {
+            state.institutionNeeded = false
         },
         setEmails(state, emails) {
             state.emails = emails || []
@@ -258,6 +264,20 @@ export default {
             return true
         },
         
+        // The institution question (oxjob #4031): {needed, answer, suggestion}.
+        async fetchInstitutionAnswer({commit}) {
+            const {data} = await axios.get(apiBaseUrl + "/users/me/institution", axiosConfig({userAuth: true}))
+            if (!data.needed) commit("skipInstitutionQuestion")
+            return data
+        },
+        async saveInstitutionAnswer({commit, dispatch}, body) {
+            const {data} = await axios.put(apiBaseUrl + "/users/me/institution", body, axiosConfig({userAuth: true}))
+            commit("skipInstitutionQuestion")
+            // Refreshes the /users/me copy the next page load boots from.
+            dispatch("fetchUser").catch(() => {})
+            return data
+        },
+
         async startImpersonation({ commit, dispatch }, { userId, userName }) {
             commit('setImpersonation', { userId, userName });
             await dispatch('fetchUser');

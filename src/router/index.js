@@ -21,6 +21,7 @@ import EntityPage from '@/views/EntityPage.vue';
 
 import LoginPage from '@/views/Login.vue';
 import OAuthConsentPage from '@/views/OAuthConsent.vue';
+import { asksInstitutionFirst } from '@/router/institutionGate';
 import SignupPage from "@/views/Signup.vue";
 import UserMagicToken from '@/components/User/UserMagicToken.vue';
 import UserVerifyEmail from '@/components/User/UserVerifyEmail.vue';
@@ -212,6 +213,7 @@ export const routes = [
     // user pages and routes
     {path: '/signup', name: 'Signup', component: SignupPage, meta: {chrome: 'bare'}},
     {path: '/login', name: 'Login', component: LoginPage, meta: {chrome: 'bare'}},
+    {path: '/welcome/institution', name: 'WelcomeInstitution', component: () => import('@/views/WelcomeInstitution.vue'), meta: {chrome: 'bare', requiresAuth: true}},
     // OAuth consent for the OpenAlex MCP server (oxjob #1266); requiresAuth bounces through /login and back.
     {path: '/oauth/consent', name: 'OAuthConsent', component: OAuthConsentPage, meta: {chrome: 'bare', requiresAuth: true}},
     // Password sign-in for the OpenAI plugin reviewer account only (oxjob #1294); unlinked.
@@ -966,6 +968,11 @@ router.beforeEach(async (to) => {
             name: 'Login',
             query: { redirect: to.fullPath }
         };
+    }
+
+    // A new account says which institution it's with before anything else (oxjob #4031).
+    if (asksInstitutionFirst(to, store.state.user)) {
+        return { name: 'WelcomeInstitution', query: { redirect: to.fullPath }, replace: true };
     }
 
     // Enforce admin access for admin routes
