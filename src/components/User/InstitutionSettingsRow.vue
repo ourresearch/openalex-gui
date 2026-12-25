@@ -1,12 +1,12 @@
 <template>
   <SettingsRow v-if="state" label="Institution" :description="copy.settingsWhy">
     <span v-if="shown" class="text-body-2 mr-2">{{ shown }}</span>
-    <v-btn variant="text" class="settings-action" @click="open = true">{{ state.answer ? 'Change' : 'Add' }}</v-btn>
+    <v-btn v-if="!store.state.user.impersonatingUserId" variant="text" class="settings-action" @click="failed = false; open = true">{{ state.answer ? 'Change' : 'Add' }}</v-btn>
     <v-dialog v-model="open" max-width="440">
       <v-card rounded="xl" class="pa-6">
         <h2 class="text-h6 font-weight-medium mb-4">{{ copy.ask }}</h2>
         <v-alert v-if="failed" type="warning" variant="tonal" density="compact" class="mb-4">{{ copy.tryAgain }}</v-alert>
-        <InstitutionPicker :saving="saving" @answer="save" />
+        <InstitutionPicker v-if="open" :saving="saving" save-label="Save" @answer="save" />
       </v-card>
     </v-dialog>
   </SettingsRow>

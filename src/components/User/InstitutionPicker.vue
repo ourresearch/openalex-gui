@@ -13,7 +13,7 @@
       />
       <v-btn type="submit" block size="large" color="primary" variant="flat" rounded="lg" class="mt-4"
              :disabled="!typed.trim()" :loading="saving">
-        {{ copy.save }}
+        {{ saveLabel }}
       </v-btn>
       <v-btn block variant="text" rounded="lg" class="mt-2" :disabled="saving" @click="typing = false">{{ copy.back }}</v-btn>
     </form>
@@ -46,7 +46,7 @@
       <p v-if="notice" class="text-body-2 text-medium-emphasis mt-2 mb-0" role="status">{{ notice }}</p>
       <v-btn block size="large" color="primary" variant="flat" rounded="lg" class="mt-4"
              :disabled="!picked" :loading="saving && !!picked" @click="submitPicked">
-        {{ copy.save }}
+        {{ saveLabel }}
       </v-btn>
       <div class="d-flex flex-column mt-4">
         <v-btn variant="text" rounded="lg" :disabled="saving" @click="startTyping">{{ copy.notListed }}</v-btn>
@@ -63,7 +63,7 @@ import { ref, watch, onBeforeUnmount } from 'vue';
 import { copy, searchInstitutions } from './institutionAnswer.js';
 
 defineOptions({ name: 'InstitutionPicker' });
-defineProps({ saving: { type: Boolean, default: false } });
+defineProps({ saving: { type: Boolean, default: false }, saveLabel: { type: String, default: copy.save } });
 const emit = defineEmits(['answer']);
 
 const picked = ref(null);
@@ -79,8 +79,9 @@ let newest = 0;
 let lastText = '';
 watch(searchText, (text) => {
   clearTimeout(timer);
-  // Vuetify writes the picked name into the search box: not a new search.
+  // Vuetify writes the picked name into the search box: not a new search. Other text means the pick no longer holds.
   if (picked.value && text === picked.value.name) return;
+  if (picked.value && text) picked.value = null;
   const mine = ++newest;
   // Leaving the box clears it. Keep the last text for "My institution isn't listed", and keep the notice:
   // if it went, the buttons would move up from under the click.
