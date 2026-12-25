@@ -43,7 +43,7 @@
           <v-list-item v-bind="row" :title="item.raw.name" :subtitle="item.raw.place" />
         </template>
       </v-autocomplete>
-      <p v-if="noMatch" class="text-body-2 text-medium-emphasis mt-2 mb-0" role="status">{{ copy.noMatch }}</p>
+      <p v-if="notice" class="text-body-2 text-medium-emphasis mt-2 mb-0" role="status">{{ notice }}</p>
       <v-btn block size="large" color="primary" variant="flat" rounded="lg" class="mt-4"
              :disabled="!picked" :loading="saving && !!picked" @click="submitPicked">
         {{ copy.save }}
@@ -70,7 +70,7 @@ const picked = ref(null);
 const searchText = ref('');
 const items = ref([]);
 const searching = ref(false);
-const noMatch = ref(false);
+const notice = ref('');  // no match, or the search is down
 const typing = ref(false);
 const typed = ref('');
 
@@ -82,11 +82,11 @@ watch(searchText, (text) => {
   // Vuetify writes the picked name into the search box: not a new search.
   if (picked.value && text === picked.value.name) return;
   const mine = ++newest;
-  // Leaving the box clears it. Keep the last text for "My institution isn't listed", and keep the no-match line:
+  // Leaving the box clears it. Keep the last text for "My institution isn't listed", and keep the notice:
   // if it went, the buttons would move up from under the click.
   if (text?.trim()) {
     lastText = text.trim();
-    noMatch.value = false;
+    notice.value = '';
   }
   if (!text || text.trim().length < 2) {
     items.value = [];
@@ -95,11 +95,17 @@ watch(searchText, (text) => {
   }
   searching.value = true;
   timer = setTimeout(async () => {
-    const rows = await searchInstitutions(text);
+    let rows = [];
+    let words = copy.noMatch;
+    try {
+      rows = await searchInstitutions(text);
+    } catch {
+      words = copy.searchDown;
+    }
     if (mine !== newest) return;
     items.value = rows;
     searching.value = false;
-    noMatch.value = !rows.length;
+    notice.value = rows.length ? '' : words;
   }, 200);
 });
 onBeforeUnmount(() => { clearTimeout(timer); newest++; });

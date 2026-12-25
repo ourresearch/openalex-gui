@@ -8,6 +8,7 @@ export const copy = {
   yes: "Yes, that's right",
   no: 'No, choose another',
   searchLabel: 'Search for your university, institute or company',
+  searchDown: "Search isn't working right now. Choose “My institution isn't listed” and type its name.",
   noMatch: "No match. Try the full name, or choose “My institution isn't listed”.",
   notListed: "My institution isn't listed",
   notListedLabel: 'Name of your institution',
@@ -35,9 +36,12 @@ export async function searchInstitutions(text, get = api.getUrl) {
   const q = (text || '').trim();
   if (q.length < 2) return [];
   const term = encodeURIComponent(q);
+  let answered = false;
   const results = async (path) => {
     try {
-      return (await get(path))?.results || [];
+      const rows = (await get(path))?.results || [];
+      answered = true;
+      return rows;
     } catch {
       return [];
     }
@@ -46,6 +50,7 @@ export async function searchInstitutions(text, get = api.getUrl) {
   if (rows.length < 3) {
     rows = rows.concat(await results(`/institutions?search=${term}&per-page=8&select=id,display_name,geo`));
   }
+  if (!answered) throw new Error('institution search unavailable');  // not the same as "no match"
   const seen = new Set();
   return rows
     .map((r) => ({ id: shortInstitutionId(r.id), name: r.display_name, place: placeOf(r) }))

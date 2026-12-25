@@ -7,7 +7,7 @@
       <template v-else>
         <h1 class="text-h6 font-weight-medium mb-2">{{ suggestion ? copy.confirm(suggestion.name) : copy.ask }}</h1>
         <p class="text-body-2 text-medium-emphasis mb-6">{{ copy.why }}</p>
-        <v-alert v-if="failed" type="warning" variant="tonal" density="compact" class="mb-4">{{ copy.tryAgain }}</v-alert>
+        <v-alert v-if="failed" type="warning" variant="tonal" density="compact" class="mb-4">{{ failed }}</v-alert>
         <template v-if="suggestion">
           <v-btn block size="large" color="primary" variant="flat" rounded="lg" :loading="saving"
                  @click="save({ answer: 'institution', id: suggestion.id })">
@@ -15,6 +15,7 @@
           </v-btn>
           <v-btn block variant="text" rounded="lg" class="mt-2" :disabled="saving" @click="suggestion = null">{{ copy.no }}</v-btn>
         </template>
+        <v-btn v-if="suggestion" block variant="text" rounded="lg" :disabled="saving" @click="save({ answer: 'none' })">{{ copy.none }}</v-btn>
         <InstitutionPicker v-else :saving="saving" @answer="save" />
       </template>
     </v-card>
@@ -30,6 +31,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { sanitizeRedirectPath } from '@/util';
 import InstitutionPicker from '@/components/User/InstitutionPicker.vue';
 import { copy } from '@/components/User/institutionAnswer.js';
+import { afterQuestion } from '@/institutionQuestion';
 
 defineOptions({ name: 'WelcomeInstitution' });
 
@@ -39,11 +41,17 @@ const router = useRouter();
 
 const loading = ref(true);
 const saving = ref(false);
-const failed = ref(false);
+const failed = ref('');  // what went wrong with the last save
 const suggestion = ref(null);
 
 function goOn() {
-  router.replace(sanitizeRedirectPath(route.query.redirect, '/'));
+  router.replace(afterQuestion(sanitizeRedirectPath(route.query.redirect, '/')));
+}
+
+// It's one question, not a lock: if we can't ask it or save the answer, the person goes on.
+function letThrough() {
+  store.commit('user/passInstitutionQuestion');
+  goOn();
 }
 
 onMounted(async () => {
@@ -51,10 +59,11 @@ onMounted(async () => {
     const state = await store.dispatch('user/fetchInstitutionAnswer');
     if (!state.needed) return goOn();
     suggestion.value = state.suggestion?.id && state.suggestion?.name ? state.suggestion : null;
+    loading.value = false;
   } catch (e) {
-    console.error('Loading the institution question failed:', e);
+    console.error('Loading the institution question failed:', e?.message);
+    letThrough();
   }
-  loading.value = false;
 });
 
 async function save(body) {
@@ -64,13 +73,11 @@ async function save(body) {
     await store.dispatch('user/saveInstitutionAnswer', body);
     goOn();
   } catch (e) {
-    console.error('Saving the institution failed:', e);
-    // An outage must never lock anyone out of the site: the second failure lets them through until the next visit.
-    if (failed.value) {
-      store.commit('user/skipInstitutionQuestion');
-      goOn();
-    }
-    failed.value = true;
+    console.error('Saving the institution failed:', e?.message);
+    const refused = e?.response?.status === 400 && e.response.data?.message;
+    if (failed.value && !refused) return letThrough();
+    failed.value = refused || copy.tryAgain;
+    if (refused) suggestion.value = null;
   } finally {
     saving.value = false;
   }

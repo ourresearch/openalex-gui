@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/api', () => ({ api: { getUrl: vi.fn() } }));
 import { asksInstitutionFirst } from '@/router/institutionGate';
+import { afterQuestion, isPastQuestion, markPastQuestion } from '@/institutionQuestion';
 import { searchInstitutions, shortInstitutionId } from '@/components/User/institutionAnswer.js';
 
 const newcomer = { id: 'user-1', institutionNeeded: true, impersonatingUserId: null };
@@ -41,9 +42,10 @@ describe('searchInstitutions', () => {
     expect(rows).toEqual([{ id: 'I1', name: 'A', place: 'Somewhere' }, { id: 'I9', name: 'The University of Tokyo', place: 'Tokyo, Japan' }]);
     expect(get.mock.calls[1][0]).toContain(encodeURIComponent('東京大学'));
   });
-  it('shows nothing, not an error, when the API is down, and skips one-letter text', async () => {
+  it('tells a search that is down from one that finds nothing, and skips one-letter text', async () => {
     const get = vi.fn(async () => { throw new Error('down'); });
-    expect(await searchInstitutions('utrecht', get)).toEqual([]);
+    await expect(searchInstitutions('utrecht', get)).rejects.toThrow('unavailable');
+    expect(await searchInstitutions('zzyzx', async () => ({ results: [] }))).toEqual([]);
     expect(await searchInstitutions('u', get)).toEqual([]);
     expect(get).toHaveBeenCalledTimes(2);
   });
@@ -53,4 +55,21 @@ it('reads an institution id in either form', () => {
   expect(shortInstitutionId('https://openalex.org/I193662353')).toBe('I193662353');
   expect(shortInstitutionId('I5')).toBe('I5');
   expect(shortInstitutionId('https://openalex.org/A5')).toBe(null);
+});
+
+it('remembers, for this account and this tab only, who has been past the question', () => {
+  const kept = {};
+  const storage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  expect(isPastQuestion('user-1', storage)).toBe(false);
+  markPastQuestion('user-1', storage);
+  expect(isPastQuestion('user-1', storage)).toBe(true);
+  expect(isPastQuestion('user-2', storage)).toBe(false);
+  const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+  markPastQuestion('user-1', blocked);
+  expect(isPastQuestion('user-1', blocked)).toBe(false);
+});
+
+it('never sends anyone back to the question itself', () => {
+  expect(afterQuestion('/welcome/institution?redirect=/welcome/institution')).toBe('/');
+  expect(afterQuestion('/oauth/consent?client_id=x&state=y')).toBe('/oauth/consent?client_id=x&state=y');
 });

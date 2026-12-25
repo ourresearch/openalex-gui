@@ -38,7 +38,7 @@ onMounted(async () => {
   try {
     state.value = await store.dispatch('user/fetchInstitutionAnswer');
   } catch (e) {
-    console.error('Loading the institution failed:', e);
+    console.error('Loading the institution failed:', e?.message);
   }
 });
 
@@ -49,7 +49,7 @@ async function save(body) {
     state.value = await store.dispatch('user/saveInstitutionAnswer', body);
     open.value = false;
   } catch (e) {
-    console.error('Saving the institution failed:', e);
+    console.error('Saving the institution failed:', e?.message);
     failed.value = true;
   } finally {
     saving.value = false;

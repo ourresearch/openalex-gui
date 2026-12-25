@@ -3,6 +3,7 @@ import {url} from "@/url";
 import {api} from "@/api";
 import {navigation} from '@/navigation';
 import {urlBase, axiosConfig} from "@/apiConfig.js"
+import {isPastQuestion, markPastQuestion} from "@/institutionQuestion"
 import {sanitizeRedirectPath} from "@/util";
 import {bootUser, readUserCache, writeUserCache, clearUserCache, apiKeyFromToken} from "@/store/userBoot";
 import {searchQueryKey, savedSearchQueryKey} from "@/savedSearchIdentity";
@@ -176,11 +177,12 @@ export default {
             state.claimCheckEmail = apiResp.claim_check_email || null
             state.verifiedOrcid = apiResp.verified_orcid || null
             state.canLogInWithOrcid = !!apiResp.can_log_in_with_orcid
-            state.institutionNeeded = !!apiResp.institution_needed
+            state.institutionNeeded = !!apiResp.institution_needed && !isPastQuestion(apiResp.id)
         },
-        // Answered, or let through after the save failed twice (oxjob #4031).
-        skipInstitutionQuestion(state) {
+        // Answered, or let through because we couldn't ask or save (oxjob #4031).
+        passInstitutionQuestion(state) {
             state.institutionNeeded = false
+            markPastQuestion(state.id)
         },
         setEmails(state, emails) {
             state.emails = emails || []
@@ -264,15 +266,18 @@ export default {
             return true
         },
         
-        // The institution question (oxjob #4031): {needed, answer, suggestion}.
+        // The institution question (oxjob #4031): {needed, answer, suggestion}. Time limits, because a new account
+        // waits on these: a stalled call must fail, so the page can let them through.
         async fetchInstitutionAnswer({commit}) {
-            const {data} = await axios.get(apiBaseUrl + "/users/me/institution", axiosConfig({userAuth: true}))
-            if (!data.needed) commit("skipInstitutionQuestion")
+            const {data} = await axios.get(apiBaseUrl + "/users/me/institution",
+                {...axiosConfig({userAuth: true}), timeout: 8000})
+            if (!data.needed) commit("passInstitutionQuestion")
             return data
         },
         async saveInstitutionAnswer({commit, dispatch}, body) {
-            const {data} = await axios.put(apiBaseUrl + "/users/me/institution", body, axiosConfig({userAuth: true}))
-            commit("skipInstitutionQuestion")
+            const {data} = await axios.put(apiBaseUrl + "/users/me/institution", body,
+                {...axiosConfig({userAuth: true}), timeout: 12000})
+            commit("passInstitutionQuestion")
             // Refreshes the /users/me copy the next page load boots from.
             dispatch("fetchUser").catch(() => {})
             return data
