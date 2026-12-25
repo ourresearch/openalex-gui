@@ -5,7 +5,7 @@
       use it, and the choices you have.
     </template>
 
-    <static-section v-if="isPolicyChangeAhead()" id="changes" title="What changes on January 26, 2027">
+    <static-section v-if="isChangeAhead" id="changes" title="What changes on January 26, 2027">
       <p class="section-body">
         We posted this notice on December 25, 2026. The change takes effect on January 26, 2027:
         <a href="/OpenAlex_privacy_policy_2027-01-26.pdf" target="_blank">read the new policy (PDF)</a>.
@@ -94,15 +94,17 @@ import { computed } from 'vue';
 import { useStore } from 'vuex';
 import StaticPage from '@/components/StaticPage/StaticPage.vue';
 import StaticSection from '@/components/StaticPage/StaticSection.vue';
-import { isPolicyChangeAhead } from '@/composables/usePolicyNotice';
 
 defineOptions({ name: 'PrivacyPage' });
+
+// The section goes away by itself on the day the new policy takes effect (oxjob #3827).
+const isChangeAhead = Date.now() < Date.UTC(2027, 0, 26);
 
 const store = useStore();
 const organizationName = computed(() => store.state.user?.organizationName);
 
 const sections = [
-  ...(isPolicyChangeAhead() ? [{ id: 'changes', label: 'Changes on January 26' }] : []),
+  ...(isChangeAhead ? [{ id: 'changes', label: 'Changes on January 26' }] : []),
   { id: 'policy', label: 'Privacy policy' },
   { id: 'related', label: 'Related documents' },
 ];
