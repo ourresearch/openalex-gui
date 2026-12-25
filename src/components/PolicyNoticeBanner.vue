@@ -1,9 +1,10 @@
 <template>
   <div v-if="isNoticeOpen" class="policy-notice-banner" role="region" aria-label="Privacy policy change">
-    <span>
+    <div>
       Our privacy policy changes on {{ POLICY_CHANGE.dateLabel }}: organizations with an annual plan will get monthly usage totals.
-      <router-link to="/privacy#changes" class="policy-notice-link">See what changes</router-link>
-    </span>
+      <!-- novice-link: keeps App.vue from painting it blue, unreadable on this dark bar -->
+      <router-link to="/privacy#changes" class="policy-notice-link novice-link">See what changes</router-link>
+    </div>
     <button type="button" class="policy-notice-close" aria-label="Dismiss" @click="dismissNotice">
       <v-icon size="16">mdi-close</v-icon>
     </button>
@@ -36,8 +37,8 @@ onMounted(openNotice);
 }
 
 .policy-notice-link {
-  color: #ffffff !important;
-  text-decoration: underline !important;
+  color: #ffffff;
+  text-decoration: underline;
   white-space: nowrap;
 }
 
