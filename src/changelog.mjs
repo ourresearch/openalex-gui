@@ -64,11 +64,16 @@ export const toQuery = (picked) => Object.fromEntries(
   Object.entries(picked).filter(([, v]) => v).map(([k, v]) => [k, k === 'q' ? v : v.toLowerCase()]),
 );
 
-export function filterEntries(entries, { q, ...picked }) {
+// All of an entry's words, for search. Cards carry only title and summary, so the list page reads the rest once,
+// when someone searches.
+export const searchText = (e) => toPlain([e.title, e.summary, e.details, ...(e.corrections || []).map((c) => c.text)].join(' ')).toLowerCase();
+
+// `texts` (slug -> searchText) widens the search from title and summary to whole entries.
+export function filterEntries(entries, { q, ...picked }, texts = null) {
   const words = (q || '').toLowerCase().split(/\s+/).filter(Boolean);
   return entries.filter((e) => {
     if (!Object.entries(picked).every(([key, value]) => [e[key]].flat().includes(value))) return false;
-    const text = `${e.title} ${e.summary}`.toLowerCase();
+    const text = texts?.[e.slug] ?? `${e.title} ${e.summary}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }

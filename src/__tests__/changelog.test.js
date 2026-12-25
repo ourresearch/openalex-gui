@@ -1,6 +1,6 @@
 // oxjob #3133: the changelog's shared logic (filters, Markdown, RSS) and the server's feed reader.
 import { describe, it, expect, vi } from 'vitest';
-import { filterEntries, formatDate, pageFor, readQuery, tagsOf, toCard, toHtml, toQuery } from '@/changelog.mjs';
+import { filterEntries, formatDate, pageFor, readQuery, searchText, tagsOf, toCard, toHtml, toQuery } from '@/changelog.mjs';
 import { createFeedReader } from '../../server/lib/changelog.ts';
 
 const entry = (over) => ({
@@ -19,6 +19,13 @@ describe('changelog filters', () => {
     expect(filterEntries(entries, { stage: 'New', records: 'Sources' }).map((e) => e.slug)).toEqual(['a', 'c']);
     expect(filterEntries(entries, { q: 'fix FUNDERS' }).map((e) => e.slug)).toEqual(['b']);
     expect(filterEntries(entries, {})).toHaveLength(3);
+  });
+
+  it('searches whole entries once their text is loaded', () => {
+    const withDetails = [entry({ slug: 'm', details: 'About 17 million duplicate works were **merged**.' }), entry({ slug: 'n' })];
+    expect(filterEntries(withDetails, { q: 'merged' })).toHaveLength(0);
+    const texts = Object.fromEntries(withDetails.map((e) => [e.slug, searchText(e)]));
+    expect(filterEntries(withDetails, { q: 'merged' }, texts).map((e) => e.slug)).toEqual(['m']);
   });
 
   it('lists the stage first and skips an empty one', () => {

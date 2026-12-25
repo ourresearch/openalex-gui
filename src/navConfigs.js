@@ -40,6 +40,10 @@ const navConfigs = [
                 href: "https://developers.openalex.org/download/overview",
             },
             {
+                name: "Changelog",
+                to: "/changelog",
+            },
+            {
                 name: "Status",
                 href: "https://status.openalex.org/",
             },

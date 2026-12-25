@@ -65,7 +65,7 @@ export const COMPANY_PAGES = {
   },
   '/changelog': {
     title: 'Changelog',
-    description: 'New features and improvements across OpenAlex: new data, fields, filters and fixes in our API, website and snapshot, with what to do when a change affects your work.',
+    description: 'What changed in OpenAlex, and what to do about it: new data, fields, filters and fixes in our API, website and snapshot, newest first.',
     link: [{ rel: 'alternate', type: 'application/rss+xml', title: 'OpenAlex changelog', href: 'https://help.openalex.org/changelog/rss.xml' }],
   },
   '/events': {

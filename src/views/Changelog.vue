@@ -2,7 +2,8 @@
   <div class="changelog">
     <aside class="side">
       <h1 class="page-title">Changelog</h1>
-      <p class="intro">New features and improvements across OpenAlex.</p>
+      <p class="intro">What changed in OpenAlex, and what to do about it.</p>
+      <p class="rule">We leave out tiny changes, brief mistakes that need nothing from you, and removals for legal, privacy or security reasons.</p>
 
       <label class="search">
         <v-icon size="18">mdi-magnify</v-icon>
@@ -55,7 +56,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChangelogCopyLink from '@/components/Changelog/ChangelogCopyLink.vue';
 import ChangelogTimeline from '@/components/Changelog/ChangelogTimeline.vue';
-import { FACETS, PAGE_SIZE, RSS_URL, filterEntries, readQuery, toQuery } from '@/changelog.mjs';
+import { FACETS, PAGE_SIZE, RSS_URL, filterEntries, readQuery, searchText, toQuery } from '@/changelog.mjs';
 import { useChangelog } from '@/composables/useChangelog.js';
 
 defineOptions({ name: 'ChangelogPage' });
@@ -67,8 +68,15 @@ const { page, loading } = useChangelog();
 const cards = computed(() => page.value?.cards);
 const picked = computed(() => readQuery(route.query));
 const isFiltered = computed(() => Object.keys(picked.value).length > 0);
-const matches = computed(() => filterEntries(cards.value || [], picked.value));
-const countWith = (key, value) => filterEntries(cards.value || [], { ...picked.value, [key]: value }).length;
+// The whole text of every entry, read the first time someone searches (cards carry title and summary only).
+const texts = ref(null);
+watch(() => picked.value.q, async (q) => {
+  if (!q || texts.value || import.meta.server) return;
+  const res = await fetch('/changelog.json');
+  if (res.ok) texts.value = Object.fromEntries((await res.json()).entries.map((e) => [e.slug, searchText(e)]));
+}, { immediate: true });
+const matches = computed(() => filterEntries(cards.value || [], picked.value, texts.value));
+const countWith = (key, value) => filterEntries(cards.value || [], { ...picked.value, [key]: value }, texts.value).length;
 
 const search = computed({
   get: () => picked.value.q || '',
@@ -108,10 +116,17 @@ watch(picked, () => { shown.value = PAGE_SIZE; });
 }
 
 .intro {
-  margin: 0 0 24px;
+  margin: 0 0 8px;
   font-size: 16px;
   line-height: 24px;
   color: var(--ox-text-tertiary);
+}
+
+.rule {
+  margin: 0 0 24px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ox-text-muted);
 }
 
 .search {
