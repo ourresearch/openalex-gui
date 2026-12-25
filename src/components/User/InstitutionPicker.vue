@@ -31,8 +31,7 @@
         density="comfortable"
         :label="copy.searchLabel"
         :loading="searching"
-        :hide-no-data="!searched || searching"
-        no-data-text="No match. Try the full name, or choose “My institution isn't listed” below."
+        hide-no-data
         prepend-inner-icon="mdi-magnify"
         menu-icon=""
         name="institution-search-nofill"
@@ -44,6 +43,7 @@
           <v-list-item v-bind="row" :title="item.raw.name" :subtitle="item.raw.place" />
         </template>
       </v-autocomplete>
+      <p v-if="noMatch" class="text-body-2 text-medium-emphasis mt-2 mb-0" role="status">{{ copy.noMatch }}</p>
       <v-btn block size="large" color="primary" variant="flat" rounded="lg" class="mt-4"
              :disabled="!picked" :loading="saving && !!picked" @click="submitPicked">
         {{ copy.save }}
@@ -70,18 +70,24 @@ const picked = ref(null);
 const searchText = ref('');
 const items = ref([]);
 const searching = ref(false);
-const searched = ref(false);
+const noMatch = ref(false);
 const typing = ref(false);
 const typed = ref('');
 
 let timer = null;
 let newest = 0;
+let lastText = '';
 watch(searchText, (text) => {
   clearTimeout(timer);
   // Vuetify writes the picked name into the search box: not a new search.
   if (picked.value && text === picked.value.name) return;
   const mine = ++newest;
-  searched.value = false;
+  // Leaving the box clears it. Keep the last text for "My institution isn't listed", and keep the no-match line:
+  // if it went, the buttons would move up from under the click.
+  if (text?.trim()) {
+    lastText = text.trim();
+    noMatch.value = false;
+  }
   if (!text || text.trim().length < 2) {
     items.value = [];
     searching.value = false;
@@ -93,13 +99,13 @@ watch(searchText, (text) => {
     if (mine !== newest) return;
     items.value = rows;
     searching.value = false;
-    searched.value = true;
+    noMatch.value = !rows.length;
   }, 200);
 });
 onBeforeUnmount(() => { clearTimeout(timer); newest++; });
 
 function startTyping() {
-  typed.value = picked.value ? '' : (searchText.value || '').trim();
+  typed.value = picked.value ? '' : lastText;
   typing.value = true;
 }
 function submitPicked() {
