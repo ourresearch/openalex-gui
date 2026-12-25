@@ -14,7 +14,7 @@
 
       <h2 class="summary-head">What the plan paid for</h2>
       <dl class="summary-figures">
-        <div><dd>{{ count(year.requests) }}</dd><dt>API requests on the organization's key, {{ usd(year.usd) }} at list prices</dt></div>
+        <div><dd>{{ count(year.requests) }}</dd><dt>API requests the plan paid for, {{ usd(year.usd) }} at list prices</dt></div>
         <div><dd>{{ count(year.affiliation_fixes) }}</dd><dt>affiliation corrections made by its members</dt></div>
       </dl>
 

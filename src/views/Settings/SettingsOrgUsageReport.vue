@@ -49,7 +49,7 @@
             <thead>
               <tr>
                 <th>Month</th>
-                <th class="number">Requests on your organization's key</th>
+                <th class="number">API requests your plan pays for</th>
                 <th class="number">At list prices</th>
                 <th class="number">Affiliation corrections</th>
               </tr>
@@ -63,6 +63,9 @@
               </tr>
             </tbody>
           </table>
+          <p v-if="report.plan_use.high_volume_keys" class="text-body-2 text-medium-emphasis mt-3">
+            Requests on your organization's key and on the high-volume user keys an owner assigned, added together.
+          </p>
         </div>
       </SettingsSection>
 

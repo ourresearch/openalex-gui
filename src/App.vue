@@ -3,6 +3,7 @@
     <throttle-banner />
     <impersonation-banner />
     <verify-email-banner />
+    <policy-notice-banner />
     <!-- Expert mode banner removed for Alice release -->
     <!-- Loading bar is pinned to the very top of the viewport. The banners
          above are in-flow and scroll away, so there's nothing to offset against
@@ -91,6 +92,8 @@ import EntityDrawer from '@/components/Entity/EntityDrawer.vue';
 import ImpersonationBanner from '@/components/ImpersonationBanner.vue';
 import ThrottleBanner from '@/components/ThrottleBanner.vue';
 import VerifyEmailBanner from '@/components/VerifyEmailBanner.vue';
+import PolicyNoticeBanner from '@/components/PolicyNoticeBanner.vue';
+import { usePolicyNotice } from '@/composables/usePolicyNotice';
 import SiteTopBar from '@/components/SiteTopBar.vue';
 
 const store = useStore();
@@ -129,11 +132,13 @@ watch(chrome, (value) => {
 // non-'bare' page) plus 28px per visible banner. Exposed as the --chrome-height
 // CSS var so full-height sections can fill exactly the space below it, and so
 // the value tracks banners appearing/disappearing (oxjob #853).
+const { isNoticeOpen } = usePolicyNotice();
 const bannerCount = computed(
   () =>
     (isImpersonating.value ? 1 : 0) +
     (isRateThrottled.value ? 1 : 0) +
-    (isUnverifiedEmail.value ? 1 : 0)
+    (isUnverifiedEmail.value ? 1 : 0) +
+    (isNoticeOpen.value ? 1 : 0)
 );
 const chromeHeight = computed(() => {
   const barHeight = chrome.value && chrome.value !== 'bare' ? 56 : 0;
