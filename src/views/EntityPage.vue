@@ -200,7 +200,7 @@
               v-if="listTab === 'awards'"
               key="awards"
               :filter-key="awardsTabConfig.filterKey"
-              :entity-id="route.params.entityId"
+              :entity-id="record.entityId"
             />
             <entity-awards-list
               v-else-if="listTab === 'trials'"
@@ -515,7 +515,7 @@
         Page not found
       </div>
       <div class="mt-12">
-        Sorry, there's no {{ myEntityType }} page for "{{ route.params.entityId }}".
+        Sorry, there's no {{ myEntityType }} page for "{{ record.entityId }}".
       </div>
     </v-container>
   </div>
@@ -532,7 +532,7 @@ import { api } from '@/api';
 import { url } from '@/url';
 import filters from '@/filters';
 import { getEntityConfig, isEntityTypeVisible } from '@/entityConfigs';
-import { tagRecordData, recordDataFor } from '@/ssr/recordData';
+import { tagRecordData, recordDataFor, recordParams } from '@/ssr/recordData';
 import { createSimpleFilter, filtersAsUrlStr } from '@/filterConfigs';
 import { getFacetConfig } from '@/facetConfigUtils';
 import { recordHead, apiUrl, worksListHeading } from '@/seo/recordHead.mjs';
@@ -566,8 +566,10 @@ const ClinicalTrialBody = defineAsyncComponent(() => import('@/components/Clinic
 const store = useStore();
 const route = useRoute();
 const router = useRouter();
+// The record on screen. Read this, never route.params: on the way out the route has no record.
+const record = computed(recordParams(() => route.params));
 
-const myEntityType = ref(route.params.entityType);
+const myEntityType = ref(record.value.entityType);
 const worksPage = ref(1);
 const worksLoadingMore = ref(false);
 // Non-default tabs: 'locations' (works pages), 'harvest' (repository sources, #836),
@@ -606,19 +608,19 @@ const myWorksFilter = computed(() => {
   // where this repo appears in any location (not just primary)
   const isRepository = myEntityType.value === 'sources' && entityData.value?.type === 'repository';
   const filterKey = isRepository ? 'locations.source.id' : myEntityConfig.value.filterKey;
-  return createSimpleFilter('works', filterKey, route.params.entityId);
+  return createSimpleFilter('works', filterKey, record.value.entityId);
 });
 
-const apiPath = computed(() => `${route.params.entityType}/${route.params.entityId}`);
+const apiPath = computed(() => `${record.value.entityType}/${record.value.entityId}`);
 
 // #1689 Nuxt trial: the record comes from useAsyncData (runs on the server for
 // SSR'd routes, serialized into the Nuxt payload, reused by the browser on
 // hydration; refetches when the key changes on client-side navigation).
 const massageEntity = (data) => {
   // For locations, massage the data to create entity objects for better rendering
-  if (route.params.entityType === 'locations' && data) {
+  if (record.value.entityType === 'locations' && data) {
     if (!data.id) {
-      data.id = route.params.entityId;
+      data.id = record.value.entityId;
     }
     if (data.source_id && data.source_name) {
       data.source = {
@@ -729,7 +731,7 @@ const awardsCount = computed(() => {
 watch(() => [awardsTabConfig.value, entityData.value?.id], async ([config, id]) => {
   fetchedAwardsCount.value = null;
   if (import.meta.server || !config || !id || entityData.value.awards_count !== undefined) return;
-  const filter = createSimpleFilter('awards', config.filterKey, route.params.entityId);
+  const filter = createSimpleFilter('awards', config.filterKey, record.value.entityId);
   const apiUrl = api.makeUrl('awards', { filter: filtersAsUrlStr([filter]), 'per-page': 1, select: 'id' }, true);
   try {
     const resp = await api.getResultsList(apiUrl);
@@ -757,7 +759,7 @@ watch(() => pageMounted.value && entityData.value?.id, (id) => { if (id) usageCo
 const trialsTabConfig = computed(() => (pageMounted.value && TRIALS_TABS[myEntityType.value]
   && isEntityTypeVisible('clinical-trials') ? TRIALS_TABS[myEntityType.value] : null));
 // The record's own id (the URL may carry another form of it).
-const trialsEntityId = computed(() => String(entityData.value?.id || route.params.entityId).split('/').pop());
+const trialsEntityId = computed(() => String(entityData.value?.id || record.value.entityId).split('/').pop());
 const trialsCount = ref(0);
 watch(() => [trialsTabConfig.value, entityData.value?.id], async ([config, id]) => {
   trialsCount.value = 0;
@@ -1038,7 +1040,7 @@ const viewMyWorks = () => {
 // Kebab items on source pages: explicit primary-source / any-source works
 // searches (oxjob #836 Decision 3).
 const viewWorksBy = (filterKey) => {
-  const filter = createSimpleFilter('works', filterKey, route.params.entityId);
+  const filter = createSimpleFilter('works', filterKey, record.value.entityId);
   return url.pushNewFilters([filter], 'works');
 };
 
@@ -1081,14 +1083,14 @@ const shownAbstract = computed(() => {
 useHead(() => recordHead(myEntityType.value, entityData.value, { abstract: shownAbstract.value }));
 
 onMounted(() => {
-  console.log('EntityPage mounted', route.params.entityType, route.params.entityId);
-  store.state.entityType = route.params.entityType;
+  console.log('EntityPage mounted', record.value.entityType, record.value.entityId);
+  store.state.entityType = record.value.entityType;
   if (worksFirstPage.value?.deferred) refreshWorksFirstPage();
   else syncWorksCorpus();
 });
 
 watch(apiPath, async () => {
-  myEntityType.value = route.params.entityType;
+  myEntityType.value = record.value.entityType;
   // The 'harvest' tab only exists on repository sources; landing anywhere else
   // with ?tab=harvest (stale link, cross-entity navigation) would render an
   // empty window. Fall back to details.

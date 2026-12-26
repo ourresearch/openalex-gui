@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { ref, computed, watch, nextTick, createSSRApp, h } from 'vue';
 import { renderToString } from '@vue/server-renderer';
-import { tagRecordData, recordDataFor } from '@/ssr/recordData';
+import { tagRecordData, recordDataFor, recordParams } from '@/ssr/recordData';
 import WorkLinkouts from '@/components/WorkLinkouts.vue';
 
 const AUTHOR = { id: 'https://openalex.org/A5029290445', display_name: 'An Author', works_count: 12 };
@@ -105,5 +105,35 @@ describe('WorkLinkouts never crashes on a record without primary_location', () =
 
   it('still links to the landing page for a real work', async () => {
     await expect(render(WORK)).resolves.toContain('https://example.org/w');
+  });
+});
+
+// oxjob #4036: leaving a record page asked the API for `/undefined/undefined`.
+describe('the record on screen (recordParams)', () => {
+  const setup = (params) => {
+    const route = ref(params);
+    const record = computed(recordParams(() => route.value));
+    const asked = [];
+    watch(() => `${record.value.entityType}/${record.value.entityId}`, (path) => asked.push(path));
+    return { route, record, asked };
+  };
+
+  it('keeps the last record while the page is left, and asks for nothing', async () => {
+    const { route, record, asked } = setup({ entityType: 'works', entityId: 'W1' });
+    expect(record.value).toEqual({ entityType: 'works', entityId: 'W1' });
+    for (const next of [{}, { entityType: 'works' }, { entityType: 'works', entityId: '' }]) {
+      route.value = next;
+      await nextTick();
+      expect(record.value).toEqual({ entityType: 'works', entityId: 'W1' });
+    }
+    expect(asked).toEqual([]);
+  });
+
+  it('follows the route to the next record', async () => {
+    const { route, record, asked } = setup({ entityType: 'works', entityId: 'W1' });
+    route.value = { entityType: 'authors', entityId: 'A1' };
+    await nextTick();
+    expect(record.value).toEqual({ entityType: 'authors', entityId: 'A1' });
+    expect(asked).toEqual(['authors/A1']);
   });
 });

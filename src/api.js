@@ -82,10 +82,11 @@ const api = (function () {
         return url;
     }
 
-    const getUrl = async function (url, config, { retries } = {}) {
+    const getUrl = async function (url, config, { retries, first } = {}) {
         // config: extra axios options (e.g. {signal} to abort a stale
         // autocomplete request) merged over the standard auth headers.
-        // retries: extra tries on transient refusals (withRefusalPolicy).
+        // retries: extra tries on transient refusals; first: ahead of other requests a
+        // per-second limit refused (withRefusalPolicy).
         // Built per send: a retry may have a website token the first try lacked.
         const requestConfig = () => ({...axiosConfig(), ...config});
 
@@ -109,15 +110,16 @@ const api = (function () {
             return cachedResponse;
         }
 
-        const res = await sendWithRefusalPolicy(() => axios.get(url, requestConfig()), { retries });
+        const res = await sendWithRefusalPolicy(() => axios.get(url, requestConfig()), { retries, first });
         stockCache(url, res.data);
         return res.data;
     }
 
     // GET and the OQL POSTs share one refusal policy (withRefusalPolicy, oxjob #2002).
-    const sendWithRefusalPolicy = function (send, { retries } = {}) {
+    const sendWithRefusalPolicy = function (send, { retries, first } = {}) {
         return withRefusalPolicy(send, {
             retries,
+            first,
             isSignedIn: () => !!store.state.user.id,
             onDailyLimitSignedOut: () => store.commit('showCreditLimitDialog'),
             waitForWebsiteToken: waitForUiToken,
@@ -182,7 +184,7 @@ const api = (function () {
     };
 
     const getResultsList = async function (url) {
-        const ret = await getUrl(url);
+        const ret = await getUrl(url, undefined, { first: true });
         const cfg = entityConfigForUrl(url);
         if (ret.results) {
             ret.results = normalizeEntityRows(cfg, ret.results);
@@ -373,7 +375,7 @@ const api = (function () {
         if (!oqo || !filterKey) return []
         const staticGroups = staticGroupsFor(entityType, filterKey)
         if (staticGroups) return staticGroups
-        const respData = await executeOqo(buildGroupByOqo(oqo, filterKey), GROUP_BY_PARAMS)
+        const respData = await executeOqo(buildGroupByOqo(oqo, filterKey), GROUP_BY_PARAMS, { first: false })
         return buildGroupDisplayFilters(entityType, filterKey, respData.group_by, options.hideUnknown)
     }
 
@@ -764,7 +766,7 @@ const api = (function () {
         // Throws on a 4xx with a structured {validation: {errors: [...]}} body.
         // `params` are sibling view params (e.g. a pipeline query's `sort`, #1536).
         const url = `${urlBase.api}/?mailto=ui@openalex.org`;
-        const resp = await sendWithRefusalPolicy(() => axios.post(url, { oql, ...params }, axiosConfig()));
+        const resp = await sendWithRefusalPolicy(() => axios.post(url, { oql, ...params }, axiosConfig()), { first: true });
         // Same boundary normalization as getResultsList/executeOqo (oxjob
         // #852) — the /q?oql= route fetches through here, and locations rows
         // otherwise render a blank identity column + unlinkable rows.
@@ -776,7 +778,7 @@ const api = (function () {
         return data;
     }
 
-    const executeOqo = async function(oqo, params = {}) {
+    const executeOqo = async function(oqo, params = {}, { first = true } = {}) {
         // Execute a canonical OQO directly (oxjob #464 pillar A). Same execute
         // surface as executeOql (POST /, no request-line cap — the OQO can be an
         // arbitrarily large boolean tree), but the query is already structured so
@@ -792,7 +794,7 @@ const api = (function () {
         // over any (transitional) embedded value. Throws on a 4xx with a
         // structured {validation: {errors: [...]}} body, like executeOql.
         const url = `${urlBase.api}/?mailto=ui@openalex.org`;
-        const resp = await sendWithRefusalPolicy(() => axios.post(url, { oqo, ...params }, axiosConfig()));
+        const resp = await sendWithRefusalPolicy(() => axios.post(url, { oqo, ...params }, axiosConfig()), { first });
         // Same boundary normalization as getResultsList (oxjob #852): OQO rows
         // for displayNameField/component entities (locations: title, bare ids)
         // otherwise render a blank identity column + unlinkable rows in the

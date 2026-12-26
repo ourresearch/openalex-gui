@@ -131,7 +131,7 @@ describe("a facet card's reason (refusalReason)", () => {
 describe("one refusal policy for GET and the OQL POSTs (withRefusalPolicy)", () => {
   const noWait = () => Promise.resolve();
 
-  it("waits out a short throttle once and retries", async () => {
+  it("waits out a short throttle and retries", async () => {
     const send = vi.fn()
       .mockRejectedValueOnce(httpError(429, { retryAfter: 1 }))
       .mockResolvedValueOnce({ data: "ok" });
@@ -139,10 +139,32 @@ describe("one refusal policy for GET and the OQL POSTs (withRefusalPolicy)", () 
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("only once: a second throttle is thrown", async () => {
+  it("gives up after three resends: the refusal is shown", async () => {
     const send = vi.fn().mockRejectedValue(httpError(429, { retryAfter: 1 }));
     await expect(withRefusalPolicy(send, { wait: noWait })).rejects.toMatchObject({ response: { status: 429 } });
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  // oxjob #4036: the results list and five side panels of one long Boolean search, sent together
+  // to a gate that lets one through every 200 ms and tells the rest to come back in 1 s.
+  it("a results page past the per-second limit loads whole, its results list first", async () => {
+    vi.useFakeTimers();
+    try {
+      let last = -Infinity; const answered = [];
+      const request = (name, first) => withRefusalPolicy(async () => {
+        if (Date.now() - last < 200) throw httpError(429, { reason: "broad_boolean_query", perSecondLimit: 2, retryAfter: 1, message: "Your query uses 12 boolean operators" });
+        last = Date.now(); answered.push(name);
+        return name;
+      }, { first });
+      const page = Promise.all([request("panel 1"), request("panel 2"), request("results", true), request("panel 3"), request("panel 4"), request("panel 5")]);
+      const started = Date.now();
+      await vi.runAllTimersAsync();
+      await expect(page).resolves.toHaveLength(6);
+      expect(answered).toEqual(["panel 1", "results", "panel 2", "panel 3", "panel 4", "panel 5"]);
+      expect(last - started).toBe(2500);   // one every half second, the rate the API states
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a signed-out visitor whose budget is spent gets the credit dialog; a signed-in one doesn't", async () => {

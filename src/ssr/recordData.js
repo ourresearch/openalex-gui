@@ -21,3 +21,19 @@ export function recordDataFor(tagged, path) {
   if (!tagged || typeof tagged !== 'object' || tagged.path !== path) return null;
   return tagged.data ?? null;
 }
+
+// Which record is this page showing? The route's, until the visitor leaves: then the route
+// already names the next page (/works?search=…, no record in it) while this page is still
+// mounted, and a request built from it asked for `/undefined/undefined` or for works by the
+// author "undefined" (oxjob #4036). So a route that names no record keeps the last one, the
+// same object, and nothing that depends on it runs again. For `computed(recordParams(…))`.
+export function recordParams(getRouteParams) {
+  let shown = {};
+  return () => {
+    const { entityType, entityId } = getRouteParams();
+    if (entityType && entityId && (entityType !== shown.entityType || entityId !== shown.entityId)) {
+      shown = { entityType, entityId };
+    }
+    return shown;
+  };
+}

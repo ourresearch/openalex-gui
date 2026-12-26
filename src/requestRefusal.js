@@ -8,9 +8,9 @@
 // saw the credit dialog, and people saw "Request failed with status code 429".
 //
 // Kinds:
-//   throttle      a 429 that clears in a second or two (Retry-After <= 2 s): wait once, retry
+//   throttle      a 429 that clears in a second or two (Retry-After <= 2 s): queue, resend
 //   daily_limit   a 429 "Insufficient budget" (or a bare 429): today's budget is spent
-//   rate_limited  any other 429 with a message (load shedding, broad boolean searches)
+//   rate_limited  any other 429 with a message (load shedding)
 //   plan_gate     "Plan upgrade required" (a 429 today, a 403 after #1850): a paid-plan feature
 //   timeout       a 504, or the browser gave up waiting: the query took too long
 //   invalid       a 400: the API says what is wrong with the query
@@ -18,7 +18,7 @@
 //   network       no answer at all (offline, blocked)
 //   other         anything else
 
-import { shortThrottleWaitMs } from "@/throttleRetry";
+import { createThrottleQueue, shortThrottleSpacingMs, shortThrottleWaitMs } from "@/throttleRetry";
 
 const PLAN_GATE_ERROR = "Plan upgrade required";
 
@@ -112,7 +112,14 @@ function isAnonymousSearchPause(refusal) {
     return (refusal.status === 429 || refusal.status === 503) && /^anonymous search\b/i.test(refusal.message || "");
 }
 
-// The refusal policy every API call shares: wait out a short throttle once and retry;
+// Requests a per-second limit refused, resent one at a time, page-wide (throttleRetry.js).
+const pageThrottleQueue = createThrottleQueue();
+// Times one request is resent after a per-second limit before its refusal is shown. In the
+// queue the first is nearly always enough; the rest cover another tab on the same key.
+const THROTTLE_RESENDS = 3;
+
+// The refusal policy every API call shares: wait a turn after a short throttle and resend
+// (`first`: ahead of the others waiting, for what the page is about, its results list);
 // send a search refused for lack of the website token once more when the token arrives
 // (a new visitor's first search can leave before it does, oxjob #3423);
 // show the "today's free limit" dialog to a signed-out visitor whose budget is spent.
@@ -121,9 +128,10 @@ function isAnonymousSearchPause(refusal) {
 // `wait` are passed in so this stays a plain module (tests drive it without a store).
 // `retries` (default 0) opts in to more: a caller that sends many requests in a row
 // (the collection import, oxjob #1923) retries any transient refusal that many times,
-// waiting Retry-After, else 1, 2, 4 s. A spent budget or a plan gate is never retried.
-export async function withRefusalPolicy(send, { isSignedIn, onDailyLimitSignedOut, waitForWebsiteToken, wait, retries = 0 } = {}) {
+// waiting 1, 2, 4 s. A spent budget or a plan gate is never retried.
+export async function withRefusalPolicy(send, { isSignedIn, onDailyLimitSignedOut, waitForWebsiteToken, wait, retries = 0, first = false } = {}) {
     const pause = wait || defaultWait;
+    const throttleQueue = wait ? createThrottleQueue({ wait }) : pageThrottleQueue;
     let askedForToken = false;
     for (let attempt = 0; ; attempt++) {
         try {
@@ -134,12 +142,12 @@ export async function withRefusalPolicy(send, { isSignedIn, onDailyLimitSignedOu
                 askedForToken = true;
                 if (await waitForWebsiteToken()) continue;
             }
-            if (refusal.kind === "throttle" && attempt === 0) {
-                await pause(refusal.retryAfterMs);
+            if (refusal.kind === "throttle" && attempt < Math.max(retries, THROTTLE_RESENDS)) {
+                await throttleQueue.turn(shortThrottleSpacingMs(e.response), { first });
                 continue;
             }
             if (attempt < retries && isTransient(refusal)) {
-                await pause(refusal.retryAfterMs ?? 1000 * 2 ** attempt);
+                await pause(1000 * 2 ** attempt);
                 continue;
             }
             if (refusal.kind === "daily_limit" && !isSignedIn?.()) onDailyLimitSignedOut?.();
