@@ -37,9 +37,10 @@ const derivedWorkBoolean = {
         const src = w?.primary_location?.source;
         return !!((src?.issn || []).length || src?.issn_l);
     },
+    // The author's countries, as the API's filter reads them: a country can come from the
+    // affiliation's address when no institution matched (oxjob #4001).
     "authorships.institutions.is_global_south": (w) => (w?.authorships || []).some((a) =>
-        (a?.institutions || []).some((i) =>
-            globalSouthCountryCodes.has((i?.country_code || "").toUpperCase()))),
+        (a?.countries || []).some((c) => globalSouthCountryCodes.has((c || "").toUpperCase()))),
 };
 
 const facetCategories = {
@@ -1227,22 +1228,22 @@ const facetConfigs = function (entityType) {
             // Column/export support. Like authorships.countries (zd#8973), this
             // had "column" in actions but no extractFn, so isColumnEligible()
             // dropped it from the picker. Unlike countries, the work JSON has NO
-            // continent field — institutions carry only country_code — so both
-            // the table and the CSV DERIVE continent from country codes. The
-            // CSV exports the existing country_code flat path through the
+            // continent field, so both the table and the CSV DERIVE continent
+            // from the authors' countries, as the API's filter does (oxjob
+            // #4001). The CSV exports the authorships.countries flat path through the
             // server-side `country_to_continent` recipe, which mirrors the same
             // @/continents map (see openalex-users-api/formats/csv_manifest.py).
             column: {
                 render: { kind: "stringList" },
-                export: { path: "authorships.institutions.country_code", recipe: "country_to_continent" },
+                export: { path: "authorships.countries", recipe: "country_to_continent" },
             },
             extractFn: (entity) => {
                 if (!Array.isArray(entity.authorships)) return [];
                 const seen = new Set();
                 const continents = [];
                 for (const authorship of entity.authorships) {
-                    for (const institution of (authorship.institutions || [])) {
-                        const continent = continentForCountryCode(institution.country_code);
+                    for (const country of (authorship.countries || [])) {
+                        const continent = continentForCountryCode(country);
                         if (!continent || seen.has(continent)) continue;
                         seen.add(continent);
                         continents.push(continent);

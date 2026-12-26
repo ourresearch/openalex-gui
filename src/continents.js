@@ -3,11 +3,11 @@
  *
  * OpenAlex exposes 7 continents (Africa, Antarctica, Asia, Europe,
  * North America, Oceania, South America). The work JSON does NOT carry a
- * continent on authorships/institutions (only country_code), so the
+ * continent on authorships (only countries), so the
  * "Continent" column + CSV export both DERIVE it from country codes via this
- * table. Generated from the country-code-lookup package (its "Americas"
- * continent is split into North/South America by region; ocean-territory
- * pseudo-continents map to no continent and are omitted). The server mirrors
+ * table. Each country is on the continent api.openalex.org/countries gives it,
+ * so a column agrees with the API's continent filter (Russia is in Europe;
+ * oxjob #4001). The server mirrors
  * this exact table in openalex-users-api/formats/csv_manifest.py
  * (recipe "country_to_continent") so the on-screen names and the CSV agree.
  */
@@ -46,6 +46,7 @@ export const countryCodeToContinent = {
     BR: "South America",
     BS: "North America",
     BT: "Asia",
+    BV: "Antarctica",
     BW: "Africa",
     BY: "Europe",
     BZ: "North America",
@@ -101,11 +102,13 @@ export const countryCodeToContinent = {
     GP: "North America",
     GQ: "Africa",
     GR: "Europe",
+    GS: "South America",
     GT: "North America",
     GU: "Oceania",
     GW: "Africa",
     GY: "South America",
     HK: "Asia",
+    HM: "Antarctica",
     HN: "North America",
     HR: "Europe",
     HT: "North America",
@@ -200,7 +203,7 @@ export const countryCodeToContinent = {
     RE: "Africa",
     RO: "Europe",
     RS: "Europe",
-    RU: "Asia",
+    RU: "Europe",
     RW: "Africa",
     SA: "Asia",
     SB: "Oceania",
@@ -208,6 +211,7 @@ export const countryCodeToContinent = {
     SD: "Africa",
     SE: "Europe",
     SG: "Asia",
+    SH: "Africa",
     SI: "Europe",
     SJ: "Europe",
     SK: "Europe",
