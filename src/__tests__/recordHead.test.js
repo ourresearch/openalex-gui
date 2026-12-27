@@ -95,7 +95,7 @@ describe('descriptions', () => {
       expect(d.length, type).toBeLessThanOrEqual(DESCRIPTION_MAX);
       expect(d, type).not.toMatch(/—|undefined|null|NaN/);
     }
-    expect(recordDescription('authors', RECORDS.authors)).toMatch(/^Author at OpenAlex with 140 works and 5,415 citations; ORCID 0000-0003-1613-5981/);
+    expect(recordDescription('authors', RECORDS.authors)).toMatch(/^Author \(last known institution: OpenAlex\) with 140 works and 5,415 citations; ORCID 0000-0003-1613-5981/);
     expect(recordDescription('sources', RECORDS.sources)).toMatch(/^Journal published by PeerJ, Inc\./);
     expect(recordDescription('institutions', RECORDS.institutions)).toMatch(/^Educational institution in Cambridge, United States/);
     expect(recordDescription('funders', RECORDS.funders)).toMatch(/^Research funder in United States/);

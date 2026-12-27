@@ -220,7 +220,9 @@ function countsText(r) {
 
 function authorDescription(a) {
   const lki = (a.last_known_institutions || []).map((i) => plain(i.display_name)).filter(Boolean);
-  const head = `Author${lki.length ? ` at ${lki.slice(0, 2).join(' and ')}` : ''}`;
+  // "last known", not "at": it's read off their papers, not where they work now (oxjob #2726)
+  const named = lki.slice(0, 2);
+  const head = `Author${named.length ? ` (last known institution${named.length > 1 ? 's' : ''}: ${named.join(' and ')})` : ''}`;
   const counts = countsText(a);
   const topics = (a.topics || []).slice(0, 3).map((t) => plain(t.display_name)).filter(Boolean);
   return fit([`${head}${counts ? ` with ${counts.replace(', ', ' and ')}` : ''}`], [

@@ -67,9 +67,10 @@ export const defaultChipsByEntity = {
     { key: 'type', label: 'Type', chipType: 'entity', entityToSelect: 'types' },
   ],
   authors: [
-    // with its child organizations, like works' Institution chip (oxjob #594)
-    { key: 'last_known_institutions.lineage', label: 'Institution', chipType: 'entity', entityToSelect: 'institutions' },
-    { key: 'last_known_institutions.country_code', label: 'Country', chipType: 'entity', entityToSelect: 'countries' },
+    // with its child organizations, like works' Institution chip (oxjob #594); "last known", because it's read off
+    // their papers, not where they work now (oxjob #2726)
+    { key: 'last_known_institutions.lineage', label: 'Last known institution', chipType: 'entity', entityToSelect: 'institutions' },
+    { key: 'last_known_institutions.country_code', label: 'Last known country', chipType: 'entity', entityToSelect: 'countries' },
   ],
   sources: [
     { key: 'type', label: 'Source type', chipType: 'entity', entityToSelect: 'source-types' },

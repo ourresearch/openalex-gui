@@ -81,13 +81,24 @@ describe('authors Institution chip uses lineage', () => {
   });
 });
 
-describe('authors exact-institution facet keeps the plain label where it shows the institution', () => {
-  it('the default column and the entity-page row say "institution"', async () => {
+// oxjob #2726 (Jason and Kyle, 27 Dec 2026): read off the author's papers, so never plain "institution".
+describe('authors say "last known institution" wherever the site shows the one we infer', () => {
+  it('the filter chips, the default column and the profile row', async () => {
+    const { defaultChipsByEntity } = await import('../components/Filter/basicFilterMode');
+    expect(defaultChipsByEntity.authors.map((c) => c.label)).toEqual(['Last known institution', 'Last known country']);
     const { resolveColumn } = await import('../components/Results/Table/columnConfig');
     const { facetConfigs } = await import('../facetConfigs');
-    expect(resolveColumn('authors', 'last_known_institutions.id').label).toBe('institution');
+    expect(resolveColumn('authors', 'last_known_institutions.id').label).toBe('last known institution');
     const exact = facetConfigs('authors').find((c) => c.key === 'last_known_institutions.id');
-    expect(exact.displayNameOnEntityPage).toBe('institution');
-    expect(exact.displayName).toBe('exact institution');
+    expect(exact.displayNameOnEntityPage).toBe('last known institution');
+    expect(exact.noteOnEntityPage).toContain('Not necessarily where they work now');
+    expect(exact.displayName).toBe('exact last known institution');
+  });
+
+  it('no last_known_institutions facet has a name without "last known"', async () => {
+    const { facetConfigs } = await import('../facetConfigs');
+    const named = facetConfigs('authors').filter((c) => c.key.startsWith('last_known_institutions'));
+    expect(named.length).toBeGreaterThan(5);
+    expect(named.filter((c) => !/last known/i.test(c.displayName)).map((c) => c.key)).toEqual([]);
   });
 });

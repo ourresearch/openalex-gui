@@ -5,7 +5,7 @@ import { axiosConfig, urlBase } from '@/apiConfig';
 
 /**
  * May the signed-in person fix this author profile for their organization (oxjob #2114)? A member institution's
- * owners and curators may, for people whose current institution is theirs. users-api holds that rule and applies it
+ * owners and curators may, for people whose last known institution is theirs. users-api holds that rule and applies it
  * again to every edit; the page only asks, so the two can't disagree. Asked only for owners and curators, in the
  * browser: nobody else gets a yes, and the server render doesn't know who is signed in. Any failure is a no.
  */

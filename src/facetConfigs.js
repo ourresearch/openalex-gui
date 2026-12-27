@@ -1848,8 +1848,9 @@ const facetConfigs = function (entityType) {
             icon: "mdi-shape-outline",
         },
         {
-            // "Institution": the last known institution with its child organizations (a
-            // university's labs and institutes), as works' "Institution" filter is (oxjob #594).
+            // "Last known institution", with its child organizations (a university's labs and
+            // institutes), as works' "Institution" filter is (oxjob #594). Never plain "institution":
+            // we read it off the author's papers, it isn't where they work now (oxjob #2726).
             key: "last_known_institutions.lineage",
             entityToFilter: "authors",
             entityToSelect: "institutions",
@@ -1861,12 +1862,13 @@ const facetConfigs = function (entityType) {
             icon: "mdi-town-hall",
         },
         {
-            // "Exact institution": that institution only. Still the default split, the
+            // "Exact last known institution": that institution only. Still the default split, the
             // default column and the entity-page row, which show the institution itself, not
-            // its parents; the column and the entity page keep the plain label.
+            // its parents; the column and the entity page leave out "exact".
             key: "last_known_institutions.id",
-            displayNameOnEntityPage: "institution",
-            column: { label: "institution" },
+            displayNameOnEntityPage: "last known institution",
+            noteOnEntityPage: "From this author's most recent papers. Not necessarily where they work now.",
+            column: { label: "last known institution" },
             entityToFilter: "authors",
             entityToSelect: "institutions",
             type: "selectEntity",
@@ -1900,7 +1902,7 @@ const facetConfigs = function (entityType) {
             key: "last_known_institutions.type",
             entityToFilter: "authors",
             entityToSelect: "institution-types",
-            displayName: "Institution type",
+            displayName: "Last known institution type",
             type: "selectEntity",
             category: "institution",
             actions: ["filter", "group_by"],
@@ -4853,11 +4855,11 @@ const facetConfigs = function (entityType) {
             actionsPopular: [],
             icon: "mdi-dots-horizontal",
         },
-        // oxjob #1526: current institution's region and city, looked up in the institutions index.
+        // oxjob #1526: the last known institution's region and city, looked up in the institutions index.
         {
             key: "last_known_institutions.geo.region",
             entityToFilter: "authors",
-            displayName: "institution region",
+            displayName: "last known institution region",
             type: "search",
             quoteValue: true,
             category: "institution",
@@ -4868,7 +4870,7 @@ const facetConfigs = function (entityType) {
         {
             key: "last_known_institutions.geo.city",
             entityToFilter: "authors",
-            displayName: "institution city",
+            displayName: "last known institution city",
             type: "search",
             quoteValue: true,
             category: "institution",

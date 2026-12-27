@@ -16,6 +16,19 @@
         {{ filters.capitalize(filterConfig.displayName) }}:
       </template>
     </span>
+    <!-- What the label means, where people read more into it (authors' last known institution, oxjob #2726).
+         Opens on a tap too: there is no hover on a phone. -->
+    <v-tooltip v-if="filterConfig.noteOnEntityPage" location="top" max-width="280" open-on-click :text="filterConfig.noteOnEntityPage">
+      <template #activator="{ props: noteProps }">
+        <v-icon
+          v-bind="noteProps"
+          size="14"
+          class="datum-note mr-1 text-medium-emphasis"
+          tabindex="0"
+          :aria-label="filterConfig.noteOnEntityPage"
+        >mdi-information-outline</v-icon>
+      </template>
+    </v-tooltip>
 
     <span v-if="valueEntityLinks">
       <!--

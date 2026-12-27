@@ -1337,7 +1337,7 @@ export const oqlCorpus = [
     },
     "oxurl_status": "has-oxurl",
     "status": "ok",
-    "oql": "authors where has ORCID is (true) and institution country is (BR [Brazil])",
+    "oql": "authors where has ORCID is (true)\n  and last known institution country is (BR [Brazil])",
     "note": "",
     "diagnostic": "",
     "oqo": {
