@@ -11,7 +11,7 @@ import {
   namePending,
   nameRemoved,
 } from '@/composables/observedNamesMapping';
-import { isOpenCuration, latestCurationPerWork } from '@/composables/useCurationDescriptor';
+import { isOpenCuration, latestCurationPerWork, refusedText } from '@/composables/useCurationDescriptor';
 
 // Name-level "remove observed names" curation for the author entity page.
 // oxjob #342.
@@ -175,8 +175,7 @@ export function useObservedNamesCuration({
     progress.value = { done: 0, total: workIds.length };
     const CHUNK = 50;
     let totalRows = 0;
-    let totalErrors = 0;
-    let refusal = ''; // why a whole request failed, e.g. the daily limit
+    const refused = []; // {error} per work, a whole failed request's (e.g. the daily limit) included
     try {
       for (let i = 0; i < workIds.length; i += CHUNK) {
         const chunk = workIds.slice(i, i + CHUNK);
@@ -192,7 +191,7 @@ export function useObservedNamesCuration({
             curations
           );
           totalRows += rows.length;
-          totalErrors += errors.length;
+          refused.push(...errors);
           // Optimistically mark these works removed+pending so the name flips
           // to struck-through immediately, before the reconcile round-trip.
           const nextRemoved = { ...removedWorkIds.value };
@@ -205,8 +204,7 @@ export function useObservedNamesCuration({
           removedWorkIds.value = nextRemoved;
           pendingWorkIds.value = nextPending;
         } catch (e) {
-          totalErrors += chunk.length;
-          refusal = e.message;
+          refused.push(...chunk.map(() => ({ error: e.message })));
         }
         progress.value.done = Math.min(i + CHUNK, workIds.length);
       }
@@ -216,15 +214,13 @@ export function useObservedNamesCuration({
           `${totalRows} work${totalRows === 1 ? '' : 's'} removed. Applied in 1-2 days.`
         );
       }
-      if (totalErrors) {
-        parts.push(`${totalErrors} couldn't be submitted.`, refusal);
-      }
-      if (parts.length) store.commit('snackbar', parts.join(' ').trim());
+      if (refused.length) parts.push(refusedText(refused));
+      if (parts.length) store.commit('snackbar', parts.join(' '));
       if (onSubmitted) await onSubmitted();
     } finally {
       submitting.value = false;
     }
-    return { rows: totalRows, errors: totalErrors };
+    return { rows: totalRows, errors: refused.length };
   }
 
   return {

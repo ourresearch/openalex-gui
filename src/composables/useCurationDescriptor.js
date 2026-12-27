@@ -222,6 +222,13 @@ export function isOpenCuration(curation) {
   return curation?.status === 'pending' || curation?.status === 'timed_out';
 }
 
+// What the snackbar says about the items POST /curations refused, with users-api's own reasons: a librarian whose
+// edits a researcher's own curation stops has to learn that, not just a count (oxjob #2114).
+export function refusedText(errors) {
+  const reasons = [...new Set(errors.map((e) => e.error).filter(Boolean))];
+  return [`${errors.length} couldn't be submitted.`, ...reasons.slice(0, 2)].join(' ');
+}
+
 // The newest curation per work, as the data pipeline resolves them (latest
 // wins; a removal loses to a newer claim of the same author, oxjob #1430).
 // For curations about ONE author (fetchAuthorCurations), so every row is

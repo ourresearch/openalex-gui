@@ -2,7 +2,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useStore } from 'vuex';
 import axios from 'axios';
 import { urlBase } from '@/apiConfig';
-import { isOpenCuration, latestCurationPerWork, worksByIdsUrl } from '@/composables/useCurationDescriptor';
+import { isOpenCuration, latestCurationPerWork, refusedText, worksByIdsUrl } from '@/composables/useCurationDescriptor';
 
 // Owner-only add/remove-works curation for the author entity page. Layers
 // pending state onto the EXISTING works list + selection store — it does not
@@ -260,7 +260,7 @@ export function useAuthorWorksCuration({ authorId, authorName, works }) {
         parts.push(`${skipped.length} already on profile — skipped.`);
       }
       if (errors.length) {
-        parts.push(`${errors.length} couldn't be submitted.`);
+        parts.push(refusedText(errors));
       }
       if (parts.length) store.commit('snackbar', parts.join(' '));
     } catch (e) {
@@ -315,7 +315,7 @@ export function useAuthorWorksCuration({ authorId, authorName, works }) {
         parts.push(`${skipped.length} not on profile — nothing to remove.`);
       }
       if (errors.length) {
-        parts.push(`${errors.length} couldn't be submitted.`);
+        parts.push(refusedText(errors));
       }
       if (parts.length) store.commit('snackbar', parts.join(' '));
     } catch (e) {
