@@ -2,7 +2,7 @@
   <v-dialog v-model="dialogOpen" max-width="720" scrollable>
     <v-card rounded :key="instanceKey">
       <v-card-title class="d-flex align-center justify-space-between">
-        {{ mode === 'cv' ? 'Add works from your CV' : 'Add works from search' }}
+        {{ mode === 'cv' ? 'Add works from a CV' : 'Add works from search' }}
         <v-btn icon variant="text" size="small" @click="dialogOpen = false">
           <v-icon>mdi-close</v-icon>
         </v-btn>

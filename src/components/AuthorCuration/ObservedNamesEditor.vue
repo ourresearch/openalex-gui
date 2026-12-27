@@ -13,7 +13,7 @@
       <v-card-text class="pt-4" style="min-height: 200px; max-height: 60vh;">
         <p class="text-body-2 text-medium-emphasis mb-4">
           These are the names this profile has been seen under in the literature.
-          Removing a name removes every work attached to it from your profile.
+          Removing a name removes every work attached to it from this profile.
           This can't be undone here (you can still re-add individual works later).
         </p>
 

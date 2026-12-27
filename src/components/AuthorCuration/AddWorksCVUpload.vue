@@ -1,7 +1,7 @@
 <template>
   <div class="cv-upload">
     <div class="text-body-2 text-medium-emphasis mb-4">
-      Upload your CV or publication list and we'll match your publications to OpenAlex records.
+      Upload a CV or publication list and we'll match its publications to OpenAlex records.
       Supported formats: .txt, .pdf, .doc, .docx
     </div>
 
@@ -66,7 +66,7 @@
       <!-- Summary -->
       <div class="parse-summary mb-2">
         <div class="text-body-1 font-weight-bold">
-          Parsed {{ parseResults.totalParsed }} publications from your CV
+          Parsed {{ parseResults.totalParsed }} publications from the CV
         </div>
       </div>
 
@@ -92,7 +92,7 @@
         <!-- Works to add -->
         <v-window-item value="addable">
           <div v-if="addableWorks.length === 0" class="pa-4 text-body-2 text-medium-emphasis">
-            No new works to add from your CV.
+            No new works to add from the CV.
           </div>
           <div v-else>
             <div
@@ -125,7 +125,7 @@
                   <!-- Authorship matching: show candidate names -->
                   <div class="mt-2" v-if="item._matchState !== 'added'">
                     <template v-if="item._candidateAuthorships && item._candidateAuthorships.length > 0">
-                      <div class="text-caption text-medium-emphasis mb-1">Select your name on this work:</div>
+                      <div class="text-caption text-medium-emphasis mb-1">Select the author's name on this work:</div>
                       <div class="d-flex flex-wrap ga-1">
                         <v-chip
                           v-for="(candidate, cidx) in item._candidateAuthorships"
@@ -147,7 +147,7 @@
                     </template>
 
                     <template v-else-if="item._showAllAuthors">
-                      <div class="text-caption text-medium-emphasis mb-1">Select your name:</div>
+                      <div class="text-caption text-medium-emphasis mb-1">Select the author's name:</div>
                       <div class="d-flex flex-wrap ga-1">
                         <v-chip
                           v-for="(authorship, aidx) in item.oaWork.authorships"
@@ -200,7 +200,7 @@
         <!-- Already on profile (grey) -->
         <v-window-item value="linked">
           <div v-if="alreadyLinkedCount === 0" class="pa-4 text-body-2 text-medium-emphasis">
-            No works from your CV are already on your profile.
+            No works from the CV are already on this profile.
           </div>
           <div v-else>
             <div
@@ -258,10 +258,10 @@ defineOptions({ name: 'AddWorksCVUpload' });
 
 // Fun rotating loading messages
 const loadingMessages = [
-  'Parsing your publications...',
+  'Parsing the publications...',
   'Searching the scholarly record...',
   'Matching titles across almost 500M works...',
-  'Your CV is impressive, by the way...',
+  'An impressive CV, by the way...',
   'Cross-referencing with OpenAlex...',
   'Almost there — double-checking matches...',
   'Reading between the lines (literally)...',

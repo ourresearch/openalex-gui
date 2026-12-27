@@ -7,13 +7,18 @@
         :entity-type="myEntityType"
         class="mb-4 mt-2"
       >
-        <template v-if="isAuthorOwner" #after-title>
+        <template v-if="mayEditProfile" #after-title>
           <AuthorDisplayNameEditor
             :current-display-name="entityData.display_name"
-            :is-owner="isAuthorOwner"
+            :is-owner="mayEditProfile"
             :pending="displayNamePending"
             @update-name="handleDisplayNameUpdate"
           />
+        </template>
+        <template v-if="orgMayEdit" #after-header>
+          <p class="text-body-2 text-medium-emphasis mb-2">
+            You can edit this profile as a curator for {{ store.getters['user/organizationName'] || 'your institution' }}.
+          </p>
         </template>
       </entity-header>
 
@@ -212,11 +217,11 @@
             />
             <template v-else>
             <h2 v-if="listHeading" class="text-subtitle-1 font-weight-bold px-4 pt-3">{{ listHeading }}</h2>
-            <selection-toolbar :selectable="worksSelectable" :disable-master="isAuthorOwner && worksFilterActive">
+            <selection-toolbar :selectable="worksSelectable" :disable-master="mayEditProfile && worksFilterActive">
               <template #trailing>
                 <v-spacer/>
                 <v-chip
-                  v-if="isAuthorOwner && pendingCount"
+                  v-if="mayEditProfile && pendingCount"
                   :variant="worksFilterActive ? 'flat' : 'outlined'"
                   :color="worksFilterActive ? 'primary' : undefined"
                   size="small"
@@ -226,7 +231,7 @@
                 >
                   {{ pendingCount }} pending
                 </v-chip>
-                <template v-if="isAuthorOwner">
+                <template v-if="mayEditProfile">
                   <v-tooltip location="bottom" text="Remove works">
                     <template v-slot:activator="{ props: rmProps }">
                       <v-btn
@@ -299,7 +304,7 @@
               </template>
             </selection-toolbar>
 
-            <div v-if="isAuthorOwner">
+            <div v-if="mayEditProfile">
               <template v-if="worksFilterActive">
                 <div
                   v-for="(item, idx) in worksCuration.pendingAdditions.value"
@@ -405,7 +410,7 @@
             </div>
             </template>
 
-            <template v-if="isAuthorOwner">
+            <template v-if="mayEditProfile">
               <AddWorksModal
                 v-model="worksCuration.searchOpen.value"
                 mode="search"
@@ -557,6 +562,7 @@ import AddWorksModal from '@/components/AuthorCuration/AddWorksModal.vue';
 import { useAuthorWorksCuration } from '@/composables/useAuthorWorksCuration';
 import { entityWorksListParams } from '@/composables/useCurationDescriptor';
 import { useObservedNamesCuration } from '@/composables/useObservedNamesCuration';
+import { useProfileEditAccess } from '@/composables/useProfileEditAccess';
 import { usageCounter } from '@/usageCounting';
 
 defineOptions({ name: 'EntityPage' });
@@ -793,6 +799,11 @@ const isAuthorOwner = computed(() => {
   const a = normalize(userAuthorId.value);
   return !!a && a === normalize(entityData.value.id);
 });
+// A member institution's curators fix their people's profiles with the same tools as the owner (oxjob #2114).
+const { orgMayEdit } = useProfileEditAccess(computed(() => (
+  isAuthor.value && !isAuthorOwner.value ? (String(entityData.value?.id || '').match(/A\d+/i) || [''])[0].toUpperCase() : ''
+)));
+const mayEditProfile = computed(() => isAuthorOwner.value || orgMayEdit.value);
 // The pencil on a work's Funders and Grants rows (pathway B, oxjob #3033). Dark until launch: only with users-api's
 // features.grant_curation, and only for someone who may edit this work's funding. Everyone else gets the plain rows.
 const workFundingMode = computed(() => {
@@ -812,7 +823,7 @@ provide('workFundingCuration', {
 
 // Selection on author works powers the owner-curation flow. oxjob #187.
 // (Previously also gated by the now-decommissioned selectable_serp flag.)
-const worksSelectable = computed(() => isAuthorOwner.value);
+const worksSelectable = computed(() => mayEditProfile.value);
 
 // Owner-only add/remove-works curation, layered on the existing works list
 // and the shared selection store. oxjob #187.
@@ -855,7 +866,7 @@ const worksTabCount = computed(() => (myEntityType.value === 'institutions'
   : entityData.value?.works_count));
 const addMenuOpen = ref(false);
 const worksCuration = useAuthorWorksCuration({
-  authorId: computed(() => (isAuthorOwner.value ? entityData.value?.id || '' : '')),
+  authorId: computed(() => (mayEditProfile.value ? entityData.value?.id || '' : '')),
   authorName: computed(() => entityData.value?.display_name || ''),
   works: computed(() => worksResultObject.value.results || []),
 });
@@ -869,7 +880,7 @@ watch(pendingCount, (n) => {
 });
 const visibleResults = computed(() => {
   const results = worksResultObject.value.results || [];
-  if (!isAuthorOwner.value) return results;
+  if (!mayEditProfile.value) return results;
   if (worksFilterActive.value) {
     return results.filter((r) => worksCuration.isPendingRemoval(r.id));
   }
@@ -890,7 +901,7 @@ const observedNames = computed(() => {
   );
 });
 const observedNamesCuration = useObservedNamesCuration({
-  authorId: computed(() => (isAuthorOwner.value ? entityData.value?.id || '' : '')),
+  authorId: computed(() => (mayEditProfile.value ? entityData.value?.id || '' : '')),
   observedNames,
   onSubmitted: () => worksCuration.reconcile(),
   worksCount: computed(() => entityData.value?.works_count || 0),
@@ -910,7 +921,7 @@ async function onRemoveObservedNames(names) {
 // in flight, build the mapping once in the background so struck/hidden name
 // state is reconstructed from curations — the server doc lags removals >24h.
 watch(
-  () => [isAuthorOwner.value, entityData.value?.id],
+  () => [mayEditProfile.value, entityData.value?.id],
   async ([owner, id]) => {
     if (!owner || !id) return;
     await observedNamesCuration.refreshCurations();
@@ -927,7 +938,7 @@ watch(
 // generic components. EntityDatumRow injects this for filterKey
 // 'display_name_alternatives'.
 provide('observedNamesOwnerCuration', {
-  enabled: computed(() => isAuthorOwner.value),
+  enabled: computed(() => mayEditProfile.value),
   isNamePending: observedNamesCuration.isNamePending,
   isNameRemoved: observedNamesCuration.isNameRemoved,
   openDialog: openObservedNamesDialog,
@@ -976,8 +987,8 @@ async function fetchWorksPage(page) {
   // For awards, sort by publication year (most recent funded works first)
   // For other entities, sort by citation count (most cited works first)
   const sortOrder = isAward.value ? 'publication_year:desc' : 'cited_by_count:desc';
-  // The owner of an author profile sees every corpus (#2976).
-  const owner = isAuthorOwner.value;
+  // Whoever edits an author profile sees every corpus (#2976).
+  const owner = mayEditProfile.value;
   const apiUrl = api.makeUrl('works', entityWorksListParams({
     filter: filterString,
     sort: sortOrder,
@@ -999,7 +1010,7 @@ function syncWorksCorpus() {
   if (import.meta.server) return;
   const page = worksFirstPage.value;
   if (!page?.meta || page.deferred) return;
-  const owner = isAuthorOwner.value;
+  const owner = mayEditProfile.value;
   if (!!page.allCorpora === owner) return;
   const key = `${apiPath.value}|${owner}`;
   if (worksCorpusSyncedFor === key) return;
@@ -1008,7 +1019,7 @@ function syncWorksCorpus() {
   worksPage.value = 1;
   refreshWorksFirstPage();
 }
-watch(() => [isAuthorOwner.value, worksFirstPage.value], syncWorksCorpus);
+watch(() => [mayEditProfile.value, worksFirstPage.value], syncWorksCorpus);
 
 const getWorks = async () => {
   worksMore.value = null;

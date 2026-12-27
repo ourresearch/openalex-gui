@@ -20,7 +20,7 @@
 
     <div ref="bodyEl" class="aws-body" @scroll="onBodyScroll">
       <div v-if="!results.length && !isSearching && !hasSearched" class="text-body-2 text-medium-emphasis">
-        Search for works to add to your author profile. You can search by title, DOI, or author name.
+        Search for works to add to this author profile. You can search by title, DOI, or author name.
       </div>
 
       <!-- Common-name hint (oxjob #240 Phase 2): typed name returned >1000
@@ -62,7 +62,7 @@
       <!-- Already on profile (DOI/ID path only) -->
       <div v-if="alreadyOnProfile && !isSearching" class="text-body-2 text-medium-emphasis pa-4">
         <v-icon size="18" class="mr-1" color="primary">mdi-check-circle-outline</v-icon>
-        This work is already on your author profile.
+        This work is already on this author profile.
       </div>
 
       <!-- Work found, but no confident authorship match (oxjob #882):
@@ -73,7 +73,7 @@
            support (oxjob #2892). -->
       <div v-else-if="noMatchInAuthorList && !isSearching" class="text-body-2 text-medium-emphasis pa-4">
         <v-icon size="18" class="mr-1">mdi-account-question-outline</v-icon>
-        We found that work, but we couldn't confidently match your name in its author list, so it can't be added here. If it's your work, you can claim it yourself through the API or an AI assistant:
+        We found that work, but we couldn't confidently match this profile's name in its author list, so it can't be added here. If it belongs here, you can still add it through the API or an AI assistant:
         <a href="https://help.openalex.org/api/author-curation/#claim-a-work" target="_blank" rel="noopener">how to claim a work</a>.
       </div>
 
@@ -115,7 +115,7 @@
           class="text-body-2 text-medium-emphasis pa-4"
         >
           <v-icon size="18" class="mr-1">mdi-check-circle-outline</v-icon>
-          All {{ results.length }} matching works are already in your profile. Try a different search to find more.
+          All {{ results.length }} matching works are already on this profile. Try a different search to find more.
         </div>
 
         <div
