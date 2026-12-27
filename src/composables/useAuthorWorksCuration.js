@@ -264,7 +264,7 @@ export function useAuthorWorksCuration({ authorId, authorName, works }) {
       }
       if (parts.length) store.commit('snackbar', parts.join(' '));
     } catch (e) {
-      // submitAuthorCurations maps 429 to a friendly daily-limit message.
+      // A 429 carries users-api's own words on which limit was reached.
       store.commit('snackbar', e.message);
     }
   }

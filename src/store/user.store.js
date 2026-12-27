@@ -635,7 +635,8 @@ export default {
                 return {rows, skipped, errors}
             } catch (e) {
                 if (e?.response?.status === 429) {
-                    throw new Error("You've reached today's limit of 1000 works added — please try again tomorrow.")
+                    // users-api says which limit (works added, or an organization's edits to its people's profiles, #2114)
+                    throw new Error(e?.response?.data?.message || "You've reached today's limit of edits. Please try again tomorrow.")
                 }
                 // 503 here is a request-level fail-closed (the no-op verifier
                 // can no longer be reached at all). Per-item 503s in a 207

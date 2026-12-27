@@ -176,6 +176,7 @@ export function useObservedNamesCuration({
     const CHUNK = 50;
     let totalRows = 0;
     let totalErrors = 0;
+    let refusal = ''; // why a whole request failed, e.g. the daily limit
     try {
       for (let i = 0; i < workIds.length; i += CHUNK) {
         const chunk = workIds.slice(i, i + CHUNK);
@@ -205,6 +206,7 @@ export function useObservedNamesCuration({
           pendingWorkIds.value = nextPending;
         } catch (e) {
           totalErrors += chunk.length;
+          refusal = e.message;
         }
         progress.value.done = Math.min(i + CHUNK, workIds.length);
       }
@@ -215,9 +217,9 @@ export function useObservedNamesCuration({
         );
       }
       if (totalErrors) {
-        parts.push(`${totalErrors} couldn't be submitted.`);
+        parts.push(`${totalErrors} couldn't be submitted.`, refusal);
       }
-      if (parts.length) store.commit('snackbar', parts.join(' '));
+      if (parts.length) store.commit('snackbar', parts.join(' ').trim());
       if (onSubmitted) await onSubmitted();
     } finally {
       submitting.value = false;
