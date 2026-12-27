@@ -118,9 +118,9 @@
           href="https://projects.propublica.org/nonprofits/organizations/461599252">here
           are all our 990 filings</a> in Nonprofit Explorer by ProPublica, for example. If
         you search for our taxes on other sites, you'll probably want to search under
-        "Impactstory" — we go by OpenAlex now, but that's a <a
+        "ImpactStory" — we go by OpenAlex now, but that's a <a
           href="https://en.wikipedia.org/wiki/Trade_name">"doing business as" (DBA)</a>
-        name; we're still Impactstory to the government.
+        name; we're still ImpactStory to the government.
       </p>
 
       <h3 class="subsection-header">Corporate documents</h3>
