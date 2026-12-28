@@ -179,13 +179,55 @@ export function authorshipMatches(authorship, qTokens) {
 }
 
 // Returns the index of the authorship that matches the query name, or -1.
+// Seats set aside by `setAsideSeats` (oxjob #4176) never match.
 export function findMatchedAuthorship(work, queryName) {
   const q = nameTokens(queryName);
   if (!q.length || !work.authorships?.length) return -1;
+  // Built only when a hit's middle names conflict: the name search runs
+  // this over every byline of hundreds of works.
+  let aside = null;
   for (let i = 0; i < work.authorships.length; i++) {
-    if (authorshipMatches(work.authorships[i], q)) return i;
+    const a = work.authorships[i];
+    if (!authorshipMatches(a, q)) continue;
+    if (!middlesConflict(q, nameTokens(authorshipName(a)))) return i;
+    if (!aside) aside = setAsideSeats(work.authorships, q);
+    if (!aside.has(i)) return i;
   }
   return -1;
+}
+
+// A co-author who shares the first given name and the family name passes
+// the strict rule, which reads only those two words (oxjob #4176, ZD 31279):
+// for "Md. Abdur Rahman" the first such seat on W7204055269 was his co-author
+// "Md Arafatur Rahman", although the work also prints "Mohammed Abdur
+// Rahman". A seat is set aside when its middle names conflict with the
+// name's (both have some, and not one pair matches in full or as an
+// initial) AND the work also prints a rival: another seat with the same
+// family name and one of the name's middle names written out in full. The
+// rival is what shows the conflict is two people, not two spellings of one
+// ("Shakir"/"Shaker", "Fu Wah"/"F.W."), so without one nothing changes.
+// Set-aside seats are skipped by the strict tiers (1 and 2) and by the tie
+// breaks; the looser tiers still see them.
+function middlesConflict(qT, cT) {
+  const qm = qT.slice(1, -1);
+  const cm = cT.slice(1, -1);
+  if (!qm.length || !cm.length) return false;
+  return !qm.some(q => cm.some(c => givenMatch(q, c)));
+}
+
+function setAsideSeats(auths, q) {
+  const aside = new Set();
+  const middles = q.slice(1, -1).filter(w => [...w].length >= 2);
+  if (!middles.length) return aside;
+  const family = q[q.length - 1];
+  const cands = auths.map(a => nameTokens(authorshipName(a)));
+  const isRival = c => c.length >= 2 && c[c.length - 1] === family &&
+    c.slice(0, -1).some(w => middles.includes(w));
+  if (!cands.some(isRival)) return aside;
+  cands.forEach((c, i) => {
+    if (!isRival(c) && tokensStrictMatch(q, c) && middlesConflict(q, c)) aside.add(i);
+  });
+  return aside;
 }
 
 export const MIN_TITLE_SEARCH_WORDS = 2;
@@ -521,7 +563,10 @@ function carriesFamilyName(seatName, profileName) {
 // Every tier after the first is uniqueness-gated. An ambiguous answer is a
 // refusal, never handed to a later rule, with one exception (oxjob #2892):
 // a tie at tier 4 may be broken by the profile's other names, when they
-// pick exactly one of the tied slots (`overlapTieBreak`).
+// pick exactly one of the tied slots (`overlapTieBreak`; oxjob #4176 added
+// a tied seat that prints one of those names word for word). The strict
+// tiers and the tie breaks skip a seat whose middle names conflict with the
+// name's when the work prints a rival seat (`setAsideSeats`, oxjob #4176).
 export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
   const { alternatives = [] } = opts || {};
   const auths = work.authorships || [];
@@ -536,10 +581,12 @@ export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
   const candVariants = names.map(nameTokenVariants);
   const cross = crossScriptKeys(names);
   const qKeys = cross.keysFor(queryName);
+  const aside = setAsideSeats(auths, nameTokens(queryName));
 
   const r = runGatedTiers(names.length, [
     // Tier 2 — strict rule over every (query, candidate) ordering pair.
-    { tier: 2, pred: i => pairs(qVariants, candVariants[i], tokensStrictMatch) },
+    { tier: 2, pred: i => !aside.has(i) &&
+      pairs(qVariants, candVariants[i], tokensStrictMatch) },
     // Tier 3 — initials, position-free (token multiset; ordering variant
     // of the candidate is irrelevant, so use the first).
     { tier: 3, pred: i => candVariants[i].length > 0 &&
@@ -551,7 +598,7 @@ export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
   ]);
   if (r) {
     if (r.tier === 4 && r.hits.length >= 2) {
-      return overlapTieBreak(r, alternatives, queryName, candVariants);
+      return overlapTieBreak(r, alternatives, queryName, candVariants, aside);
     }
     return verdict(r);
   }
@@ -574,7 +621,7 @@ export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
 // Dawood". Its answer is taken only when it is ONE slot and that slot is one
 // of the tied ones. Anything else keeps the overlap's refusal and its tied
 // slots.
-function overlapTieBreak(r, alternatives, queryName, candVariants) {
+function overlapTieBreak(r, alternatives, queryName, candVariants, aside = new Set()) {
   const own = new Set(nameTokens(queryName));
   const forms = (alternatives || [])
     .filter(a => {
@@ -584,12 +631,53 @@ function overlapTieBreak(r, alternatives, queryName, candVariants) {
     .flatMap(a => nameTokenVariants(a).filter(v => usableAltReading(v, false)));
   const hits = [];
   for (let i = 0; i < candVariants.length; i++) {
+    if (aside.has(i)) continue;
     if (pairs(forms, candVariants[i], tokensStrictMatch)) hits.push(i);
   }
   if (hits.length === 1 && r.hits.includes(hits[0])) {
     return { idx: hits[0], tier: 1, candidateIdxs: hits, via: 'alternatives' };
   }
+  if (!hits.length) {
+    const exact = exactAlternativeSeats(alternatives, queryName, candVariants)
+      .filter(i => !aside.has(i));
+    if (exact.length === 1 && r.hits.includes(exact[0])) {
+      return { idx: exact[0], tier: 1, candidateIdxs: exact, via: 'alternatives' };
+    }
+  }
   return verdict(r);
+}
+
+// When the shorter forms find no tied seat, a tied seat may still print,
+// word for word, a name the profile carries (oxjob #4176, ZD 31279): "Md.
+// Abdur Rahman"'s profile holds "Mohamed Abdur Rahman", and his work prints
+// exactly that beside "Md Hasanul Ferdaus" and "Md Sawkat Ali", who tie with
+// it on "md". Only names that are the display name's own person by their
+// words may do it: two or more words, the first written out, the same family
+// name (last word) and at least one other word of three or more letters in
+// common with the display name. That keeps out a co-author's name the
+// profile picked up from a wrong work ("Rui Santos" on an "Ana Santos"
+// profile shares only the family name). The seat must equal the name, not
+// just fit it, and be the only one that does.
+function exactAlternativeSeats(alternatives, queryName, candVariants) {
+  const own = nameTokens(queryName);
+  if (own.length < 2) return [];
+  const family = own[own.length - 1];
+  const givens = new Set(own.slice(0, -1).filter(w => [...w].length >= 3));
+  const forms = new Set();
+  for (const a of alternatives || []) {
+    for (const t of nameTokenVariants(a || '')) {
+      if (t.length < 2 || [...t[0]].length < 2) continue;
+      if (t[t.length - 1] !== family) continue;
+      if (!t.slice(0, -1).some(w => givens.has(w))) continue;
+      forms.add(t.join(' '));
+    }
+  }
+  if (!forms.size) return [];
+  const hits = [];
+  for (let i = 0; i < candVariants.length; i++) {
+    if (candVariants[i].some(c => forms.has(c.join(' ')))) hits.push(i);
+  }
+  return hits;
 }
 
 function noMatch() {

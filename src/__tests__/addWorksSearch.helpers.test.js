@@ -1139,3 +1139,75 @@ describe('ownerSeatForNameRow', () => {
     expect(ownerSeatForNameRow(mkWork('Omar Nadeem', 'Samir Haddad'), 0, '')).toBe(0);
   });
 });
+
+describe('a claimed owner\'s seat beside co-authors who share "Md" or the family name (oxjob #4176, ZD 31279)', () => {
+  // A5100674576 as served on 28 Dec 2026: display name and alternatives.
+  const NAME = 'Md. Abdur Rahman';
+  const ALTS = ['A. Rahman', 'Abdur Rahman', 'M. Abdur Rahman', 'M.A. Rahman', 'MD Abdur Rahman',
+    'MD. Abdur Rahman', 'Md A. Rahman', 'Md Abdur Rahman', 'Md. Abdur Rahman', 'Md. Mohamed Rahman',
+    'Md.A. Rahman', 'Md\u2024Abdur Rahman', 'Mohamed Abdur Rahman', 'Mohammed Abdur rahman',
+    'Rahman, Md. Abdur', 'Rahman, Mohamed Abdur'];
+
+  it('W7223992145: picks the seat that prints one of the profile\'s names word for word', () => {
+    const work = mkWork('Md Hasanul Ferdaus', 'Faisal Alhwikem', 'Fares Alharbi', 'Mohamed Abdur Rahman',
+      'Savitri Bevinakoppa', 'Mohammad Manzurul Islam', 'Md Sawkat Ali');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 3, 6] });
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, { alternatives: ALTS }))
+      .toEqual({ idx: 3, tier: 1, candidateIdxs: [3], via: 'alternatives' });
+  });
+
+  it('W7204055269: no longer takes co-author "Md Arafatur Rahman"; picks the owner\'s printed name', () => {
+    const work = mkWork('Silvia Sifath', 'Md Arafatur Rahman', 'Mohammed Abdur Rahman',
+      'Md. Manjur Ahmed', 'Selwa Al-Hazzaa');
+    expect(findMatchedAuthorship(work, NAME)).toBe(-1);
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [1, 2, 3] });
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, { alternatives: ALTS }))
+      .toEqual({ idx: 2, tier: 1, candidateIdxs: [2], via: 'alternatives' });
+    // The name search for the profile's name drops the row instead of
+    // offering the co-author's seat.
+    expect(ownerSeatForNameRow(work, findMatchedAuthorship(work, NAME), NAME)).toBe(-1);
+  });
+
+  it('sets a conflicting seat aside only when the work prints a rival with the name\'s middle name', () => {
+    // Rival 'Mohammed Abdur Rahman' present: 'Md Arafatur Rahman' is set aside.
+    expect(findMatchedAuthorship(mkWork('Md Arafatur Rahman', 'Mohammed Abdur Rahman'), NAME)).toBe(-1);
+    expect(findMatchedAuthorship(mkWork('Md Arafatur Rahman', 'Md A. Rahman', 'Mohammed Abdur Rahman'), NAME)).toBe(1);
+    // No rival: two spellings of one person keep matching as before.
+    expect(findMatchedAuthorship(mkWork('Md Arafatur Rahman'), NAME)).toBe(0);
+    expect(findMatchedAuthorship(mkWork('Aqeel Shaker Mahmood', 'Ali Hassan'), 'Aqeel Shakir Mahmood')).toBe(0);
+    expect(findMatchedAuthorship(mkWork('Andrew F.W. Ho'), 'Andrew Fu Wah Ho')).toBe(0);
+    // A rival that fits as an initial only ('A. Rahman') is no rival.
+    expect(findMatchedAuthorship(mkWork('Md Arafatur Rahman', 'Mohammed A. Rahman'), NAME)).toBe(0);
+    // Middle names that pair in full or as an initial never conflict.
+    const J = 'Jason R Priem';
+    expect(findMatchedAuthorship(mkWork('Jason Robert Priem', 'Ruth R Priem'), J)).toBe(0);
+    expect(findMatchedAuthorship(mkWork('Jason Xavier Priem', 'Jason Robert Priem'), 'Jason Robert Priem')).toBe(1);
+    // A name whose middle is only an initial sets nothing aside: too weak.
+    expect(findMatchedAuthorship(mkWork('Jason Xavier Priem', 'Jason R. Priem'), J)).toBe(0);
+  });
+
+  it('a set-aside seat with no rival on the work is still found as before', () => {
+    const work = mkWork('Md Arafatur Rahman', 'Silvia Sifath');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME))
+      .toEqual({ idx: 0, tier: 1, candidateIdxs: [0] });
+  });
+
+  it('only names of the display name\'s own person break the tie', () => {
+    // "Rui Santos" on an "Ana Santos" profile shares only the family name.
+    const work = mkWork('Rui Santos', 'Ana Lima');
+    expect(findMatchedAuthorshipCascadeDetail(work, 'Ana Santos', { alternatives: ['Rui Santos'] }))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1] });
+    // A name the seat only fits (not equals) doesn't count: no seat prints
+    // "Mohamed Abdur Rahman" here.
+    const fits = mkWork('Md Hasanul Ferdaus', 'Mohamed A. Rahman', 'Md Sawkat Ali');
+    expect(findMatchedAuthorshipCascade(fits, NAME, { alternatives: ['Mohamed Abdur Rahman'] })).toBe(-1);
+  });
+
+  it('keeps the refusal when two tied seats each print one of the profile\'s names', () => {
+    const work = mkWork('Md Hasanul Ferdaus', 'Mohamed Abdur Rahman', 'Mohammed Abdur Rahman');
+    expect(findMatchedAuthorshipCascadeDetail(work, NAME, { alternatives: ALTS }))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1, 2] });
+  });
+});
