@@ -99,7 +99,8 @@ describe('descriptions', () => {
     expect(recordDescription('sources', RECORDS.sources)).toMatch(/^Journal published by PeerJ, Inc\./);
     expect(recordDescription('institutions', RECORDS.institutions)).toMatch(/^Educational institution in Cambridge, United States/);
     expect(recordDescription('funders', RECORDS.funders)).toMatch(/^Research funder in United States/);
-    expect(recordDescription('topics', { ...RECORDS.topics, id: 'https://openalex.org/T10048' })).toMatch(/^Topic in Information Systems and Management, Decision Sciences, with/);
+    expect(recordDescription('topics', RECORDS.topics)).toMatch(/^107,486 papers and other works on Academic Publishing and Open Access, most cited first\. /);
+    expect(recordDescription('topics', { ...RECORDS.topics, works_count: 24 })).toMatch(/^Topic in Information Systems and Management, Decision Sciences, with 24 works/);
   });
   it('long venues and many authors shrink to fit', () => {
     const long = {
@@ -117,27 +118,20 @@ describe('descriptions', () => {
   });
 });
 
-// Half of the topic and keyword pages say "papers" (oxjob #1686). The job's probe script computes the same split, so
-// these ids pin it: a change here breaks that comparison.
-describe('subject pages that say papers', () => {
+// Topic and keyword pages say they list papers (oxjob #1686).
+describe('subject pages say papers', () => {
   const kw = (id, more = {}) => ({ id: `https://openalex.org/keywords/${id}`, display_name: 'Snapchat', works_count: 2999, cited_by_count: 46221, ...more });
-  it('splits on the id', () => {
-    const on = (type, id) => saysPapers(type, { id: `https://openalex.org/${id}`, display_name: 'X', works_count: 25 });
-    expect(['keywords/quranic-exegesis', 'keywords/open-access', 'keywords/glucagon-like-peptide-1'].map((id) => on('keywords', id))).toEqual([true, true, true]);
-    expect(['keywords/snapchat', 'keywords/companions-of-the-prophet', 'keywords/4fe-4s-cluster'].map((id) => on('keywords', id))).toEqual([false, false, false]);
-    expect(['T10330', 'T13607', 'T12874', 'T10048', 'T11937'].map((id) => on('topics', id))).toEqual([true, true, true, false, false]);
-  });
-  it('the changed half says it in the title, the description and the list heading', () => {
+  it('in the title, the description and the list heading', () => {
     const r = kw('open-access', { description: 'An app.' });
     expect(recordTitle('keywords', r)).toBe('Snapchat: research papers | OpenAlex');
     expect(recordDescription('keywords', r)).toBe('2,999 papers and other works on Snapchat, most cited first. An app.');
     expect(worksListHeading('keywords', r)).toBe('Most-cited papers and other works on Snapchat');
     expect(meta(recordHead('keywords', r), 'og:title')).toBe('Snapchat');
   });
-  it('the other half is unchanged', () => {
-    const r = kw('snapchat');
+  it('a page with too few works to fill the list is unchanged', () => {
+    const r = kw('snapchat', { works_count: 24 });
     expect(recordTitle('keywords', r)).toBe('Snapchat | OpenAlex');
-    expect(recordDescription('keywords', r)).toBe('Keyword with 2,999 works and 46,221 citations');
+    expect(recordDescription('keywords', r)).toBe('Keyword with 24 works and 46,221 citations');
     expect(worksListHeading('keywords', r)).toBe('');
   });
   it('a name that already says research or papers keeps its title', () => {

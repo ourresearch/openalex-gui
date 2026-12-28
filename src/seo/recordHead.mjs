@@ -157,17 +157,12 @@ export function recordName(type, r) {
   return plain(r.display_name) || plain(r.title) || plain(r.funder_award_id) || shortId(r.id);
 }
 
-// Topic and keyword pages list the papers on a subject but never said so, while people and AI agents search for
-// "papers on X". A stable half of these pages (split on the id) says it, in the title, the description and the
-// list's heading, so the two halves can be compared on the same day (oxjob #1686; the split is mirrored in that
-// job's subject_split_probe.py). Only pages with enough works to fill the list.
+// Topic and keyword pages list the papers on a subject, and people search for "papers on X": so the title, the
+// description and the list's heading say it, on pages with enough works to fill the list (oxjob #1686).
 const LIST_LENGTH = 25;
 export function saysPapers(type, r) {
   if (type !== 'topics' && type !== 'keywords') return false;
-  if (!(r?.works_count >= LIST_LENGTH) || !plain(r.display_name)) return false;
-  let h = 0;
-  for (const c of shortId(r.id).toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0;
-  return ((h >>> 8) & 1) === 1;
+  return r?.works_count >= LIST_LENGTH && !!plain(r.display_name);
 }
 
 // The heading over the page's works list, or '' for none.
