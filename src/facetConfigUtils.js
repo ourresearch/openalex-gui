@@ -1,10 +1,7 @@
 import {sortByKey} from "./util";
-import {facetConfigs, facetCategories, facetCategoriesIcons} from "./facetConfigs";
+import {facetConfigs, facetConfigByKey, facetCategories, facetCategoriesIcons} from "./facetConfigs";
 import {canonicalPropertyKey} from "./metaCatalog";
 
-
-const findExactFacetConfig = (entityType, key) =>
-    facetConfigs().find(f => f.key === key && f.entityToFilter === entityType)
 
 // The canonical key the server folds an alias to (#655). Search keys are left as
 // typed: the search box owns their spelling (`default.search` stays the works
@@ -67,8 +64,8 @@ const getFacetConfig = function (entityType, key) {
     // Exact match goes first because a few configs are keyed on an alias on
     // purpose (the works `cites` and `is_oa` columns); filters fold those to
     // canonical separately, in canonicalFilterKey().
-    const myFacetConfig = findExactFacetConfig(entityType, key)
-        ?? findExactFacetConfig(entityType, canonicalFacetKey(entityType, key))
+    const myFacetConfig = facetConfigByKey(entityType, key)
+        ?? facetConfigByKey(entityType, canonicalFacetKey(entityType, key))
     if (!myFacetConfig) {
         const msg = `openAlex error: getFacetConfig(): no facet found for '${entityType}' filter "${key}"`
         console.log(msg)
@@ -107,7 +104,7 @@ const canonicalFilterKey = function (entityType, key) {
     const legacy = LEGACY_FILTER_KEYS[entityType]?.[key]
     if (legacy) return legacy
     const canonical = canonicalFacetKey(entityType, key)
-    return (canonical !== key && findExactFacetConfig(entityType, canonical)) ? canonical : key
+    return (canonical !== key && facetConfigByKey(entityType, canonical)) ? canonical : key
 }
 
 
@@ -193,7 +190,7 @@ const facetsByCategory = function (
  */
 function groupByColumn(entityType, key) {
     const [column, ...options] = String(key).split(":")   // `:include_unknown` stays on
-    const groupColumn = findExactFacetConfig(entityType, column)?.groupByKey ?? column
+    const groupColumn = facetConfigByKey(entityType, column)?.groupByKey ?? column
     return [groupColumn, ...options].join(":")
 }
 

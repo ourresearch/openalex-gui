@@ -20,7 +20,7 @@
 // 'node'), so apiConfig — which reads window.location at module scope — is
 // imported lazily inside fetchMetaCatalog().
 
-import { reactive } from "vue";
+import { reactive, ref } from "vue";
 import snapshot from "./metaSnapshot.json";
 
 // GUI entity names that differ from the server's entity ids.
@@ -61,6 +61,10 @@ const canonicalPropertyKey = (entityType, key) =>
 // doesn't serve).
 const getEntityIdentity = (entityType) =>
   catalog.entities[serverEntityId(entityType)];
+
+// Goes up once each live fetch has merged and its subscribers have run. A cache built from
+// the catalog compares it; a computed that reads it re-runs.
+const catalogRevision = ref(0);
 
 // Subscribers are called after the live fetch merges into the catalog, so
 // plain (non-reactive) memo caches derived from it can invalidate — e.g.
@@ -113,6 +117,7 @@ const fetchMetaCatalog = () => {
         console.warn("metaCatalog: onCatalogUpdated subscriber threw", e);
       }
     });
+    catalogRevision.value += 1;
   })().catch((e) => {
     // Snapshot data stands; allow a later retry.
     console.warn("metaCatalog: live /meta refresh failed, using snapshot", e);
@@ -123,6 +128,7 @@ const fetchMetaCatalog = () => {
 
 export {
   catalog,
+  catalogRevision,
   getPropertyDisplayName,
   canonicalPropertyKey,
   getEntityIdentity,

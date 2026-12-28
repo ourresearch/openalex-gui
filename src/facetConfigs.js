@@ -1,6 +1,6 @@
 import {sortByKey, uniqueObjects, unravel} from "./util";
 import {getEntityConfigs, isEntityTypeVisible} from "@/entityConfigs";
-import {getPropertyDisplayName} from "@/metaCatalog";
+import {catalogRevision, getPropertyDisplayName} from "@/metaCatalog";
 import {collectionFilterLabel} from "@/collectionFilter";
 import countryCodeLookup from "country-code-lookup";
 import {continentForCountryCode} from "@/continents";
@@ -235,7 +235,7 @@ const facetCategoriesIcons = {
 }
 
 
-const facetConfigs = function (entityType) {
+const buildFacetConfigs = function (entityType, hiddenTypes) {
     const ret = [
         // ============================================================
         // WORKS
@@ -5255,7 +5255,6 @@ const facetConfigs = function (entityType) {
 
     // An entity behind a feature flag (clinical trials before launch, oxjob #3263) has no
     // facets while its flag is off, nor do other entities' facets about it (linkedEntity).
-    const hiddenTypes = new Set(getEntityConfigs().filter(c => !isEntityTypeVisible(c)).map(c => c.name));
     if (entityType && hiddenTypes.has(entityType)) return [];
 
     const allConfigs = [
@@ -5300,11 +5299,52 @@ const facetConfigs = function (entityType) {
 }
 
 
+// Pages look facets up by key all the time (each row and each link of a record page), so the
+// list is built once, not per lookup: rebuilding it was most of the server's work on a page
+// (oxjob #1686). It depends only on the entity type, on which types a feature flag hides (that
+// differs between people) and on the live /meta labels. Reading the flags and the revision on
+// every call also keeps a computed that calls this up to date.
+let builtLists = new Map();   // "hidden types|entity type" -> { list, byKey }
+let builtRevision = null;
+
+function builtFacets(entityType) {
+    const hiddenTypes = new Set(getEntityConfigs().filter(c => !isEntityTypeVisible(c)).map(c => c.name));
+    if (builtRevision !== catalogRevision.value) {
+        builtLists = new Map();
+        builtRevision = catalogRevision.value;
+    }
+    const cacheKey = `${[...hiddenTypes].join()}|${entityType || ""}`;
+    let built = builtLists.get(cacheKey);
+    if (!built) {
+        const list = buildFacetConfigs(entityType, hiddenTypes);
+        const byKey = new Map();
+        for (const config of list) {
+            const id = `${config.entityToFilter}|${config.key}`;
+            if (!byKey.has(id)) byKey.set(id, config);
+        }
+        built = { list, byKey };
+        // An entity type can come from a URL: keep only the ones we know.
+        if (!entityType || getEntityConfigs().some(c => c.name === entityType)) builtLists.set(cacheKey, built);
+    }
+    return built;
+}
+
+/**
+ * Every facet, or one entity type's, in alphabetical order. The array is the caller's own; the
+ * configs in it are shared, so copy one (`{...config}`) before changing it.
+ */
+const facetConfigs = (entityType) => [...builtFacets(entityType).list];
+
+/** The facet with exactly this key on this entity type, or undefined. */
+const facetConfigByKey = (entityType, key) => builtFacets().byKey.get(`${entityType}|${key}`);
+
+
 // Helper functions have been extracted to facetConfigUtils.js
 // Import them from there: getFacetConfig, findFacetConfigs, facetsByCategory
 
 export {
     facetConfigs,
+    facetConfigByKey,
     facetCategories,
     facetCategoriesIcons,
 }
