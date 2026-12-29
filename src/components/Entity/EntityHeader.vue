@@ -18,7 +18,19 @@
         {{ pullNoticeLabel(notice.link_type) }}:
         <router-link :to="filters.entityZoomLink(notice.id)">{{ notice.display_name || notice.id }}</router-link>
       </div>
+      <div v-if="aiReview">{{ AI_REVIEW_LABEL }}</div>
     </v-alert>
+
+    <!-- oxjob #2481: a review with a software agent among its authors, above the title like a
+         retraction (and in the same banner when it was retracted too). -->
+    <v-alert
+      v-else-if="aiReview"
+      color="var(--ox-warning-fg)"
+      variant="tonal"
+      density="compact"
+      icon="mdi-robot-outline"
+      class="mb-3"
+    >{{ AI_REVIEW_LABEL }}</v-alert>
 
     <!-- Page-level actions, one hierarchy everywhere (#1507): the primary action
          is a labeled "Add to collection" button; everything else (Export as CSV,
@@ -204,6 +216,7 @@ import { createSimpleFilter, filtersAsUrlStr } from '@/filterConfigs';
 import { api } from '@/api';
 import * as openalexId from '@/openalexId';
 import { authorTypeTag } from '@/authorType';
+import { AI_REVIEW_LABEL, isAiReview } from '@/aiReview';
 
 import LinkEntityRolesList from '@/components/LinkEntityRolesList.vue';
 import WorkLinkouts from '@/components/WorkLinkouts.vue';
@@ -321,6 +334,7 @@ function onBackClick() {
 }
 
 // The notices that pulled this work (oxjob #2264), labeled by their link type.
+const aiReview = computed(() => myEntityType.value === 'works' && isAiReview(props.entityData));
 const pullNotices = computed(() => props.entityData?.pull_notice_works || []);
 const PULL_NOTICE_LABELS = { retraction: 'Retraction notice', withdrawal: 'Withdrawal notice', removal: 'Removal notice' };
 function pullNoticeLabel(linkType) {

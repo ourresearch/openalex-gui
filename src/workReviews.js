@@ -3,6 +3,7 @@
 // target. No field on the work lists them, so the page reads /links and then the
 // review works by id. The page says "N reviews", never "reviewed", and shows no
 // rating, score or summary: a count is not a verdict (charter decoupled-journal § 2).
+import { hasAiAuthor } from "@/aiReview";
 import { bareId, idsOpenAlexFilter } from "@/utils/selectionExport";
 
 // One /links page (100 rows) and one ids.openalex lookup (100 ids, checked live
@@ -36,7 +37,7 @@ export function reviewWorksParams(ids) {
         filter: idsOpenAlexFilter(ids),
         "per-page": MAX_REVIEWS,
         include_xpac: "true",
-        select: "id,display_name,publication_date,publication_year,primary_location",
+        select: "id,display_name,publication_date,publication_year,primary_location,authorships",
     };
 }
 
@@ -51,6 +52,7 @@ export function reviewRows(ids, worksResponse) {
             title: w?.display_name || id,
             date: w?.publication_date,
             meta: [w?.primary_location?.source?.display_name, w?.publication_year].filter(Boolean).join(", "),
+            byAi: hasAiAuthor(w),
         };
     });
     return rows.sort((a, b) =>

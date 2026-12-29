@@ -61,12 +61,22 @@ describe('work reviews (#2540)', () => {
     const p = reviewWorksParams(ids);
     expect(p.filter).toBe('ids.openalex:W7167927612|W7167934821|W7167930190|W7167899164');
     expect(p.include_xpac).toBe('true');
+    expect(p.select.split(',')).toContain('authorships');
   });
 
   it('lists the eLife assessment, then reviewers 1-3, with venue and year', () => {
     const rows = reviewRows(reviewWorkIds(ELIFE_LINKS), ELIFE_WORKS);
     expect(rows.map((r) => r.id)).toEqual(['W7167930190', 'W7167899164', 'W7167927612', 'W7167934821']);
     expect(rows[0].meta).toBe('eLife, 2026');
+  });
+
+  it('marks the reviews a software agent wrote (#2481), and only those', () => {
+    const [ai, person] = ['W7167930190', 'W7167899164'];
+    const works = ELIFE_WORKS.results.map((w) => ({
+      ...w, authorships: [{ author: { id: 'https://openalex.org/A1', type: w.id.endsWith(ai) ? 'software-agent' : null } }],
+    }));
+    const rows = reviewRows([ai, person, 'W1'], { results: works });
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.byAi]))).toEqual({ [ai]: true, [person]: false, W1: false });
   });
 
   it('keeps a review the lookup did not return, by id', () => {

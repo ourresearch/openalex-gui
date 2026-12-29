@@ -10,6 +10,8 @@
       <li v-for="row in shownRows" :key="row.id">
         <router-link :to="filters.entityZoomLink(row.id)">{{ row.title }}</router-link>
         <span v-if="row.meta" class="text-medium-emphasis"> ({{ row.meta }})</span>
+        <!-- oxjob #2481: a review with a software agent among its authors says so. -->
+        <span v-if="row.byAi" class="ai-review-tag">{{ AI_REVIEW_LABEL }}</span>
       </li>
     </ul>
     <!-- Same inline toggle as the authors row (EntityDatumRow). -->
@@ -30,6 +32,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { api } from '@/api';
 import filters from '@/filters';
+import { AI_REVIEW_LABEL } from '@/aiReview';
 import { REVIEWS_SHOWN, linksParams, reviewRows, reviewWorkIds, reviewWorksParams, reviewsHeading } from '@/workReviews';
 
 defineOptions({ name: 'WorkReviews' });
@@ -62,6 +65,17 @@ onMounted(async () => {
 }
 .work-reviews-list li {
   padding: 1px 0;
+}
+.ai-review-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 0.45em;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ox-warning-fg);
 }
 .work-reviews-toggle {
   background: none;
