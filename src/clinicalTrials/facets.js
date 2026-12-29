@@ -94,6 +94,36 @@ export const FACET_OVERRIDES = {
     scientific_title: { extractFn: (t) => t.scientific_title },
     alternate_titles: { displayName: 'other title', extractFn: (t) => list(t.alternate_titles) },
 
+    // Our classifiers' fields, as on works (oxjob #4249). The API opens them with its `classifiers` step.
+    'primary_topic.id': {
+        displayName: 'topic', category: 'aboutness', entityToSelect: 'topics', isManyOptions: true,
+        icon: 'mdi-tag-outline', popular: ['filter', 'group_by'],
+    },
+    'primary_topic.subfield.id': {
+        displayName: 'subfield', category: 'aboutness', entityToSelect: 'subfields', isManyOptions: true, icon: 'mdi-tag-outline',
+    },
+    'primary_topic.field.id': {
+        displayName: 'field', category: 'aboutness', entityToSelect: 'fields', isManyOptions: true, icon: 'mdi-tag-outline',
+    },
+    'primary_topic.domain.id': {
+        displayName: 'domain', category: 'aboutness', entityToSelect: 'domains', isManyOptions: true, icon: 'mdi-tag-outline',
+    },
+    'topics[].id': {
+        displayName: 'topics', category: 'aboutness', entityToSelect: 'topics', isManyOptions: true, icon: 'mdi-tag-outline',
+        extractFn: (t) => list(t.topics),
+    },
+    'topics[].subfield.id': { skip: true },   // "any topic subfield" and its two siblings: API only, as on works
+    'topics[].field.id': { skip: true },
+    'topics[].domain.id': { skip: true },
+    'keywords[].id': {
+        displayName: 'keyword', category: 'aboutness', entityToSelect: 'keywords', isManyOptions: true, icon: 'mdi-tag-outline',
+        popular: ['filter', 'group_by'], extractFn: (t) => list(t.keywords),
+    },
+    'sustainable_development_goals[].id': {
+        displayName: 'SDG', category: 'aboutness', entityToSelect: 'sdgs', icon: 'mdi-sprout-outline',
+        extractFn: (t) => list(t.sustainable_development_goals),
+    },
+
     // design
     'study_designs[].id': {
         displayName: 'study design', category: 'design', entityToSelect: 'study-designs',
@@ -468,7 +498,7 @@ function buildTrialFacets() {
     for (const field of CONTRACT_FIELDS) {
         const override = FACET_OVERRIDES[field.path];
         if (override?.skip) continue;
-        // Classifier fields arrive later (topics, keywords, SDGs): no facet until they fill.
+        // Fields no step has filled yet (the registry record's full text): no facet until they fill.
         if (field.fills === 'later') continue;
         if (field.path === 'ids.<registry>') {
             for (const [reg, label] of Object.entries(REGISTRY_LABELS)) {

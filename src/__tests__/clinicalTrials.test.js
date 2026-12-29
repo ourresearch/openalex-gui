@@ -184,6 +184,30 @@ describe("trial facets come from the schema contract", () => {
         for (const c of facetConfigs(T)) if (c.extractFn) expect(() => c.extractFn({}), c.key).not.toThrow();
     });
 
+    it("topics, keywords and SDGs read as on works; the full text, which nothing fills yet, has no facet", () => {
+        const topic = (n) => ({ id: `https://openalex.org/T${n}`, display_name: `Topic ${n}`, score: 0.9,
+            subfield: { id: "https://openalex.org/subfields/2704", display_name: "Biochemistry (medical)" },
+            field: { id: "https://openalex.org/fields/27", display_name: "Medicine" },
+            domain: { id: "https://openalex.org/domains/4", display_name: "Health Sciences" } });
+        const scored = { primary_topic: topic(1), topics: [topic(1), topic(2)],
+            keywords: [{ id: "https://openalex.org/keywords/lutein", display_name: "lutein", score: 0.9 }],
+            sustainable_development_goals: [{ id: "https://metadata.un.org/sdg/3", display_name: "Good health and well-being", score: 0.8 }] };
+        const names = (key, t) => { const v = getFacetConfig(T, key).extractFn(t); return (Array.isArray(v) ? v : [v]).map((x) => x.display_name); };
+        expect(names("primary_topic.id", scored)).toEqual(["Topic 1"]);
+        expect(names("primary_topic.subfield.id", scored)).toEqual(["Biochemistry (medical)"]);
+        expect(names("primary_topic.field.id", scored)).toEqual(["Medicine"]);
+        expect(names("primary_topic.domain.id", scored)).toEqual(["Health Sciences"]);
+        expect(names("topics.id", scored)).toEqual(["Topic 1", "Topic 2"]);
+        expect(names("keywords.id", scored)).toEqual(["lutein"]);
+        expect(names("sustainable_development_goals.id", scored)).toEqual(["Good health and well-being"]);
+        // a trial too short to classify: null and empty lists, so no rows
+        const none = { primary_topic: null, topics: [], keywords: [], sustainable_development_goals: [] };
+        for (const key of ["primary_topic.id", "primary_topic.field.id", "topics.id", "keywords.id", "sustainable_development_goals.id"]) {
+            expect(getFacetConfig(T, key).extractFn(none), key).toEqual([]);
+        }
+        expect(facetConfigs(T).filter((c) => c.key.startsWith("has_content"))).toEqual([]);
+    });
+
     it("the lead is marked only when the registry names one among several sponsors (v2.1)", () => {
         const s = (is_lead, name) => ({ institution: { id: null, display_name: name }, raw_institution_name: name, is_lead });
         expect(sponsorItems({ sponsors: [s(null, "A"), s(null, "B")] })).toEqual([
