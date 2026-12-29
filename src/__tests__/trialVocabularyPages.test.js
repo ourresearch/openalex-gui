@@ -89,3 +89,8 @@ it("only these two lists link their count to trials", () => {
     expect(filters.entityTrialsLink("https://openalex.org/T10017")).toBeUndefined();
     expect(filters.entityTrialsLink("https://openalex.org/link-types/citation")).toBeUndefined();
 });
+
+it("a record that counts works says nothing about trials", () => {
+    const role = { display_name: "Software", works_count: 1383972, cited_by_count: 19297254, clinical_trials_count: 0 };
+    expect(recordDescription("contributor-roles", role)).toBe("Contributor role with 1,383,972 works and 19,297,254 citations");
+});

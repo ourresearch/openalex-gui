@@ -210,7 +210,8 @@ function institutionPlace(i) {
 function countsText(r) {
   const parts = [];
   if (typeof r.works_count === 'number') parts.push(plural(r.works_count, 'work'));
-  if (typeof r.clinical_trials_count === 'number') parts.push(plural(r.clinical_trials_count, 'clinical trial'));
+  // Trial statuses and intervention types count trials instead of works (oxjob #3374).
+  else if (typeof r.clinical_trials_count === 'number') parts.push(plural(r.clinical_trials_count, 'clinical trial'));
   if (r.cited_by_count) parts.push(plural(r.cited_by_count, 'citation'));
   return parts.join(', ');
 }
