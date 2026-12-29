@@ -1211,3 +1211,50 @@ describe('a claimed owner\'s seat beside co-authors who share "Md" or the family
       .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1, 2] });
   });
 });
+
+describe('a compound family name printed with a hyphen (oxjob #4176)', () => {
+  // `nameTokens` deletes hyphens: "E. Martínez-Laorden" read as the one
+  // family name "martinezlaorden", and the overlap tier picked a co-author
+  // who shares one word. Bylines from the live records (29 Dec 2026).
+  it('W3121001629: picks "E. Martínez-Laorden", not co-author "María-Luisa Laorden"', () => {
+    const work = mkWork('Javier Navarro-Zaragoza', 'E. Martínez-Laorden', 'F. Javier Teruel-Fernández',
+      'Victoria Gómez-Murcia', 'Alberto Cánovas', 'María-Victoria Milanés', 'María-Luisa Laorden',
+      'Pilar Almela');
+    expect(findMatchedAuthorshipCascadeDetail(work, 'Elena Martínez Laorden'))
+      .toEqual({ idx: 1, tier: 2, candidateIdxs: [1], via: 'hyphens' });
+  });
+
+  it('reads the other dashes bylines print (W2885184087 prints U+2010)', () => {
+    const work = mkWork('J. A. Muina-Dono', 'A. Lamas‐Rodríguez', 'Ángel Fernández Rodríguez',
+      'D. Chas-alvarez');
+    expect(findMatchedAuthorshipCascade(work, 'Adolfo Lamas Rodríguez')).toBe(1);
+    // W2302136374: co-author "D. Lopez" shares only a word.
+    const lopez = mkWork('R. Marin-Lopez', 'F. Pereniguez-Garcia', 'G. Lopez-Millan', 'D. Lopez', 'A. DeKok');
+    expect(findMatchedAuthorshipCascade(lopez, 'Gabriel López Millán')).toBe(2);
+  });
+
+  it('works both ways: a hyphenated given name, or a hyphen in the profile name only', () => {
+    const work = mkWork('Gregorio Sánchez-Marín', 'María-José Portillo-Navarro', 'José G. Clavel');
+    expect(findMatchedAuthorshipCascade(work, 'María José Portillo Navarro')).toBe(1);
+    const renart = mkWork('Salvador Marín Hernández', 'Marcos Antón Renart', 'Marcos Ávalos Bracho');
+    expect(findMatchedAuthorshipCascadeDetail(renart, 'Marcos Antón-Renart'))
+      .toEqual({ idx: 1, tier: 2, candidateIdxs: [1], via: 'hyphens' });
+  });
+
+  it('is uniqueness-gated: two seats that fit refuse', () => {
+    const work = mkWork('E. Martínez-Laorden', 'E. García-Laorden');
+    expect(findMatchedAuthorshipCascadeDetail(work, 'Elena Martínez Laorden'))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1], via: 'hyphens' });
+  });
+
+  it('changes nothing when tiers 1-3 decide, or when no name has a hyphen', () => {
+    // Tier 1 still wins over a hyphenated seat.
+    const t1 = mkWork('E. Martínez-Laorden', 'Elena Laorden');
+    expect(findMatchedAuthorshipCascadeDetail(t1, 'Elena Martínez Laorden'))
+      .toEqual({ idx: 1, tier: 1, candidateIdxs: [1] });
+    // No hyphen anywhere: the overlap decides as before.
+    const plain = mkWork('María Luisa Laorden', 'Pilar Almela');
+    expect(findMatchedAuthorshipCascadeDetail(plain, 'Elena Martínez Laorden'))
+      .toEqual({ idx: 0, tier: 4, candidateIdxs: [0] });
+  });
+});

@@ -550,6 +550,11 @@ function carriesFamilyName(seatName, profileName) {
 //        family name tried first or last. This is what lets "A. S.
 //        Ivanova" find "Иванова Анна Сергеевна". Two Latin names are never
 //        compared this way (the key would merge Liu and Lu).
+//   2-3, via 'hyphens'. The strict and initials rules again, with a hyphen
+//        read as a word break on both sides (oxjob #4176): "E. Martínez-
+//        Laorden" meets "Elena Martínez Laorden". Before the overlap, so a
+//        co-author who shares one word of a compound family name ("María-
+//        Luisa Laorden") can't win.
 //   4.   The #882 any-token overlap on the names as written. It comes after
 //        the spelling tiers so that a shared given name in one script can't
 //        win over a full match in another.
@@ -582,6 +587,17 @@ export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
   const cross = crossScriptKeys(names);
   const qKeys = cross.keysFor(queryName);
   const aside = setAsideSeats(auths, nameTokens(queryName));
+  // The 'hyphens' tiers try a pair only when the name or the seat has a
+  // hyphen: without one on either side they are tiers 2-3, which found
+  // nothing. The seats are split only if those tiers are reached.
+  const qSplit = hyphenVariants(queryName);
+  let candSplit = null;
+  const hyphenPair = (i, rule, firstOnly) => {
+    candSplit = candSplit || names.map(hyphenVariants);
+    if (!qSplit && !candSplit[i]) return false;
+    const cs = candSplit[i] || candVariants[i];
+    return pairs(qSplit || qVariants, firstOnly ? cs.slice(0, 1) : cs, rule);
+  };
 
   const r = runGatedTiers(names.length, [
     // Tier 2 — strict rule over every (query, candidate) ordering pair.
@@ -592,6 +608,14 @@ export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
     { tier: 3, pred: i => candVariants[i].length > 0 &&
       pairs(qVariants, [candVariants[i][0]], tokensInitialsMatch) },
     ...spellingTiers(qKeys, cross),
+    // Tiers 2-3 via 'hyphens' (oxjob #4176): `nameTokens` deletes a hyphen,
+    // so "E. Martínez-Laorden" reads as one family name "martinezlaorden"
+    // and fails every rule above; the overlap then picked the co-author
+    // "María-Luisa Laorden", who shares the word "laorden".
+    { tier: 2, via: 'hyphens', pred: i => !aside.has(i) &&
+      hyphenPair(i, tokensStrictMatch) },
+    { tier: 3, via: 'hyphens', pred: i =>
+      hyphenPair(i, tokensInitialsMatch, true) },
     // Tier 4 — any full-token overlap (both sides order-free).
     { tier: 4, pred: i => candVariants[i].length > 0 &&
       tokensOverlapMatch(qVariants[0], candVariants[i][0]) },
@@ -678,6 +702,19 @@ function exactAlternativeSeats(alternatives, queryName, candVariants) {
     if (candVariants[i].some(c => forms.has(c.join(' ')))) hits.push(i);
   }
   return hits;
+}
+
+// The token readings of a name with every hyphen (and the other dashes
+// bylines print: U+2010-2014, minus, full-width) read as a word break:
+// "Martínez-Laorden, E." -> ["e", "martinez", "laorden"]. null when the name
+// has none.
+const HYPHEN_CHARS = '\\-\u2010-\u2014\u2212\uff0d';
+const HAS_HYPHEN_RE = new RegExp(`[${HYPHEN_CHARS}]`);
+const HYPHENS_RE = new RegExp(`[${HYPHEN_CHARS}]`, 'g');
+function hyphenVariants(name) {
+  if (!HAS_HYPHEN_RE.test(name || '')) return null;
+  const v = nameTokenVariants(name.replace(HYPHENS_RE, ' '));
+  return v.length ? v : null;
 }
 
 function noMatch() {
