@@ -10,7 +10,7 @@ export const AI_REVIEW_LABEL = "AI review, read with caution";
 const REVIEW_TYPES = ["peer-review", "book-review"];
 
 // Each one's own record or files state that an AI read, coded or verified the papers it reviews (read
-// one by one, oxjob #4263). An audit run by plain scripts is not here. Adding an audit's review links
+// one by one, oxjobs #4263 and #2481). An audit run by plain scripts is not here. Adding an audit's review links
 // (openalex.works.feed_review_pairs) means adding its id here in the same change.
 export const SIGNED_AI_REVIEWS = new Set([
     "W7253954050", // DESeq2 audit index: 169 cohorts
@@ -33,6 +33,35 @@ export const SIGNED_AI_REVIEWS = new Set([
     "W7250724199", // Hexagon follow-up
     "W7254219174", // blinded replications
     "W7254297594", // coffee audit
+    // found by the daily reading of every AI review (openalex.works.review_screen), each statement read by hand: an AI
+    // did the reading, checking or analysis. A review that an AI only assisted is not here.
+    "W7253834512", // PREreview: Delay-Aware Credit Assignment for Policy Gradient Methods
+    "W7254006996", // PREreview: When Protection Hurts: A Cytokine Storm Theory of Supply
+    "W7254845837", // PREreview: Reinforcement Learning for Inventory Control under
+    "W7254538257", // PREreview: Decision-Focused Corrections to Statistical
+    "W7253843761", // PREreview: Initial Inventory Decisions Without Demand History: An
+    "W7252842884", // PREreview: Coupling-Aware Sales and Operations Planning with Forced
+    "W7253823640", // PREreview: Differentiable Agent-Based Modeling for Multi-Echelon
+    "W7254499879", // PREreview: Are Gradient Boosting Models Suitable for Intermittent
+    "W7253837022", // PREreview: LLM-based Multi-Agent Coordination for Supply Chain
+    "W7254257365", // PREreview: Safety stock calculation with heteroscedastic,
+    "W7253904738", // PREreview: Optimal Production Scheduling for Multi-Product Mineral
+    "W7240071258", // tropical cyclones, sample-size bias
+    "W7240098678", // impulse-response causality test
+    "W7240532024", // random 3-SAT upper bounds, audit
+    "W7250723560", // 1983 IRAS source
+    "W6912101316", // Collatz conjecture, GPT-4 Turbo
+    "W6912123168", // Birch and Swinnerton-Dyer, GPT-4 Turbo
+    "W6968715978", // twin prime conjecture, GPT-4 Turbo
+    "W6893379389", // ZettaLith, o3 Pro
+    "W7155176568", // Battle of Transformers
+    "W7223773936", // referee report, Memory Poisoning
+    "W7250734779", // dinosaur genera forecast
+    "W7225059392", // omega decomposition
+    "W7250713035", // EFMH
+    "W7223473193", // AI autoformalisation probes
+    "W7254669014", // anti-DAGLA autoimmunity
+    "W7237011565", // reproducibility certificate (human + AI): Kaicher
 ]);
 
 function isSignedAiReview(work) {
