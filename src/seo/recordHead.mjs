@@ -32,6 +32,7 @@ const SINGULAR = {
   'oa-statuses': 'open access status', indexes: 'index', 'source-lists': 'source list',
   'study-designs': 'study design', 'link-types': 'link type',
   'contributor-roles': 'contributor role', 'author-types': 'author type', locations: 'location',
+  'trial-statuses': 'trial status', 'intervention-types': 'intervention type',
 };
 
 const INSTITUTION_TYPES = {
@@ -209,6 +210,7 @@ function institutionPlace(i) {
 function countsText(r) {
   const parts = [];
   if (typeof r.works_count === 'number') parts.push(plural(r.works_count, 'work'));
+  if (typeof r.clinical_trials_count === 'number') parts.push(plural(r.clinical_trials_count, 'clinical trial'));
   if (r.cited_by_count) parts.push(plural(r.cited_by_count, 'citation'));
   return parts.join(', ');
 }

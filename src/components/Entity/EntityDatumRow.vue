@@ -364,7 +364,7 @@ const valueString = computed(() => {
 
 const valueWorksCount = computed(() => {
   if (isInstitutionCount.value) return institutionCount.value?.count ?? null;  // null until the search answers
-  if (['works_count', 'funded_outputs_count', 'awards_count',
+  if (['works_count', 'funded_outputs_count', 'awards_count', 'clinical_trials_count',
     'works_count_with_children', 'works_count_with_children_and_predecessors'].includes(props.filterKey)) {
     return rawValue.value ?? null;  // Return the value (including 0), or null if undefined
   }
@@ -374,6 +374,9 @@ const valueWorksCount = computed(() => {
 const valueWorksCountLink = computed(() => {
   if (props.filterKey === 'awards_count') {
     return filters.funderAwardsLink(props.data?.id);
+  }
+  if (props.filterKey === 'clinical_trials_count') {
+    return filters.entityTrialsLink(props.data?.id);
   }
   // Each institution count opens the default search it counts (#1823, oxjob #3453).
   if (isInstitutionCount.value) {

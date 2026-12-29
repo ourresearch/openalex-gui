@@ -98,6 +98,11 @@ const entityNames = getEntityConfigs()
     // Exclude entities without SERP pages (like locations). An entity behind a feature
     // flag (clinical trials, oxjob #3263) is routed; the guard below 404s it while the
     // flag is off.
+    .filter(c => c.hasSerp !== false && !c.recordPageOnly)
+    .map(c => c.name)
+    .join("|")
+// Record pages: all of those, plus the types with a page per id and no search page.
+const recordEntityNames = getEntityConfigs()
     .filter(c => c.hasSerp !== false)
     .map(c => c.name)
     .join("|")
@@ -204,7 +209,7 @@ export const routes = [
         redirect: (to) => ({ path: '/settings/funder-view', query: { ...to.query, funder: String(to.params.funderId).toUpperCase() } }),
     },
     {
-        path: `/:entityType(${entityNames})/:entityId`,
+        path: `/:entityType(${recordEntityNames})/:entityId`,
         name: 'EntityPage',
         component: EntityPage,
         // Namespaced ids are normalized in the global guard below (#1689: see entityRouteFixup).

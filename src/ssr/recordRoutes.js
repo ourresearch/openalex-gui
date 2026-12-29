@@ -66,6 +66,9 @@ export const RECORD_TYPES = {
     // No works filter on a role alone (oxjob #2075): the page has no works list.
     'contributor-roles': { idRe: SLUG, filterKey: null },
     'author-types': { idRe: SLUG, filterKey: 'authorships.author.type' },
+    // These count clinical trials, not works (oxjob #3374): no works list.
+    'trial-statuses': { idRe: SLUG, filterKey: null },
+    'intervention-types': { idRe: SLUG, filterKey: null },
 };
 for (const [type, prefix] of Object.entries(NATIVE_PREFIX)) {
     RECORD_TYPES[type].idRe = new RegExp(`^${prefix}\\d{1,15}$`, 'i');

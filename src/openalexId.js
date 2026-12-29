@@ -91,9 +91,9 @@ const RENAMED_ENTITY_TYPES = {
  */
 const NATIVE_ENTITY_TYPES = Object.values(NATIVE_PREFIX_TO_ENTITY);
 
-// Id namespaces that shorten like an entity's (filter values, group_by keys) but have
-// no pages or filters of their own yet: clinical trials' vocabularies (oxjob #3263).
-// shortcut: move each into ALL_ENTITY_TYPES once it gets an entity config.
+// Clinical trials' two vocabularies (oxjobs #3263, #3374): their ids parse and have record
+// pages, but the API's query engine doesn't take them as an entity, so they stay out of
+// ALL_ENTITY_TYPES, which the query builder offers.
 const VOCABULARY_ID_TYPES = ['trial-statuses', 'intervention-types'];
 
 /**

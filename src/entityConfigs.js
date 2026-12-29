@@ -995,6 +995,50 @@ const entityConfigs = reactive({
             "description",
         ],
     },
+    // oxjob #3374: the two lists a clinical trial's status and intervention types come from
+    // (ClinicalTrials.gov's own: 8 and 11 values). They have record pages, because the API and
+    // the help pages give https://openalex.org/trial-statuses/recruiting as an id, but no search
+    // page: the API's query engine doesn't take them as an entity (`recordPageOnly`). They count
+    // trials, not works, and `trialsFilterKey` is the trials filter that lists those trials.
+    "trial-statuses": {
+        icon: "mdi-progress-check",
+        name: "trial-statuses",
+        entityType: "trial-statuses",
+        nameSingular: "trial status",
+        // authored identity: the /meta catalog doesn't carry these two lists
+        displayName: "trial statuses",
+        displayNameSingular: "trial status",
+        category: "topics",
+        descr: "Where a clinical trial stands: recruiting, completed, terminated and more",
+        recordPageOnly: true,
+        filterKey: null,
+        trialsFilterKey: "status.id",
+        hasAutocomplete: false,
+        isNative: false,
+        rowsToShowOnEntityPage: [
+            "description",
+        ],
+        metricsToShowOnEntityPage: ["clinical_trials_count"],
+    },
+    "intervention-types": {
+        icon: "mdi-pill",
+        name: "intervention-types",
+        entityType: "intervention-types",
+        nameSingular: "intervention type",
+        displayName: "intervention types",
+        displayNameSingular: "intervention type",
+        category: "topics",
+        descr: "What a clinical trial tests: a drug, a device, a procedure and more",
+        recordPageOnly: true,
+        filterKey: null,
+        trialsFilterKey: "interventions.type.id",
+        hasAutocomplete: false,
+        isNative: false,
+        rowsToShowOnEntityPage: [
+            "description",
+        ],
+        metricsToShowOnEntityPage: ["clinical_trials_count"],
+    },
     "locations": {
         icon: "mdi-file-document-outline",
         name: "locations",
@@ -1111,6 +1155,7 @@ const metricsPriorityOrder = [
     "summary_stats.i10_index",
     "summary_stats.2yr_mean_citedness",
     "awards_count",
+    "clinical_trials_count",
     "fwci",
     "cites",
     "cited_by",
@@ -1152,7 +1197,7 @@ const isEntityTypeVisible = function (configOrName) {
 
 const getEntitiesForBrowser = function () {
     return getEntityConfigs().filter(c =>
-        c.name !== 'concepts' && isEntityTypeVisible(c)
+        c.name !== 'concepts' && !c.recordPageOnly && isEntityTypeVisible(c)
     );
 }
 

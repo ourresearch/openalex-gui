@@ -210,6 +210,8 @@ const facetCategories = {
         "citation",
         "other",
     ],
+    "trial-statuses": ["other"],
+    "intervention-types": ["other"],
     keywords: [
         "citation",
         "other",
@@ -5164,10 +5166,23 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
         },
     ]
 
+    // oxjob #3374: trial statuses and intervention types have a page per id and no search page:
+    // what they mean, and how many trials have them. Rows only, nothing to filter by.
+    const recordPageOnlyFacets = getEntityConfigs().filter(c => c.recordPageOnly).flatMap(({name, icon}) => [
+        { key: "display_name", displayName: "name", isIdentityColumn: true, type: "search", icon, extractFn: (e) => e.display_name },
+        { key: "description", displayName: "description", type: "search", icon, extractFn: (e) => e.description },
+        {
+            key: "clinical_trials_count", displayName: "clinical trials count", type: "range",
+            icon: "mdi-clipboard-pulse-outline", isDisplayedAsCount: true, extractFn: (e) => e.clinical_trials_count,
+        },
+    ].map(f => ({ ...f, entityToFilter: name, category: "other", actions: [] })))
+    const countsWorks = (c) => !c.recordPageOnly
+
     // #573 strict GUI==OQL parity: the former noFilterEntities withholding
     // (counts sort/column-only on the vocab entities) is gone — works_count and
     // cited_by_count are filterable on every entity that carries them.
     const worksCountFilters = getEntityConfigs()
+        .filter(countsWorks)
         .map(c => c.name)
         // #294: exclude 'locations' too — /locations has no works_count/cited_by_count
         // field, so the injected filter+sort chips 400.
@@ -5188,6 +5203,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
         })
 
     const citedByCountFilters = getEntityConfigs()
+        .filter(countsWorks)
         .map(c => c.name)
         // #294: exclude 'locations' too — /locations has no works_count/cited_by_count
         // field, so the injected filter+sort chips 400. oxjob #2065: /link-types (formerly
@@ -5268,6 +5284,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
         ...citedByCountFilters,
         ...institutionFamilyCountFilters,
         ...collectionFilters,
+        ...recordPageOnlyFacets,
     ]
 
     const manipulated = allConfigs

@@ -75,6 +75,17 @@ const filters = {
       query: { filter: filter.asStr },
     };
   },
+  // The link behind a trial status's or intervention type's count (oxjob #3374): the
+  // clinical trials it counts.
+  entityTrialsLink(id) {
+    const filterKey = entityConfigs[openalexId.getEntityType(id)]?.trialsFilterKey;
+    if (!filterKey) { return; }
+    return {
+      name: "Serp",
+      params: { entityType: "clinical-trials" },
+      query: { filter: createSimpleFilter("clinical-trials", filterKey, openalexId.getShortId(id)).asStr },
+    };
+  },
   // Route object (for `<router-link :to>`) to an entity's canonical full page.
   // The zoom drawer no longer rides on the URL, so this is always the full-page
   // route — non-works links (roles, filter values, entity-data rows) navigate
