@@ -236,7 +236,7 @@ const facetCategoriesIcons = {
 }
 
 
-const buildFacetConfigs = function (entityType, hiddenTypes) {
+const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
     const ret = [
         // ============================================================
         // WORKS
@@ -5263,7 +5263,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes) {
         // Only for the entity they filter (or a lookup across all entities).
         ...(!entityType || entityType === 'clinical-trials' ? clinicalTrialFacetConfigs() : []),
         // Works-side trial filters wait for Launch B (the works API serves them then).
-        ...((!entityType || entityType === 'works') && worksTrialFieldsVisible() ? worksClinicalTrialFacetConfigs() : []),
+        ...((!entityType || entityType === 'works') && worksTrialFields ? worksClinicalTrialFacetConfigs() : []),
         ...worksCountFilters,
         ...citedByCountFilters,
         ...institutionFamilyCountFilters,
@@ -5303,10 +5303,11 @@ const buildFacetConfigs = function (entityType, hiddenTypes) {
 
 // Pages look facets up by key all the time (each row and each link of a record page), so the
 // list is built once, not per lookup: rebuilding it was most of the server's work on a page
-// (oxjob #1686). It depends only on the entity type, on which types a feature flag hides (that
-// differs between people) and on the live /meta labels. Reading the flags and the revision on
-// every call also keeps a computed that calls this up to date.
-let builtLists = new Map();   // "hidden types|entity type" -> { list, byKey }
+// (oxjob #1686). It depends only on the entity type, on what a feature flag hides (entity types,
+// and the works-side trial filters until Launch B, oxjob #3263; that differs between people) and
+// on the live /meta labels. Reading the flags and the revision on every call also keeps a
+// computed that calls this up to date.
+let builtLists = new Map();   // "hidden types|works trial fields|entity type" -> { list, byKey }
 let builtRevision = null;
 
 function builtFacets(entityType) {
@@ -5315,10 +5316,11 @@ function builtFacets(entityType) {
         builtLists = new Map();
         builtRevision = catalogRevision.value;
     }
-    const cacheKey = `${[...hiddenTypes].join()}|${entityType || ""}`;
+    const worksTrialFields = worksTrialFieldsVisible();
+    const cacheKey = `${[...hiddenTypes].join()}|${worksTrialFields}|${entityType || ""}`;
     let built = builtLists.get(cacheKey);
     if (!built) {
-        const list = buildFacetConfigs(entityType, hiddenTypes);
+        const list = buildFacetConfigs(entityType, hiddenTypes, worksTrialFields);
         const byKey = new Map();
         for (const config of list) {
             const id = `${config.entityToFilter}|${config.key}`;
