@@ -62,6 +62,8 @@ export const SIGNED_AI_REVIEWS = new Set([
     "W7223473193", // AI autoformalisation probes
     "W7254669014", // anti-DAGLA autoimmunity
     "W7237011565", // reproducibility certificate (human + AI): Kaicher
+    "W7252839222", // an author's audit of eight of their own works
+    "W7251443070", // self-audit of AI-assisted mathematical releases
 ]);
 
 function isSignedAiReview(work) {

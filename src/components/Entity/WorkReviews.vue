@@ -11,7 +11,8 @@
         <router-link :to="filters.entityZoomLink(row.id)">{{ row.title }}</router-link>
         <span v-if="row.meta" class="text-medium-emphasis"> ({{ row.meta }})</span>
         <!-- oxjob #2481: a review with a software agent among its authors says so. -->
-        <span v-if="row.byAi" class="ai-review-tag">{{ AI_REVIEW_LABEL }}</span>
+        <span v-if="row.byAi" class="review-tag ai-review-tag">{{ AI_REVIEW_LABEL }}</span>
+        <span v-if="row.fromAuthors" class="review-tag">{{ FROM_AUTHORS_LABEL }}</span>
       </li>
     </ul>
     <!-- Same inline toggle as the authors row (EntityDatumRow). -->
@@ -33,7 +34,7 @@ import { computed, onMounted, ref } from 'vue';
 import { api } from '@/api';
 import filters from '@/filters';
 import { AI_REVIEW_LABEL } from '@/aiReview';
-import { REVIEWS_SHOWN, linksParams, reviewRows, reviewWorkIds, reviewWorksParams, reviewsHeading } from '@/workReviews';
+import { FROM_AUTHORS_LABEL, REVIEWS_SHOWN, linksParams, reviewRows, reviewWorkIds, reviewWorksParams, reviewsHeading } from '@/workReviews';
 
 defineOptions({ name: 'WorkReviews' });
 
@@ -49,7 +50,7 @@ const shownRows = computed(() => (showAll.value ? rows.value : rows.value.slice(
 onMounted(async () => {
   try {
     const ids = reviewWorkIds(await api.get('/links', linksParams(props.work.id)));
-    if (ids.length) rows.value = reviewRows(ids, await api.get('/works', reviewWorksParams(ids)));
+    if (ids.length) rows.value = reviewRows(ids, await api.get('/works', reviewWorksParams(ids)), props.work);
   } catch (e) {
     // The list is extra: a failed lookup leaves the rest of the page as it is.
     console.warn('[work reviews] lookup failed', e?.message || e);
@@ -66,7 +67,7 @@ onMounted(async () => {
 .work-reviews-list li {
   padding: 1px 0;
 }
-.ai-review-tag {
+.review-tag {
   display: inline-block;
   margin-left: 6px;
   padding: 0 0.45em;
@@ -75,6 +76,8 @@ onMounted(async () => {
   font-size: 0.8em;
   font-weight: 500;
   line-height: 1.5;
+}
+.ai-review-tag {
   color: var(--ox-warning-fg);
 }
 .work-reviews-toggle {

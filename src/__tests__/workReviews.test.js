@@ -5,7 +5,7 @@ import { createSSRApp, h } from 'vue';
 import { renderToString } from '@vue/server-renderer';
 import { getEntityConfig } from '@/entityConfigs';
 import {
-  hasReviews, linksParams, reviewRows, reviewWorkIds, reviewWorksParams, reviewsHeading,
+  hasReviews, isFromAuthors, linksParams, reviewRows, reviewWorkIds, reviewWorksParams, reviewsHeading,
 } from '@/workReviews';
 
 vi.mock('@/components/Entity/EntityDatumRow.vue', async () => {
@@ -77,6 +77,23 @@ describe('work reviews (#2540)', () => {
     }));
     const rows = reviewRows([ai, person, 'W1'], { results: works });
     expect(Object.fromEntries(rows.map((r) => [r.id, r.byAi]))).toEqual({ [ai]: true, [person]: false, W1: false });
+  });
+
+  it('says "From the authors" when everyone on the review is an author of the paper (#2481), and only then', () => {
+    const by = (...ids) => ids.map((id) => ({ author: { id, type: id === 'AI' ? 'software-agent' : null } }));
+    const paper = { authorships: by('A1', 'A2') };
+    const review = (authorships, doi = 'https://doi.org/10.5281/zenodo.1') => ({ id: 'W1', doi, authorships });
+    expect(isFromAuthors(review(by('A1')), paper)).toBe(true);
+    expect(isFromAuthors(review(by('A2', 'AI')), paper)).toBe(true);
+    expect(isFromAuthors(review(by('A1', 'A3')), paper)).toBe(false); // an outside reviewer too
+    expect(isFromAuthors(review(by('A1', null)), paper)).toBe(false); // a name with no author id
+    expect(isFromAuthors(review(by('AI')), { authorships: by('A1', 'AI') })).toBe(false); // software alone isn't the authors
+    expect(isFromAuthors(review([]), paper)).toBe(false);
+    expect(isFromAuthors(undefined, paper)).toBe(false);
+    // a referee's report that prints the paper's authors
+    expect(isFromAuthors(review(by('A1'), 'https://doi.org/10.5256/f1000research.17976.r39273'), paper)).toBe(false);
+    expect(reviewWorksParams(['W1']).select.split(',')).toContain('doi');
+    expect(reviewRows(['W1'], { results: [review(by('A1'))] }, paper)[0].fromAuthors).toBe(true);
   });
 
   it('keeps a review the lookup did not return, by id', () => {
