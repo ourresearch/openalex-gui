@@ -1,17 +1,20 @@
 // AI reviews (oxjob #2481): a review written by an AI shows on the paper it reviews, and says so
 // wherever a reader meets it. A review is AI-written when one of its authors is stated to be a
-// software agent (#2437), or when its own record says an AI did the checking and people signed it
-// (SIGNED_AI_REVIEWS: nothing in the work's data says so, so these are listed here).
+// software agent (#2437), or when its own record says an AI did the checking and people signed it.
+// Nothing in the work's data says so in that second case, so those are listed by id: the ones read by
+// hand below (SIGNED_AI_REVIEWS), the rest in aiReviewIds.json, which a job writes after each reading of
+// the new AI reviews. A new one shows on the paper it reviews only once its label is live.
 import { SOFTWARE_AGENT, authorTypeSlug } from "@/authorType";
 import { bareId } from "@/utils/selectionExport";
+import readByModel from "@/aiReviewIds.json";
 
 export const AI_REVIEW_LABEL = "AI review, read with caution";
 
 const REVIEW_TYPES = ["peer-review", "book-review"];
 
 // Each one's own record or files state that an AI read, coded or verified the papers it reviews (read
-// one by one, oxjobs #4263 and #2481). An audit run by plain scripts is not here. Adding an audit's review links
-// (openalex.works.feed_review_pairs) means adding its id here in the same change.
+// one by one, oxjobs #4263 and #2481). An audit run by plain scripts is not here. No need to add new ones: they come
+// in through aiReviewIds.json.
 export const SIGNED_AI_REVIEWS = new Set([
     "W7253954050", // DESeq2 audit index: 169 cohorts
     "W7253968055", // DESeq2 verification index: 21 cohorts
@@ -69,8 +72,12 @@ export const SIGNED_AI_REVIEWS = new Set([
     "W7254853284", // SREGym, bounds on its mitigation results
 ]);
 
+const READ_BY_MODEL = new Set(readByModel);
+
 function isSignedAiReview(work) {
-    return !!work?.id && SIGNED_AI_REVIEWS.has(bareId(work.id));
+    if (!work?.id) return false;
+    const id = bareId(work.id);
+    return SIGNED_AI_REVIEWS.has(id) || READ_BY_MODEL.has(id);
 }
 
 export function hasAiAuthor(work) {
