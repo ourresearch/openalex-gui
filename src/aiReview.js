@@ -64,6 +64,8 @@ export const SIGNED_AI_REVIEWS = new Set([
     "W7237011565", // reproducibility certificate (human + AI): Kaicher
     "W7252839222", // an author's audit of eight of their own works
     "W7251443070", // self-audit of AI-assisted mathematical releases
+    "W7223735499", // Riemann hypothesis, audit of the "Three Gates" operator, done together with two AI systems
+    "W7219785836", // Rohonc codex, verdicts coded by an AI
 ]);
 
 function isSignedAiReview(work) {
