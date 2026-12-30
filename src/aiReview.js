@@ -66,6 +66,7 @@ export const SIGNED_AI_REVIEWS = new Set([
     "W7251443070", // self-audit of AI-assisted mathematical releases
     "W7223735499", // Riemann hypothesis, audit of the "Three Gates" operator, done together with two AI systems
     "W7219785836", // Rohonc codex, verdicts coded by an AI
+    "W7254853284", // SREGym, bounds on its mitigation results
 ]);
 
 function isSignedAiReview(work) {
