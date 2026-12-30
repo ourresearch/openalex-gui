@@ -478,6 +478,8 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
                     // oxjob #2075: the CRediT roles this author played on the work, shown
                     // after the name on the work page (EntityDatumRow). Empty for most.
                     const contributor_roles = authorship.contributor_roles || [];
+                    // oxjob #2481: who this author acted for, shown after the name the same way.
+                    const acted_on_behalf_of = authorship.acted_on_behalf_of || [];
                     // If we have a full author object, return it with raw_author_name attached
                     if (authorship.author) {
                         return {
@@ -485,6 +487,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
                             // Include raw_author_name for display on entity pages
                             raw_author_name: authorship.raw_author_name,
                             contributor_roles,
+                            acted_on_behalf_of,
                         };
                     }
                     // If we only have raw_author_name, create a pseudo-object
@@ -495,6 +498,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
                             raw_author_name: authorship.raw_author_name,
                             id: null, // No ID means EntityDatumRow won't create a link
                             contributor_roles,
+                            acted_on_behalf_of,
                         };
                     }
                     // No author info at all

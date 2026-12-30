@@ -9,7 +9,7 @@ import { getFacetConfig } from "@/facetConfigUtils";
 import { getEntityConfig } from "@/entityConfigs";
 import * as openalexId from "@/openalexId";
 import { parseRecordPath, worksListPlan, RECORD_TYPES } from "@/ssr/recordRoutes";
-import { contributorRoleItems, entityLinkItems } from "@/components/Entity/entityDatumValues";
+import { contributorRoleItems, entityLinkItems, onBehalfOfItems } from "@/components/Entity/entityDatumValues";
 
 // The real filters and url modules pull in the router and store; the row needs
 // only these few.
@@ -80,6 +80,14 @@ describe("contributor roles on the work page", () => {
     expect(old[0].contributor_roles).toEqual([]);
   });
 
+  it("onBehalfOfItems: who an author acted for, with or without an id; [] when none", () => {
+    const person = { id: "https://openalex.org/A5005779176", display_name: "James Y. Zou" };
+    const named = { id: null, display_name: "A lab with no profile" };
+    expect(onBehalfOfItems({ acted_on_behalf_of: [person, null, { id: "x" }, named] })).toEqual([person, named]);
+    expect(onBehalfOfItems({ acted_on_behalf_of: null })).toEqual([]);
+    expect(onBehalfOfItems(null)).toEqual([]);
+  });
+
   it("contributorRoleItems: the named roles, [] when none", () => {
     expect(contributorRoleItems({ contributor_roles: [SOFTWARE, null, { id: "x" }, DRAFT] })).toEqual([SOFTWARE, DRAFT]);
     expect(contributorRoleItems({ contributor_roles: [] })).toEqual([]);
@@ -96,6 +104,23 @@ describe("contributor roles on the work page", () => {
     expect(html).toMatch(/<a href="\/contributor-roles\/writing-original-draft" class="contributor-role"/);
     // the roles sit in their own muted span; an author with none gets no span
     expect(html.match(/class="contributor-roles/g)).toHaveLength(2);
+  });
+
+  it("names who an AI author acted for, after its tag, linked to their profiles (oxjob #2481)", async () => {
+    const agent = {
+      author: { id: "https://openalex.org/A5163365462", display_name: "AIRev 2", type: "software-agent" },
+      raw_author_name: "AIRev 2",
+      acted_on_behalf_of: [
+        { id: "https://openalex.org/A5005779176", display_name: "James Y. Zou" },
+        { id: null, display_name: "A lab with no profile" },
+      ],
+    };
+    const html = await renderAuthorsRow({ authorships: [agent] });
+    expect(text(html)).toBe("Author: AIRev 2AI(on behalf of James Y. Zou, A lab with no profile)");
+    expect(html.toLowerCase()).toMatch(/<a href="\/(authors\/)?a5005779176" class="contributor-role"/);
+    // roles first, then who; one comma before the next author
+    const two = await renderAuthorsRow({ authorships: [{ ...agent, contributor_roles: [SOFTWARE] }, WORK.authorships[1]] });
+    expect(text(two)).toBe("Authors: AIRev 2AI(Software)(on behalf of James Y. Zou, A lab with no profile), Wei Li");
   });
 
   it("a byline with no linked author still shows each name's roles", async () => {

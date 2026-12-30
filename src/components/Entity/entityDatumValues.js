@@ -30,7 +30,7 @@ export function entityLinkItems(rawValue) {
   // byline is editors added from Crossref, none with an author id yet (oxjob #2075 D11),
   // must still show "(Editor)" after each name rather than fall back to plain strings.
   // So must a list with a datumNote on an item (a trial's lead sponsor, oxjob #3263).
-  if (validItems.length > 0 && validItems.some(o => o?.id || contributorRoleItems(o).length || o?.datumNote)) return validItems;
+  if (validItems.length > 0 && validItems.some(o => o?.id || contributorRoleItems(o).length || onBehalfOfItems(o).length || o?.datumNote)) return validItems;
   return null;
 }
 
@@ -69,4 +69,15 @@ export function contributorRoleItems(item) {
   const roles = item?.contributor_roles;
   if (!Array.isArray(roles)) return [];
   return roles.filter(r => r?.id && r?.display_name);
+}
+
+/**
+ * The people or organizations an author acted for on the work (oxjob #2481), from the
+ * authorship's `acted_on_behalf_of`: an AI review signed only by a software agent names
+ * who answers for it. Some have a name and no id. [] for nearly every author.
+ */
+export function onBehalfOfItems(item) {
+  const list = item?.acted_on_behalf_of;
+  if (!Array.isArray(list)) return [];
+  return list.filter(x => x?.display_name);
 }
