@@ -14,7 +14,11 @@ const urlBase = {
     // The collections API (oxjob #1515): api.openalex.org/collections, which the proxy
     // routes to users-api's /api/collections. Local users-api serves it at /api.
     collectionsApi: "https://api.openalex.org",
-    cvParseApi: "https://openalex-cv-parser.our-research.workers.dev",  // CV parser worker (direct, bypasses proxy)
+    // The CV parser Worker, through the API's own host (oxjob #4308): api.openalex.org/cv-parse reaches it by
+    // service binding, the route works since oxjob #1330 (3 Nov 2026), and a network that reaches the rest of the
+    // site reaches it. Its workers.dev host is a shared Cloudflare domain some filters block, and its CORS rule
+    // refuses X-Impersonate-User; both ended in a bare "Failed to parse CV" (ZD 31529).
+    cvParseApi: "https://api.openalex.org/cv-parse",
 };
 
 // Use port to change local API endpoints
