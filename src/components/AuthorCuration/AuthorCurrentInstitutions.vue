@@ -1,5 +1,12 @@
 <template>
-  <div v-if="rows.length || mayAdd" class="current-institutions d-flex flex-wrap align-center mb-2">
+  <div
+    v-if="rows.length || mayAdd"
+    ref="line"
+    class="current-institutions d-flex flex-wrap align-center mb-2"
+    :class="{ 'ci-looking': looking && !rows.length }"
+    :role="ask ? 'group' : undefined"
+    :aria-labelledby="ask ? askId : undefined"
+  >
     <span v-if="rows.length" class="font-weight-bold mr-1">{{ rows.length > 1 ? 'Current institutions' : 'Current institution' }}:</span>
     <span v-for="(row, i) in rows" :key="row.id" class="ci-row mr-1">
       <span>
@@ -48,70 +55,74 @@
       >Add {{ choice.name }}</v-btn>
     </template>
 
-    <!-- Focus by hand once the card is open: the field's own autofocus sometimes loses to the menu's. -->
-    <v-menu
-      v-else-if="mayAdd"
-      v-model="menuOpen"
-      :close-on-content-click="false"
-      location="bottom start"
-      @after-enter="searchBox?.focus()"
-    >
-      <template #activator="{ props: menuProps }">
-        <v-btn
-          v-bind="menuProps"
-          :variant="rows.length ? 'text' : 'outlined'"
-          size="small"
-          prepend-icon="mdi-plus"
-        >{{ rows.length ? 'Add another' : question }}</v-btn>
-      </template>
-
-      <v-card min-width="320" max-width="420" rounded>
-        <v-card-title class="text-body-1 font-weight-bold">
-          {{ rows.length ? 'Add another current institution' : question }}
-        </v-card-title>
-        <v-card-text class="pt-2">
-          <v-autocomplete
-            ref="searchBox"
-            v-model="picked"
-            v-model:search="searchText"
-            :items="found"
-            item-title="name"
-            item-value="id"
-            return-object
-            no-filter
-            density="compact"
-            variant="outlined"
-            placeholder="Search institutions"
-            aria-label="Search institutions"
-            prepend-inner-icon="mdi-magnify"
-            menu-icon=""
-            name="current-institution-search-nofill"
-            autocomplete="off"
-            hide-no-data
-            hide-details
-            :loading="searching"
-          >
-            <template #item="{ item, props: itemProps }">
-              <v-list-item v-bind="itemProps" :title="item.raw.name" :subtitle="item.raw.place" />
-            </template>
-          </v-autocomplete>
-          <p v-if="notice" class="text-body-2 text-medium-emphasis mt-2 mb-0" role="status">{{ notice }}</p>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" size="small" rounded @click="menuOpen = false">Cancel</v-btn>
+    <!-- The owner, with none set: ask about the institution on their account. Only a tap saves it. -->
+    <span v-if="ask" :id="askId" class="mr-2">Do you work at {{ ask.name }} now?</span>
+    <span v-if="mode !== 'organization' && mayAdd" class="ci-row">
+      <v-btn v-if="ask" variant="outlined" size="small" class="mr-1" :loading="busy === ask.id" @click="sayYes">Yes</v-btn>
+      <!-- Focus by hand once the card is open: the field's own autofocus sometimes loses to the menu's. -->
+      <v-menu
+        v-model="menuOpen"
+        :close-on-content-click="false"
+        location="bottom start"
+        @after-enter="searchBox?.focus()"
+      >
+        <template #activator="{ props: menuProps }">
           <v-btn
-            color="primary"
-            variant="flat"
+            v-bind="menuProps"
+            :variant="rows.length || ask ? 'text' : 'outlined'"
             size="small"
-            rounded
-            :disabled="!picked"
-            :loading="!!picked && busy === picked.id"
-            @click="savePicked"
-          >Save</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-menu>
+            :prepend-icon="ask ? undefined : 'mdi-plus'"
+          >{{ ask ? 'Somewhere else' : rows.length ? 'Add another' : question }}</v-btn>
+        </template>
+
+        <v-card min-width="320" max-width="420" rounded>
+          <v-card-title class="text-body-1 font-weight-bold">
+            {{ rows.length ? 'Add another current institution' : question }}
+          </v-card-title>
+          <v-card-text class="pt-2">
+            <v-autocomplete
+              ref="searchBox"
+              v-model="picked"
+              v-model:search="searchText"
+              :items="found"
+              item-title="name"
+              item-value="id"
+              return-object
+              no-filter
+              density="compact"
+              variant="outlined"
+              placeholder="Search institutions"
+              aria-label="Search institutions"
+              prepend-inner-icon="mdi-magnify"
+              menu-icon=""
+              name="current-institution-search-nofill"
+              autocomplete="off"
+              hide-no-data
+              hide-details
+              :loading="searching"
+            >
+              <template #item="{ item, props: itemProps }">
+                <v-list-item v-bind="itemProps" :title="item.raw.name" :subtitle="item.raw.place" />
+              </template>
+            </v-autocomplete>
+            <p v-if="notice" class="text-body-2 text-medium-emphasis mt-2 mb-0" role="status">{{ notice }}</p>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn variant="text" size="small" rounded @click="menuOpen = false">Cancel</v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
+              size="small"
+              rounded
+              :disabled="!picked"
+              :loading="!!picked && busy === picked.id"
+              @click="savePicked"
+            >Save</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-menu>
+    </span>
   </div>
 </template>
 
@@ -119,7 +130,7 @@
 // The line right under an author's name: where they work now, and for whoever may edit the profile, adding and removing
 // it (oxjob #4071). Self-contained, so a redesign of the page can put it anywhere. "Last known institution", which we
 // read off the author's papers, is a separate row of the details card.
-import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, toRef, useId, watch } from 'vue';
 import filters from '@/filters';
 import { searchInstitutions } from '@/components/User/institutionAnswer.js';
 import { useCurrentInstitutionsCuration } from '@/composables/useCurrentInstitutionsCuration';
@@ -133,13 +144,24 @@ const props = defineProps({
   mode: { type: String, default: null },
 });
 
-const { rows, choices, busy, mayRemove, add, remove, undo } = useCurrentInstitutionsCuration({
+const { rows, choices, ask, looking, busy, mayRemove, add, remove, undo } = useCurrentInstitutionsCuration({
   author: toRef(props, 'author'),
   mode: toRef(props, 'mode'),
 });
 
 const mayAdd = computed(() => (props.mode === 'organization' ? choices.value.length > 0 : ['owner', 'staff'].includes(props.mode)));
 const question = computed(() => (props.mode === 'owner' ? 'Where do you work now?' : 'Add current institution'));
+
+const line = ref(null);
+const askId = `current-institution-ask-${useId()}`;
+// The button just pressed is gone once it's saved: the keyboard goes on from "Add another".
+async function focusOnward() {
+  await nextTick();
+  line.value?.querySelector('[aria-haspopup]')?.focus();
+}
+async function sayYes() {
+  if (await add(ask.value)) focusOnward();
+}
 
 const menuOpen = ref(false);
 const searchBox = ref(null);
@@ -189,13 +211,19 @@ watch(searchText, (text) => {
 onBeforeUnmount(() => { clearTimeout(timer); newest += 1; });
 
 async function savePicked() {
-  if (picked.value && await add(picked.value)) menuOpen.value = false;
+  if (!picked.value || !await add(picked.value)) return;
+  menuOpen.value = false;
+  focusOnward();
 }
 </script>
 
 <style scoped>
 .current-institutions {
   row-gap: 4px;
+}
+/* Finding out what to ask: the space is kept, so nothing jumps, and there is nothing to tap yet. */
+.ci-looking {
+  visibility: hidden;
 }
 .ci-row {
   display: inline-flex;

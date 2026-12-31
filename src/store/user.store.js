@@ -696,7 +696,7 @@ export default {
             } catch (e) {
                 // Showing what's pending is best-effort, as in fetchAuthorCurations.
                 console.warn('fetchProfileCurations failed', e)
-                return []
+                return null
             }
         },
 

@@ -4,8 +4,10 @@ import axios from 'axios';
 import { axiosConfig, urlBase } from '@/apiConfig';
 import { shortInstitutionId } from '@/components/User/institutionAnswer.js';
 import { CURRENT_INSTITUTIONS, isOpenCuration } from '@/composables/useCurationDescriptor';
-import { currentInstitutionRows, inOrganization, organizationChoices } from '@/currentInstitutions';
+import { currentInstitutionRows, institutionToAsk, inOrganization, organizationChoices } from '@/currentInstitutions';
 
+const DELETED_INSTITUTION = 'I4389424196';  // the record that stands in for deleted ones; users-api refuses it
+const ASK_WAIT_MS = 4000;
 const fullId = (id) => `https://openalex.org/${id}`;
 
 /**
@@ -21,6 +23,8 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
   const curations = ref([]);
   const names = ref({});           // {short id: name}, for an addition that waits: its curation carries only the id
   const organization = ref(null);  // {id, name, reseedIds}, in organization mode
+  const account = ref(null);       // {id, name}, the institution on the owner's own account, to ask them about
+  const looking = ref(false);      // finding out whether there is one to ask about
   const busy = ref('');            // the institution being saved or undone
 
   const authorId = computed(() => author.value?.id || '');
@@ -33,6 +37,24 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
     const shown = new Set(rows.value.map((r) => r.id));
     return organizationChoices(organization.value, author.value?.last_known_institutions).filter((c) => !shown.has(c.id));
   });
+
+  const ask = computed(() => (mode.value === 'owner' ? institutionToAsk(account.value, rows.value, curations.value) : null));
+
+  // What the person told us (oxjob #4031), else our guess from their organization or email; nothing when they said they
+  // have none, or that we don't list it. Named as we serve it now: a guess carries another name, or a merged id.
+  async function fetchAccountInstitution() {
+    try {
+      const { answer, suggestion } = await store.dispatch('user/fetchInstitutionAnswer');
+      const id = (answer || suggestion)?.id;
+      if (!id) return null;
+      const { data } = await axios.get(`${urlBase.api}/institutions/${id}?select=id,display_name`, axiosConfig());
+      const live = shortInstitutionId(data.id);
+      return live && live !== DELETED_INSTITUTION && data.display_name ? { id: live, name: data.display_name } : null;
+    } catch (e) {
+      console.warn('account institution unavailable', e?.message);
+      return null;
+    }
+  }
 
   async function nameThePending() {
     const missing = curations.value
@@ -71,9 +93,19 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
 
   watch([authorId, mode], async ([id, who], _old, onCleanup) => {
     curations.value = [];
+    account.value = null;
+    looking.value = false;
     if (import.meta.server || !id || !who) return;
     let stale = false;
-    onCleanup(() => { stale = true; });
+    let giveUp = null;
+    onCleanup(() => { stale = true; clearTimeout(giveUp); });
+    let institution = null;
+    if (who === 'owner' && !author.value[CURRENT_INSTITUTIONS]?.length) {
+      looking.value = true;
+      // Too slow is a no: the plain button shows, and never turns into the question under someone's finger.
+      giveUp = setTimeout(() => { looking.value = false; }, ASK_WAIT_MS);
+      institution = fetchAccountInstitution();
+    }
     if (['organization', 'former'].includes(who) && !organization.value) {
       fetchOrganization()
         .then((org) => { organization.value = org; })
@@ -81,8 +113,15 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
     }
     const found = await store.dispatch('user/fetchProfileCurations', { authorId: id, property: CURRENT_INSTITUTIONS });
     if (stale) return;
-    curations.value = found;
-    await nameThePending();
+    curations.value = found || [];
+    nameThePending();
+    if (!institution) return;
+    // Without their edits we can't tell whether they took it off, so we don't ask.
+    const known = found && await institution;
+    if (stale || !looking.value) return;
+    account.value = known;
+    looking.value = false;
+    clearTimeout(giveUp);
   }, { immediate: true });
 
   // One edit. True when it was saved; else the snackbar says why not, in users-api's words.
@@ -136,5 +175,5 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
     return submit('add', institution);
   }
 
-  return { rows, choices, busy, mayRemove, add, remove: (row) => submit('remove', row), undo };
+  return { rows, choices, ask, looking, busy, mayRemove, add, remove: (row) => submit('remove', row), undo };
 }

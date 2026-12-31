@@ -1,7 +1,7 @@
 // oxjob #4071: "Current institution" under an author's name. Set by the author or their institution's curators, never
 // by us; a saved edit waits for the night and can be undone.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createSSRApp, effectScope, h, nextTick, ref } from 'vue';
+import { computed, createSSRApp, effectScope, h, nextTick, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 const dispatch = vi.fn();
@@ -12,6 +12,12 @@ vi.mock('axios', () => ({ default: { get: vi.fn() } }));
 vi.mock('@/api', () => ({ api: { getUrl: vi.fn() } }));
 vi.mock('@/apiConfig', () => ({ urlBase: { api: 'https://api', userApi: 'https://users' }, axiosConfig: () => ({}) }));
 vi.mock('@/filters', () => ({ default: { entityZoomLink: (id) => `/institutions/${id}` } }));
+// The component's own tests set what the composable says; every other test uses the real one.
+let composableSays = null;
+vi.mock('@/composables/useCurrentInstitutionsCuration', async (original) => {
+  const real = await original();
+  return { useCurrentInstitutionsCuration: (args) => composableSays || real.useCurrentInstitutionsCuration(args) };
+});
 const axios = (await import('axios')).default;
 const { currentInstitutionRows, organizationChoices } = await import('@/currentInstitutions');
 const { curationDescriptor, curationSentence, propertyLabel } = await import('@/composables/useCurationDescriptor');
@@ -153,6 +159,165 @@ describe('editing', () => {
     const c = await start('former', [inst(1, 'Uni'), inst(7, 'Elsewhere')]);
     expect(c.choices.value).toEqual([]);
     expect(c.rows.value.map(c.mayRemove)).toEqual([true, false]);
+  });
+});
+
+describe('asking an author "Do you work at X now?"', () => {
+  const OLD = '2026-12-30T10:00:00Z';
+  let mode;
+  let scope;
+  const flush = async () => { await nextTick(); await new Promise((r) => setTimeout(r)); };
+  const told = (id, name) => ({ needed: false, answer: { answer: 'institution', id, name }, suggestion: null });
+  // `account`: what users-api says about the signed-in person's institution (an Error or a promise too).
+  const open = async ({ account, current = [], curations = [], who = 'owner', wait = true }) => {
+    dispatch.mockImplementation(async (name) => {
+      if (name === 'user/fetchProfileCurations') return curations;
+      if (name === 'user/fetchInstitutionAnswer') {
+        if (account instanceof Error) throw account;
+        return account;
+      }
+      return { rows: [edit('new', 'add', 3)], skipped: [], errors: [] };
+    });
+    mode = ref(who);
+    scope = effectScope();
+    const c = scope.run(() => useCurrentInstitutionsCuration({
+      author: ref({ id: url('A1'), current_institutions: current }), mode }));
+    if (wait) { await flush(); await flush(); }
+    return c;
+  };
+  const asksAccount = () => dispatch.mock.calls.some(([name]) => name === 'user/fetchInstitutionAnswer');
+  // The plain "Where do you work now?" button.
+  const plain = (c) => { expect(c.ask.value).toBe(null); expect(c.looking.value).toBe(false); };
+
+  beforeEach(() => {
+    dispatch.mockReset();
+    store.commit.mockReset();
+    axios.get.mockReset();
+    axios.get.mockImplementation(async (u) => {
+      const id = /institutions\/(I\d+)\?/.exec(u)?.[1];
+      const served = { I3: ['I3', 'Boston University'], I30: ['I3', 'Boston University'], I404: null, I5: ['I4389424196', 'Deleted Institution'] };
+      if (!served[id]) throw new Error('404');
+      return { data: { id: url(served[id][0]), display_name: served[id][1] } };
+    });
+  });
+
+  it('about the one they told us, under the name we serve; it saves nothing by itself', async () => {
+    const c = await open({ account: told('I3', 'An old name') });
+    expect(c.ask.value).toEqual({ id: 'I3', name: 'Boston University' });
+    expect(c.looking.value).toBe(false);
+    expect(dispatch.mock.calls.map(([name]) => name).sort()).toEqual(['user/fetchInstitutionAnswer', 'user/fetchProfileCurations']);
+  });
+
+  it('or our guess, when they were never asked; a merged id becomes the one it was merged into', async () => {
+    const c = await open({ account: { needed: false, answer: null, suggestion: { id: 'I30', name: 'BU Libraries', source: 'organization' } } });
+    expect(c.ask.value).toEqual({ id: 'I3', name: 'Boston University' });
+  });
+
+  it('Yes posts the same addition as Save; then it waits under the name, and undoing it brings the question back', async () => {
+    const c = await open({ account: told('I3', 'BU') });
+    expect(await c.add(c.ask.value)).toBe(true);
+    expect(dispatch).toHaveBeenLastCalledWith('user/submitAuthorCurations', [
+      { entity: 'authors', entity_id: url('A1'), property: 'current_institutions', action: 'add', value: url('I3') }]);
+    expect(c.rows.value).toMatchObject([{ name: 'Boston University', pending: 'add' }]);
+    expect(c.ask.value).toBe(null);
+    await c.undo(c.rows.value[0]);
+    expect(c.ask.value).toEqual({ id: 'I3', name: 'Boston University' });
+  });
+
+  it('not when there is no institution on the account, whatever the reason', async () => {
+    const guess = { id: 'I3', name: 'BU', source: 'email_domain' };
+    plain(await open({ account: { needed: false, answer: null, suggestion: null } }));
+    plain(await open({ account: { needed: false, answer: { answer: 'none', id: null, name: null }, suggestion: guess } }));
+    plain(await open({ account: { needed: false, answer: { answer: 'not_listed', id: null, name: 'Tiny Lab' }, suggestion: guess } }));
+  });
+
+  it('not when a lookup fails, or finds only the deleted record', async () => {
+    plain(await open({ account: new Error('503') }));
+    plain(await open({ account: told('I404', 'Gone') }));
+    plain(await open({ account: told('I5', 'Closed') }));
+    plain(await open({ account: told('I3', 'BU'), curations: null }));  // can't tell whether they took it off
+  });
+
+  it('nor again about one they took off, whatever became of that edit', async () => {
+    for (const status of ['pending', 'applied', 'superseded', 'not_applied', 'timed_out']) {
+      plain(await open({ account: told('I3', 'BU'), curations: [edit('c1', 'add', 3, 'applied', OLD), edit('c2', 'remove', 3, status)] }));
+    }
+    // Taking another one off says nothing about this one.
+    const c = await open({ account: told('I3', 'BU'), curations: [edit('c1', 'remove', 7, 'applied')] });
+    expect(c.ask.value.id).toBe('I3');
+  });
+
+  it('nor while the profile has one, live or waiting', async () => {
+    const live = await open({ account: told('I3', 'BU'), current: [inst(1, 'One')] });
+    plain(live);
+    expect(asksAccount()).toBe(false);
+    plain(await open({ account: told('I3', 'BU'), curations: [edit('c1', 'add', 2)] }));
+  });
+
+  it('nobody but the owner', async () => {
+    for (const who of [null, 'staff', 'organization', 'former']) {
+      dispatch.mockClear();
+      plain(await open({ account: told('I3', 'BU'), who }));
+      expect(asksAccount()).toBe(false);
+    }
+  });
+
+  it('as soon as a claim makes them the owner, without a reload', async () => {
+    const c = await open({ account: told('I3', 'BU'), who: null });
+    expect(c.ask.value).toBe(null);
+    mode.value = 'owner';
+    await flush();
+    await flush();
+    expect(c.ask.value).toEqual({ id: 'I3', name: 'Boston University' });
+  });
+
+  it('while loading it is neither the question nor the button; too slow is the button, for good', async () => {
+    vi.useFakeTimers();
+    try {
+      let arrive;
+      const c = await open({ account: new Promise((r) => { arrive = r; }), wait: false });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect([c.ask.value, c.looking.value]).toEqual([null, true]);
+      await vi.advanceTimersByTimeAsync(1500);
+      plain(c);
+      arrive(told('I3', 'BU'));
+      await vi.advanceTimersByTimeAsync(100);
+      plain(c);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('what the owner reads', () => {
+  const VBtn = { props: ['loading'], render() { return h('button', this.$slots.default()); } };
+  const VMenu = { render() { return h('div', this.$slots.activator({ props: { 'aria-haspopup': 'menu' } })); } };
+  const read = async (state) => {
+    composableSays = {
+      rows: computed(() => []), choices: ref([]), ask: ref(null), looking: ref(false), busy: ref(''), mayRemove: () => true, ...state };
+    const app = createSSRApp(AuthorCurrentInstitutions, { author: { id: url('A1') }, mode: 'owner' });
+    app.component('VBtn', VBtn).component('VMenu', VMenu);
+    app.config.warnHandler = () => {};
+    const html = await renderToString(app);
+    composableSays = null;
+    return html;
+  };
+  const words = (html) => html.replace(/<!--.*?-->/g, '').replace(/<\/?(button|span)[^>]*>/g, '|').replace(/<[^>]*>/g, '').split('|').map((t) => t.trim()).filter(Boolean);
+
+  it('the question and its two answers, as one named group', async () => {
+    const html = await read({ ask: ref({ id: 'I3', name: 'Boston University' }) });
+    expect(words(html)).toEqual(['Do you work at Boston University now?', 'Yes', 'Somewhere else']);
+    const id = /aria-labelledby="([^"]+)"/.exec(html)[1];
+    expect(html).toContain('role="group"');
+    expect(html).toContain(`<span id="${id}"`);
+  });
+
+  it('or the plain button, hidden while we find out', async () => {
+    const html = await read({});
+    expect(words(html)).toEqual(['Where do you work now?']);
+    expect(html).not.toContain('role="group"');
+    expect(html).not.toContain('ci-looking');
+    expect(await read({ looking: ref(true) })).toContain('ci-looking');
   });
 });
 

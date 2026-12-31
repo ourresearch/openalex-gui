@@ -27,6 +27,16 @@ export function currentInstitutionRows(live, curations, names = {}) {
   return rows;
 }
 
+/**
+ * The institution to ask an author about ("Do you work at X now?"), or null. `account`: {id, name}, the one on their own
+ * account. Asked only while the profile shows none, and not again about one they took off (whatever became of that edit).
+ */
+export function institutionToAsk(account, rows, curations) {
+  if (!account || rows.length) return null;
+  const newest = latestCurationBy(curations, (c) => shortInstitutionId(c.value))[account.id];
+  return newest?.action === 'remove' ? null : account;
+}
+
 /** Is an institution with this lineage the organization's own, or under it? users-api's org_may_curate_institution. */
 export function inOrganization(organization, lineage) {
   const ids = (lineage || []).map(shortInstitutionId);
