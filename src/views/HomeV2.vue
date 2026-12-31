@@ -244,13 +244,14 @@ function scrollToContent() { goTo('#content'); }
 // but they must be dark-on-transparent (white-fill assets were recolored at
 // source; keep any future swap-ins dark).
 // ---------------------------------------------------------------------------
-// astrazeneca.svg is recolored ALL-BLACK in assets (brand colors
+// astrazeneca.svg and american-chemical-society-black.svg are recolored ALL-BLACK in assets (brand colors
 // grayscaled to mismatched greys next to the black wordmarks — Jason 2026-08-03)
 import anthropicLogo from '@/assets/partner-logos/anthropic.svg';
 import astrazenecaLogo from '@/assets/partner-logos/astrazeneca.svg';
 import stanfordLogo from '@/assets/partner-logos/stanford.svg';
 import ibmLogo from '@/assets/partner-logos/ibm.svg';
 import sorbonneLogo from '@/assets/partner-logos/sorbonne.svg';
+import acsLogo from '@/assets/partner-logos/american-chemical-society-black.svg';
 import cambridgeLogo from '@/assets/partner-logos/cambridge.svg';
 const bandLogos = [
   { src: anthropicLogo, alt: 'Anthropic', cls: 'short' },
@@ -258,6 +259,7 @@ const bandLogos = [
   { src: stanfordLogo, alt: 'Stanford University', cls: '' },
   { src: ibmLogo, alt: 'IBM', cls: '' },
   { src: sorbonneLogo, alt: 'Sorbonne University', cls: 'tall centered' },
+  { src: acsLogo, alt: 'American Chemical Society', cls: 'tall centered' },
   { src: cambridgeLogo, alt: 'University of Cambridge', cls: '' },
 ];
 
@@ -815,11 +817,11 @@ export default { name: 'HomeV2Page' };
   border-top: 1px solid #F4F4F5; border-bottom: 1px solid #F4F4F5;
   overflow: hidden;
 }
-// Linear-style single row: 6 small logos, evenly spread, no motion, no header.
+// Linear-style single row: 7 small logos, evenly spread, no motion, no header.
 // Sizes + full-black treatment (no opacity fade) = Jason's DevTools tuning 2026-08-03.
 // flex-end bottom-aligns the imgs = shared baseline for the wordmarks (none of the
 // seven has descenders; AstraZeneca's glyph is baseline-locked to its wordmark, so it
-// MUST stay on the baseline). `.centered` marks (Sorbonne) are symmetric logos
+// MUST stay on the baseline). `.centered` marks (Sorbonne, ACS) are symmetric logos
 // whose art sits mid-box, so bottom-align floats them high — nudge them down by half the
 // tall/default height delta ((42-23)/2 = 9.5px) to optically center them on the text line.
 .logo-grid {
