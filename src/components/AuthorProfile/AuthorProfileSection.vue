@@ -34,6 +34,7 @@
       :confirm-title="words.unclaimConfirm"
       :confirm-body="words.unclaimBody"
       :busy="busy"
+      :ask-now="'unclaim' in route.query"
       @remove="unclaim"
     >
       <v-btn :to="findProfileRoute" variant="outlined" rounded size="small" block>
@@ -46,6 +47,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useStore } from 'vuex';
+import { useRoute } from 'vue-router';
 import SettingsRow from '@/components/Settings/SettingsRow.vue';
 import SettingsValueActions from '@/components/Settings/SettingsValueActions.vue';
 import { copy, reasonText, shortId } from '@/components/Entity/claimCopy.js';
@@ -53,6 +55,8 @@ import { copy, reasonText, shortId } from '@/components/Entity/claimCopy.js';
 defineOptions({ name: 'AuthorProfileSection' });
 
 const store = useStore();
+// "Not you?" in the email about a profile we claimed for a new account links to /settings/profile?unclaim=1 (oxjob #4380).
+const route = useRoute();
 const words = copy.profileSettings;
 
 const userAuthorId = computed(() => store.getters['user/userAuthorId']);

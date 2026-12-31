@@ -65,6 +65,7 @@ const props = defineProps({
   confirmTitle: { type: String, default: '' },
   confirmBody: { type: String, default: '' },
   busy: { type: Boolean, default: false },
+  askNow: { type: Boolean, default: false },      // open the undo's question as soon as the value is there
 });
 defineEmits(['remove']);
 
@@ -72,6 +73,7 @@ const store = useStore();
 const confirming = ref(false);
 // The parent clears `busy` when the undo finishes: close the dialog then.
 watch(() => props.busy, (now, before) => { if (before && !now) confirming.value = false; });
+watch(() => props.askNow && props.isSet, (now) => { if (now) confirming.value = true; }, { immediate: true });
 
 async function copy() {
   try {
