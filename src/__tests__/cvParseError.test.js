@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import axios from 'axios';
+import xhrAdapter from 'axios/lib/adapters/xhr';
 import { cvParseErrorMessage, CV_PARSE_TIMEOUT_MS } from '@/components/AuthorCuration/cvParseError.js';
 
 const { AxiosError } = axios;
@@ -31,14 +32,43 @@ describe('cvParseErrorMessage', () => {
     expect(msg).not.toBe(OLD_BARE);
   });
 
-  it("says the browser couldn't reach the parser when nothing came back (blocked host, CORS, dropped line)", () => {
+  it('says no answer came back when nothing came back (blocked host, CORS, dropped line)', () => {
     const err = new AxiosError('Network Error', 'ERR_NETWORK', config, {});
     const msg = cvParseErrorMessage(err);
-    expect(msg).toMatch(/couldn't reach the CV checker/);
+    expect(msg).toMatch(/No answer came back from the CV checker/);
     expect(msg).toMatch(/Add from search/);
   });
 
-  it('a real refused connection reads as unreachable', async () => {
+  // oxjob #4443 (ZD 31821): in a browser, axios 0.27 hands a failed request's XMLHttpRequest over as err.response,
+  // status 0, and the site said "answered with an error (HTTP 0)". This runs axios's own browser adapter against an
+  // XMLHttpRequest that fails the way a browser's does (error, then loadend; status 0).
+  it('a failed browser request (axios XHR adapter, status 0) reads as no answer, never "HTTP 0"', async () => {
+    class FailingXHR {
+      constructor() { this.readyState = 0; this.status = 0; this.statusText = ''; this.responseText = ''; this.onloadend = null; this.upload = { addEventListener() {} }; }
+      open() { this.readyState = 1; }
+      setRequestHeader() {}
+      getAllResponseHeaders() { return ''; }
+      addEventListener() {}
+      send() { setTimeout(() => { this.readyState = 4; this.onerror?.(); this.onloadend?.(); }, 0); }
+    }
+    const saved = globalThis.XMLHttpRequest;
+    globalThis.XMLHttpRequest = FailingXHR;
+    let err;
+    try {
+      await axios.post(config.url, 'x', { adapter: xhrAdapter, timeout: CV_PARSE_TIMEOUT_MS });
+    } catch (e) {
+      err = e;
+    } finally {
+      globalThis.XMLHttpRequest = saved;
+    }
+    expect(err?.isAxiosError).toBe(true);
+    expect(err.response?.status).toBe(0);   // what made the old mapping say "answered with an error (HTTP 0)"
+    const msg = cvParseErrorMessage(err);
+    expect(msg).toMatch(/No answer came back from the CV checker/);
+    expect(msg).not.toMatch(/HTTP 0/);
+  });
+
+  it('a real refused connection reads as no answer', async () => {
     let err;
     try {
       await axios.post('http://127.0.0.1:9/api/parse-cv', 'x', { timeout: 2000 });
@@ -46,7 +76,7 @@ describe('cvParseErrorMessage', () => {
       err = e;
     }
     expect(err?.isAxiosError).toBe(true);
-    expect(cvParseErrorMessage(err)).toMatch(/couldn't reach the CV checker/);
+    expect(cvParseErrorMessage(err)).toMatch(/No answer came back from the CV checker/);
   });
 
   it("says the results couldn't be shown when the page's own code fails after a good answer", () => {
