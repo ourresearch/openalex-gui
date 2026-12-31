@@ -19,7 +19,7 @@
       <!-- Cloudflare Turnstile, invisible unless Cloudflare asks for a click: activating a key an agent asked for
            needs it (users-api), since the agent's call couldn't solve one. -->
       <div ref="turnstileEl" class="turnstile-anchor" />
-      <p v-if="checkMessage" class="text-body-2 text-error mb-4">{{ checkMessage }}</p>
+      <p v-if="tryAgainMessage" class="text-body-2 text-error mb-4" role="alert">{{ tryAgainMessage }}</p>
       <v-btn
         color="primary"
         variant="flat"
@@ -42,14 +42,15 @@
       </p>
     </v-card>
 
-    <!-- Error state -->
+    <!-- Error state: users-api turned the link down. The button only opens the login form, where the person asks for
+         a new link, so it doesn't say "Request new link": pressing it sends no email (oxjob #4346). -->
     <v-card v-else-if="status === 'error'" class="magic-card text-center" width="400" rounded="xl" elevation="0">
       <v-icon size="28" color="error" class="mb-4">mdi-alert-circle-outline</v-icon>
       <h1 class="text-h6 font-weight-medium mb-2">{{ isActivation ? 'Activation link expired' : 'Login link expired' }}</h1>
       <p class="text-body-2 text-medium-emphasis mb-8">
         {{ isActivation
           ? 'This link has expired or has already been used. Log in to see your key, or ask your assistant to request it again.'
-          : 'This link has expired, was already used, or a newer one was sent. Login links work once and last 24 hours. Use the link in your newest email, or request a fresh one.' }}
+          : 'This link has expired, was already used, or a newer one was sent. Login links work once and last 24 hours. Use the link in your newest email, or get a new one from the login page.' }}
       </p>
       <v-btn
         color="primary"
@@ -59,7 +60,7 @@
         block
         @click="goToLogin"
       >
-        Request new link
+        Go to login
       </v-btn>
     </v-card>
 
@@ -95,6 +96,7 @@ import { sanitizeLoginToken, sanitizeRedirectPath } from '@/util';
 import { useTurnstile } from '@/composables/useTurnstile';
 import { copy as claimWords } from '@/components/Entity/claimCopy.js';
 import { startOrcidTrip } from '@/components/Orcid/orcidAuth.js';
+import { loginLinkRefused, NOT_THROUGH } from './loginLinkFailure.js';
 
 defineOptions({
   name: 'MagicToken'
@@ -138,7 +140,8 @@ const copy = computed(() => {
 // An activation click waits for it (up to 15 s, with the card still up so a challenge Cloudflare shows stays
 // clickable; #2318: 5 s refused people whose check was still running).
 const { turnstileEl, turnstileChecking, mountTurnstile, sendWithToken } = useTurnstile();
-const checkMessage = ref('');
+// Why this click didn't log them in, when pressing the button again can.
+const tryAgainMessage = ref('');
 // Whether this click waits for the check's token: an activation always; a plain login link only after users-api
 // asked for it (that click can approve an agent's key).
 const needsCheck = ref(isActivation.value);
@@ -211,7 +214,7 @@ const goToLogin = () => {
 
 const doLogin = async () => {
   if (turnstileChecking.value) return;
-  checkMessage.value = '';
+  tryAgainMessage.value = '';
   try {
     const loginData = await sendWithToken((turnstileToken) => {
       status.value = 'loading';
@@ -241,7 +244,7 @@ const doLogin = async () => {
 
     // The human check didn't pass (or hadn't finished): the link is still good, so let them try again.
     if (e.turnstileMessage) {
-      checkMessage.value = e.turnstileMessage;
+      tryAgainMessage.value = e.turnstileMessage;
       needsCheck.value = true;
       status.value = 'ready';
       return;
@@ -249,7 +252,13 @@ const doLogin = async () => {
 
     // The login call itself failed (a profile load that fails after it is handled in the store), so this click did
     // not sign anyone in. An old token in localStorage is not proof that it did (oxjob #1999).
-    status.value = 'error';
+    if (loginLinkRefused(e)) {
+      status.value = 'error';
+      return;
+    }
+    // No answer, or our server failed: that says nothing about the link, so keep the button (oxjob #4346).
+    tryAgainMessage.value = NOT_THROUGH;
+    status.value = 'ready';
   }
 };
 </script>

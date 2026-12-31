@@ -36,12 +36,11 @@
       />
       <template v-else-if="fundingMode && filterKey === 'awards.id'" />
       <!-- #2540: "N reviews" and the list, from the review links. -->
-      <work-reviews
-        v-else-if="filterKey === 'reviews'"
-        :key="'data-reviews-' + data.id"
-        :work="data"
-        class="px-4 pb-1"
-      />
+      <div v-else-if="filterKey === 'reviews'" :key="'data-' + filterKey" class="px-4 pb-1">
+        <work-reviews v-if="hasReviews(data)" :key="data.id" :work="data" />
+        <!-- #2481: an AI review that showed here and was withdrawn. -->
+        <div v-if="withdrawnNote" class="text-medium-emphasis">{{ withdrawnNote }}</div>
+      </div>
       <entity-datum-row
         v-else
         :key="'data-'+filterKey"
@@ -73,6 +72,7 @@ import EntityDatumRow from '@/components/Entity/EntityDatumRow.vue';
 import * as openalexId from '@/openalexId';
 import { bareArxivId, bareDoi } from '@/seo/recordHead.mjs';
 import { hasReviews } from '@/workReviews';
+import { withdrawnReviewNote } from '@/withdrawnReviews';
 // Loaded on demand: only works with reviews render it (about 1.3M of them).
 const WorkReviews = defineAsyncComponent(() => import('@/components/Entity/WorkReviews.vue'));
 // Only people who may edit a work's funding ever load it (oxjob #3033).
@@ -89,6 +89,7 @@ const type = computed(() => props.type || openalexId.getEntityType(props.data?.i
 // EntityPage provides it on work pages (oxjob #3033); null elsewhere (the drawer, locations, other entities).
 const fundingCtx = inject('workFundingCuration', null);
 const fundingMode = computed(() => (type.value === 'works' ? fundingCtx?.mode?.value || null : null));
+const withdrawnNote = computed(() => withdrawnReviewNote(props.data));
 const myEntityConfig = computed(() => type.value ? getEntityConfig(type.value) : null);
 
 // Check if a row has displayable data
@@ -96,7 +97,7 @@ const hasData = (filterKey) => {
   if (filterKey === null) return true; // Dividers are handled separately
   if (filterKey === 'doi' && type.value === 'works') return !!doi.value;
   if (filterKey === 'ids.arxiv' && type.value === 'works') return !!arxivId.value;
-  if (filterKey === 'reviews') return type.value === 'works' && hasReviews(props.data);
+  if (filterKey === 'reviews') return type.value === 'works' && (hasReviews(props.data) || !!withdrawnNote.value);
   // An editor sees the Funders row even when the work has none, so the pencil can add one (oxjob #3033).
   if (filterKey === 'funders.id' && fundingMode.value) return true;
   const facetConfig = getFacetConfig(type.value, filterKey);

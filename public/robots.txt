@@ -40,6 +40,8 @@ Disallow: /link-types?
 Disallow: /relationships?
 Disallow: /contributor-roles?
 Disallow: /author-types?
+Disallow: /trial-statuses?
+Disallow: /intervention-types?
 Disallow: /locations?
 Disallow: /q?
 Disallow: /admin

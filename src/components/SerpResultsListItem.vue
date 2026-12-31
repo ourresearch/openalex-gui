@@ -53,6 +53,11 @@
             cited by {{ result.cited_by_count.toLocaleString() }} works
           </v-tooltip>
         </template>
+        <!-- oxjob #2481: a review with a software agent among its authors says so. -->
+        <template v-if="isAiReview(result)">
+          <span v-if="hasMetaBeforeDoi"> · </span>
+          <span class="result-ai-review">{{ AI_REVIEW_LABEL }}</span>
+        </template>
         <!-- oxjob #2399 (ZD 6553): the DOI last, in grey, linked to doi.org, with a copy button.
              Inline !important: the global anchor rule paints every link blue (see pendingTitleStyle). -->
         <template v-if="workDoi">
@@ -164,6 +169,7 @@ import EntityCollectionsRow from '@/components/Collection/EntityCollectionsRow.v
 import { trialSubheaderParts } from '@/clinicalTrials/trialPage';
 import { sourceOaChip } from '@/sourceOaChip'; // oxjob #3532
 import { rowDoi, copyDoi } from '@/serpDoi';
+import { AI_REVIEW_LABEL, isAiReview } from '@/aiReview';
 
 defineOptions({
   name: 'SerpResultsListItem',
@@ -528,6 +534,10 @@ function toggleSelection() {
 }
 
 /* oxjob #2399: grey like the row's other facts; a long DOI breaks only when it can't fit a line by itself. */
+.result-ai-review {
+  color: var(--ox-warning-fg);
+  font-weight: 500;
+}
 .result-doi-link {
   overflow-wrap: anywhere;
 }

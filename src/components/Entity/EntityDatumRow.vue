@@ -60,7 +60,7 @@
           class="author-type-tag"
           :title="valueEntityLinkTags[i].title"
           :aria-label="valueEntityLinkTags[i].title"
-        >{{ valueEntityLinkTags[i].label }}</router-link>{{ valueEntityLinkRoles[i].length || entityObj?.datumNote ? "" : listSeparator(i) }}</span>
+        >{{ valueEntityLinkTags[i].label }}</router-link>{{ valueEntityLinkRoles[i].length || valueEntityLinkBehalf[i].length || entityObj?.datumNote ? "" : listSeparator(i) }}</span>
         <span
           v-if="valueEntityLinkRoles[i].length"
           class="contributor-roles text-medium-emphasis mr-1 pr-0"
@@ -70,7 +70,19 @@
         ><router-link
           :to="filters.entityZoomLink(role.id)"
           class="contributor-role"
-        >{{ role.display_name }}</router-link>{{ j + 1 < valueEntityLinkRoles[i].length ? ", " : "" }}</template>){{ entityObj?.datumNote ? "" : listSeparator(i) }}</span>
+        >{{ role.display_name }}</router-link>{{ j + 1 < valueEntityLinkRoles[i].length ? ", " : "" }}</template>){{ valueEntityLinkBehalf[i].length || entityObj?.datumNote ? "" : listSeparator(i) }}</span>
+        <!-- oxjob #2481: who a software agent acted for, so a review signed by an AI names the people who answer for it. -->
+        <span
+          v-if="valueEntityLinkBehalf[i].length"
+          class="contributor-roles text-medium-emphasis mr-1 pr-0"
+        >(on behalf of <template
+          v-for="(who, j) in valueEntityLinkBehalf[i]"
+          :key="who.id || who.display_name"
+        ><router-link
+          v-if="who.id"
+          :to="filters.entityZoomLink(who.id)"
+          class="contributor-role"
+        >{{ who.display_name }}</router-link><template v-else>{{ who.display_name }}</template>{{ j + 1 < valueEntityLinkBehalf[i].length ? ", " : "" }}</template>){{ entityObj?.datumNote ? "" : listSeparator(i) }}</span>
         <!-- datumNote: a short muted note after a name, set by the facet's extractFn (a trial's lead sponsor, oxjob #3263). -->
         <span
           v-if="entityObj?.datumNote"
@@ -327,6 +339,9 @@ const valueEntityLinks = computed(() => {
 const valueEntityLinkRoles = computed(() =>
   (valueEntityLinks.value || []).map(entityDatumValues.contributorRoleItems)
 );
+const valueEntityLinkBehalf = computed(() =>
+  (valueEntityLinks.value || []).map(entityDatumValues.onBehalfOfItems)
+);
 // The author-type tag after each of a work's authors ("AI" for a software agent; null
 // for the rest, who look as before). Only the authors row carries authorships (oxjob #2437).
 const valueEntityLinkTags = computed(() =>
@@ -335,7 +350,7 @@ const valueEntityLinkTags = computed(() =>
 );
 const listSeparator = (i) => (i + 1 < valueEntityLinks.value.length ? ", " : "");
 // Something follows the name (tag, roles or note), so the comma comes after that instead.
-const hasSuffix = (i) => !!(valueEntityLinkRoles.value[i].length || valueEntityLinkTags.value[i] || valueEntityLinks.value[i]?.datumNote);
+const hasSuffix = (i) => !!(valueEntityLinkRoles.value[i].length || valueEntityLinkBehalf.value[i].length || valueEntityLinkTags.value[i] || valueEntityLinks.value[i]?.datumNote);
 
 const valueListOfStrings = computed(() => {
   // isId arrays (e.g. authors' observed_orcids) carry full ID URLs; strip them
@@ -364,7 +379,7 @@ const valueString = computed(() => {
 
 const valueWorksCount = computed(() => {
   if (isInstitutionCount.value) return institutionCount.value?.count ?? null;  // null until the search answers
-  if (['works_count', 'funded_outputs_count', 'awards_count',
+  if (['works_count', 'funded_outputs_count', 'awards_count', 'clinical_trials_count',
     'works_count_with_children', 'works_count_with_children_and_predecessors'].includes(props.filterKey)) {
     return rawValue.value ?? null;  // Return the value (including 0), or null if undefined
   }
@@ -374,6 +389,9 @@ const valueWorksCount = computed(() => {
 const valueWorksCountLink = computed(() => {
   if (props.filterKey === 'awards_count') {
     return filters.funderAwardsLink(props.data?.id);
+  }
+  if (props.filterKey === 'clinical_trials_count') {
+    return filters.entityTrialsLink(props.data?.id);
   }
   // Each institution count opens the default search it counts (#1823, oxjob #3453).
   if (isInstitutionCount.value) {

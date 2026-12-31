@@ -210,6 +210,8 @@ const facetCategories = {
         "citation",
         "other",
     ],
+    "trial-statuses": ["other"],
+    "intervention-types": ["other"],
     keywords: [
         "citation",
         "other",
@@ -476,6 +478,8 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
                     // oxjob #2075: the CRediT roles this author played on the work, shown
                     // after the name on the work page (EntityDatumRow). Empty for most.
                     const contributor_roles = authorship.contributor_roles || [];
+                    // oxjob #2481: who this author acted for, shown after the name the same way.
+                    const acted_on_behalf_of = authorship.acted_on_behalf_of || [];
                     // If we have a full author object, return it with raw_author_name attached
                     if (authorship.author) {
                         return {
@@ -483,6 +487,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
                             // Include raw_author_name for display on entity pages
                             raw_author_name: authorship.raw_author_name,
                             contributor_roles,
+                            acted_on_behalf_of,
                         };
                     }
                     // If we only have raw_author_name, create a pseudo-object
@@ -493,6 +498,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
                             raw_author_name: authorship.raw_author_name,
                             id: null, // No ID means EntityDatumRow won't create a link
                             contributor_roles,
+                            acted_on_behalf_of,
                         };
                     }
                     // No author info at all
@@ -5164,10 +5170,23 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
         },
     ]
 
+    // oxjob #3374: trial statuses and intervention types have a page per id and no search page:
+    // what they mean, and how many trials have them. Rows only, nothing to filter by.
+    const recordPageOnlyFacets = getEntityConfigs().filter(c => c.recordPageOnly).flatMap(({name, icon}) => [
+        { key: "display_name", displayName: "name", isIdentityColumn: true, type: "search", icon, extractFn: (e) => e.display_name },
+        { key: "description", displayName: "description", type: "search", icon, extractFn: (e) => e.description },
+        {
+            key: "clinical_trials_count", displayName: "clinical trials count", type: "range",
+            icon: "mdi-clipboard-pulse-outline", isDisplayedAsCount: true, extractFn: (e) => e.clinical_trials_count,
+        },
+    ].map(f => ({ ...f, entityToFilter: name, category: "other", actions: [] })))
+    const countsWorks = (c) => !c.recordPageOnly
+
     // #573 strict GUI==OQL parity: the former noFilterEntities withholding
     // (counts sort/column-only on the vocab entities) is gone — works_count and
     // cited_by_count are filterable on every entity that carries them.
     const worksCountFilters = getEntityConfigs()
+        .filter(countsWorks)
         .map(c => c.name)
         // #294: exclude 'locations' too — /locations has no works_count/cited_by_count
         // field, so the injected filter+sort chips 400.
@@ -5188,6 +5207,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
         })
 
     const citedByCountFilters = getEntityConfigs()
+        .filter(countsWorks)
         .map(c => c.name)
         // #294: exclude 'locations' too — /locations has no works_count/cited_by_count
         // field, so the injected filter+sort chips 400. oxjob #2065: /link-types (formerly
@@ -5268,6 +5288,7 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
         ...citedByCountFilters,
         ...institutionFamilyCountFilters,
         ...collectionFilters,
+        ...recordPageOnlyFacets,
     ]
 
     const manipulated = allConfigs

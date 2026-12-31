@@ -85,6 +85,8 @@ const listedInLabels = {
     "canadian-journals": "Canadian scholarly journals (Coalition Publica)",
     // XinRui Journal Ranking (China), Top journals, 2026 edition, by XinRui Scholar (ZD 28239, oxjob #3714, 2026-12-19)
     "xinrui-top": "XinRui Journal Ranking (China), Top",
+    // Open Access Journal Index (OAJ), National Science Library (CAS) and CEPIEC, edition 2026-12-17 (ZD 31324, oxjob #4229, 2026-12-30)
+    "oaj": "Open Access Journal Index (OAJ)",
 };
 
 const isListedInKey = (filterKey) =>
