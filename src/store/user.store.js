@@ -681,6 +681,25 @@ export default {
             }
         },
 
+        // The newest 100 curations of one property of an author profile (oxjob #4071). Whose, users-api decides: the
+        // person's own; for an organization's owners and curators, their organization's; for site curators, everyone's.
+        async fetchProfileCurations(_ctx, {authorId, property}) {
+            try {
+                const resp = await axios.get(
+                    apiBaseUrl + `/curations`,
+                    {
+                        ...axiosConfig({userAuth: true}),
+                        params: {entity: 'authors', q: authorId, per_page: 100},
+                    }
+                )
+                return (resp.data?.results || []).filter(c => c.entity === 'authors' && c.property === property)
+            } catch (e) {
+                // Showing what's pending is best-effort, as in fetchAuthorCurations.
+                console.warn('fetchProfileCurations failed', e)
+                return []
+            }
+        },
+
         // The signed-in person's own curations on works (newest first, up to 1,000), for the funder edits on
         // Settings → Grant reporting (oxjob #2653). user_id keeps a staff or org list to the person's own rows.
         async fetchMyWorkCurations({state}) {

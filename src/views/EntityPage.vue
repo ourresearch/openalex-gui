@@ -15,8 +15,9 @@
             @update-name="handleDisplayNameUpdate"
           />
         </template>
-        <template v-if="orgMayEdit" #after-header>
-          <p class="text-body-2 text-medium-emphasis mb-2">
+        <template v-if="isAuthor" #after-header>
+          <AuthorCurrentInstitutions :author="entityData" :mode="currentInstitutionsMode" />
+          <p v-if="orgMayEdit" class="text-body-2 text-medium-emphasis mb-2">
             You can edit this profile as a curator for {{ store.getters['user/organizationName'] || 'your institution' }}.
           </p>
         </template>
@@ -557,6 +558,7 @@ import { useSelectionContext } from '@/composables/useSelectionContext';
 
 // Author curation components (feature-flagged display-name editors only)
 import AuthorDisplayNameEditor from '@/components/AuthorCuration/AuthorDisplayNameEditor.vue';
+import AuthorCurrentInstitutions from '@/components/AuthorCuration/AuthorCurrentInstitutions.vue';
 import ObservedNamesEditor from '@/components/AuthorCuration/ObservedNamesEditor.vue';
 import AddWorksModal from '@/components/AuthorCuration/AddWorksModal.vue';
 import { useAuthorWorksCuration } from '@/composables/useAuthorWorksCuration';
@@ -804,6 +806,12 @@ const { orgMayEdit } = useProfileEditAccess(computed(() => (
   isAuthor.value && !isAuthorOwner.value ? (String(entityData.value?.id || '').match(/A\d+/i) || [''])[0].toUpperCase() : ''
 )));
 const mayEditProfile = computed(() => isAuthorOwner.value || orgMayEdit.value);
+// Who may say where the author works now (oxjob #4071): those above, and site curators, who may edit every profile.
+const currentInstitutionsMode = computed(() => {
+  if (isAuthorOwner.value) return 'owner';
+  if (orgMayEdit.value) return 'organization';
+  return store.getters['user/hasSiteWideAccess'] ? 'staff' : null;
+});
 // The pencil on a work's Funders and Grants rows (pathway B, oxjob #3033). Dark until launch: only with users-api's
 // features.grant_curation, and only for someone who may edit this work's funding. Everyone else gets the plain rows.
 const workFundingMode = computed(() => {

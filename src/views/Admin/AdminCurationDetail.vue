@@ -12,6 +12,7 @@
 
     <div v-else-if="curation">
       <h1 class="text-h5 font-weight-bold mb-6">Curation Detail</h1>
+      <p v-if="sentence" class="text-body-1 mb-4">{{ sentence }}</p>
 
       <v-card variant="outlined" class="bg-white">
         <v-card-text>
@@ -147,6 +148,7 @@ import { urlBase, axiosConfig } from '@/apiConfig';
 import DashboardBreadcrumbs from '@/components/DashboardBreadcrumbs.vue';
 import {
   curationDescriptor,
+  curationSentence,
   useEntityResolver,
   actionMeta,
   statusMeta,
@@ -177,6 +179,7 @@ const descriptor = computed(() =>
     ? curationDescriptor(curation.value)
     : { kindLabel: '', headerRef: { type: 'text' }, targetRef: { type: 'text' } }
 );
+const sentence = computed(() => curationSentence(curation.value, entityMap.value));
 const status = computed(() => statusMeta(curation.value));
 const action = computed(() => actionMeta(curation.value?.action));
 const propertyText = computed(() => propertyLabel(curation.value));

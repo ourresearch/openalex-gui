@@ -3,6 +3,10 @@ import axios from 'axios';
 
 const OX_PREFIX = 'https://openalex.org/';
 
+// Where an author works now (oxjob #4071): the author field, and the property of its curations. The filter keys
+// (`current_institutions.id` ...) are in facetConfigs.js.
+export const CURRENT_INSTITUTIONS = 'current_institutions';
+
 export function shortId(url) {
   if (!url) return '';
   return String(url).replace(OX_PREFIX, '');
@@ -109,6 +113,18 @@ export function curationDescriptor(curation) {
     };
   }
 
+  // Where the author works now (oxjob #4071): one institution added or removed.
+  if (entity === 'authors' && property === CURRENT_INSTITUTIONS) {
+    return {
+      kindLabel: 'Author',
+      headerRef: { type: 'author', id: entityId },
+      actionLabel: `${actionMeta(action).label} current institution`,
+      targetRef: { type: 'institution', id: value },
+      previousTargetRef: null,
+      rawAuthorName: null,
+    };
+  }
+
   if (entity === 'authors') {
     return {
       kindLabel: 'Author',
@@ -190,6 +206,15 @@ export function actionMeta(action) {
   return ACTION_META[action] || { label: action || '—', icon: 'mdi-help-circle-outline' };
 }
 
+// An edit in one sentence, where a verb and a property name don't say it: "Added Boston University as a current
+// institution" (oxjob #4071). '' for every other kind of edit. `entityMap` is useEntityResolver's.
+export function curationSentence(curation, entityMap = {}) {
+  if (curation?.entity !== 'authors' || curation.property !== CURRENT_INSTITUTIONS) return '';
+  const verb = { add: 'Added', remove: 'Removed' }[curation.action];
+  if (!verb) return '';
+  return `${verb} ${entityMap[curation.value]?.display_name || shortId(curation.value)} as a current institution`;
+}
+
 // Single source of truth for the curation lifecycle display (oxjob #198).
 // Driven by `curation.status`, the one word users-api serves for a row
 // (curation_status.derived_status, oxjob #2009); the GUI, the MCP server and
@@ -229,22 +254,26 @@ export function refusedText(errors) {
   return [`${errors.length} couldn't be submitted.`, ...reasons.slice(0, 2)].join(' ');
 }
 
-// The newest curation per work, as the data pipeline resolves them (latest
-// wins; a removal loses to a newer claim of the same author, oxjob #1430).
-// For curations about ONE author (fetchAuthorCurations), so every row is
-// about (work, that author). Returns { shortWorkId: curation }.
-export function latestCurationPerWork(curations, shortWorkId) {
+// The newest curation per item, as the data pipeline resolves them (latest wins). `keyOf` names a row's item.
+export function latestCurationBy(curations, keyOf) {
   const latest = {};
   (curations || []).forEach((c) => {
-    const sid = shortWorkId(c.entity_id);
-    const prev = latest[sid];
+    const key = keyOf(c);
+    const prev = latest[key];
     // Newer by (created, id), as the pipeline orders; ISO timestamps compare
     // as strings, and a missing created counts as oldest.
     const a = c.created || '';
     const b = prev?.created || '';
-    if (!prev || a > b || (a === b && String(c.id) > String(prev.id))) latest[sid] = c;
+    if (!prev || a > b || (a === b && String(c.id) > String(prev.id))) latest[key] = c;
   });
   return latest;
+}
+
+// The newest curation per work (a removal loses to a newer claim of the same
+// author, oxjob #1430). For curations about ONE author (fetchAuthorCurations),
+// so every row is about (work, that author). Returns { shortWorkId: curation }.
+export function latestCurationPerWork(curations, shortWorkId) {
+  return latestCurationBy(curations, (c) => shortWorkId(c.entity_id));
 }
 
 // The works behind an author's open curations, fetched by id so the pending
@@ -290,6 +319,7 @@ const PROPERTY_LABELS = {
 // A curation's property in plain words, by entity where the same name means two things (works.awards are grant
 // links; authors.awards are grants on a profile).
 const ENTITY_PROPERTY_LABELS = {
+  [`authors|${CURRENT_INSTITUTIONS}`]: 'current institution',
   'works|awards': 'grant',
   'works|funders': 'funder',
   'authors|awards': 'grant on profile',

@@ -196,7 +196,7 @@
                 </template>
                 <CurationTooltipBody
                   :icon="actionMeta(curation.action).icon"
-                  :primary="actionMeta(curation.action).label"
+                  :primary="curationSentence(curation, entityMap) || actionMeta(curation.action).label"
                   :secondary="curation.property || '—'"
                 />
               </v-tooltip>
@@ -313,7 +313,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
-import { curationDescriptor, useEntityResolver, actionMeta, entityMeta, refIcon, propertyLabel, formatRelativeShort, formatExactDate, statusMeta, watchReasonLabel } from '@/composables/useCurationDescriptor';
+import { curationDescriptor, curationSentence, useEntityResolver, actionMeta, entityMeta, refIcon, propertyLabel, formatRelativeShort, formatExactDate, statusMeta, watchReasonLabel } from '@/composables/useCurationDescriptor';
 import CurationEntityRef from '@/components/CurationEntityRef.vue';
 import CurationTooltipBody from '@/components/CurationTooltipBody.vue';
 
