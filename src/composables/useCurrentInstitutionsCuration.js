@@ -12,7 +12,8 @@ const fullId = (id) => `https://openalex.org/${id}`;
  * Adding and removing an author's current institutions (oxjob #4071).
  *
  * `author`: the profile as the API serves it. `mode`: who is looking, 'owner', 'organization' (a Member's curator),
- * 'staff' (a site curator) or null (may not edit). users-api holds the rules and applies them to every edit; the page
+ * 'former' (the same for someone whose papers now place them elsewhere: removing only), 'staff' (a site curator) or null
+ * (may not edit). users-api holds the rules and applies them to every edit; the page
  * only offers what they allow, and shows a refusal in users-api's words.
  */
 export function useCurrentInstitutionsCuration({ author, mode }) {
@@ -26,7 +27,7 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
   const rows = computed(() => currentInstitutionRows(
     author.value?.[CURRENT_INSTITUTIONS], mode.value ? curations.value : [], names.value));
   const mayRemove = (row) => !!mode.value && !row.pending
-    && (mode.value !== 'organization' || inOrganization(organization.value, row.lineage));
+    && (!['organization', 'former'].includes(mode.value) || inOrganization(organization.value, row.lineage));
   const choices = computed(() => {
     if (mode.value !== 'organization') return [];
     const shown = new Set(rows.value.map((r) => r.id));
@@ -73,7 +74,7 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
     if (import.meta.server || !id || !who) return;
     let stale = false;
     onCleanup(() => { stale = true; });
-    if (who === 'organization' && !organization.value) {
+    if (['organization', 'former'].includes(who) && !organization.value) {
       fetchOrganization()
         .then((org) => { organization.value = org; })
         .catch((e) => console.warn('organization institution unavailable', e?.message));

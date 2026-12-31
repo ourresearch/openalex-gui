@@ -802,7 +802,7 @@ const isAuthorOwner = computed(() => {
   return !!a && a === normalize(entityData.value.id);
 });
 // A member institution's curators fix their people's profiles with the same tools as the owner (oxjob #2114).
-const { orgMayEdit } = useProfileEditAccess(computed(() => (
+const { orgMayEdit, orgMayRemoveCurrent } = useProfileEditAccess(computed(() => (
   isAuthor.value && !isAuthorOwner.value ? (String(entityData.value?.id || '').match(/A\d+/i) || [''])[0].toUpperCase() : ''
 )));
 const mayEditProfile = computed(() => isAuthorOwner.value || orgMayEdit.value);
@@ -810,6 +810,7 @@ const mayEditProfile = computed(() => isAuthorOwner.value || orgMayEdit.value);
 const currentInstitutionsMode = computed(() => {
   if (isAuthorOwner.value) return 'owner';
   if (orgMayEdit.value) return 'organization';
+  if (orgMayRemoveCurrent.value && entityData.value?.current_institutions?.length) return 'former';
   return store.getters['user/hasSiteWideAccess'] ? 'staff' : null;
 });
 // The pencil on a work's Funders and Grants rows (pathway B, oxjob #3033). Dark until launch: only with users-api's

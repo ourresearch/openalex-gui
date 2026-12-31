@@ -50,7 +50,7 @@
 
     <!-- Focus by hand once the card is open: the field's own autofocus sometimes loses to the menu's. -->
     <v-menu
-      v-else-if="mode"
+      v-else-if="mayAdd"
       v-model="menuOpen"
       :close-on-content-click="false"
       location="bottom start"
@@ -128,7 +128,8 @@ defineOptions({ name: 'AuthorCurrentInstitutions' });
 
 const props = defineProps({
   author: { type: Object, required: true },
-  // Who may edit: 'owner', 'organization' (a Member's curator), 'staff' (a site curator), or null for everyone else.
+  // Who may edit: 'owner', 'organization' (a Member's curator), 'former' (the same, for someone who has moved on: only
+  // removing their institution), 'staff' (a site curator), or null for everyone else.
   mode: { type: String, default: null },
 });
 
@@ -137,7 +138,7 @@ const { rows, choices, busy, mayRemove, add, remove, undo } = useCurrentInstitut
   mode: toRef(props, 'mode'),
 });
 
-const mayAdd = computed(() => (props.mode === 'organization' ? choices.value.length > 0 : !!props.mode));
+const mayAdd = computed(() => (props.mode === 'organization' ? choices.value.length > 0 : ['owner', 'staff'].includes(props.mode)));
 const question = computed(() => (props.mode === 'owner' ? 'Where do you work now?' : 'Add current institution'));
 
 const menuOpen = ref(false);

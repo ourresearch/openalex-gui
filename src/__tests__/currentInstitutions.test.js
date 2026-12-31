@@ -148,6 +148,12 @@ describe('editing', () => {
     expect(c.choices.value).toEqual([]);
     expect(c.rows.value.map(c.mayRemove)).toEqual([true, true, false]);
   });
+
+  it('for someone who has moved on, their old institution may only take itself off', async () => {
+    const c = await start('former', [inst(1, 'Uni'), inst(7, 'Elsewhere')]);
+    expect(c.choices.value).toEqual([]);
+    expect(c.rows.value.map(c.mayRemove)).toEqual([true, false]);
+  });
 });
 
 describe('what a visitor reads', () => {
