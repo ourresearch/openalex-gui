@@ -445,6 +445,7 @@ import { extractIssn, extractLocationId, extractOpenalexId, hasUnquotedWildcard,
 import { ensureIntentModel, classifyQuery } from '@/intent/useIntent';
 import { waitForApiKey } from '@/keyWait';
 import { answerQuestion, oqlForPageUrl, saveThread } from '@/components/NlSearch/nlChat';
+import { sortBeside } from '@/components/NlSearch/oneBox';
 import { validateOql } from '@/components/OqlPlayground/oqlEditorApi';
 import { translateSearch } from '@/dbSearchTranslate';
 import { rememberTranslation } from '@/dbSearchNotes';
@@ -1391,6 +1392,10 @@ async function submitSearch(forceEntityType) {
     else url.pushToRoute(router, { name: 'Serp', params: { entityType: 'works' }, query: { ask: searchString.value } });
     return;
   }
+
+  // One box for searches and questions (`one_box`, oxjob #1660): the search below runs as ever, and
+  // beside it a small model says whether this was a question; then the results page opens the chat.
+  if (store.getters.oneBox) sortBeside(store, searchString.value);
 
   // For semantic search, do a single route push that also cleans incompatible filters/group_by
   if (searchMode.value === 'semantic') {

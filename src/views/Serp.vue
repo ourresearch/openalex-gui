@@ -2,7 +2,8 @@
   <div style="min-height: 80vh">
     <!-- The one-mode page (chat, editable OQL, three formats), behind `nl_search` (oxjob #1744).
          It runs on the oql path below, so it needs the oql flag too (on for all but legacy_ui). -->
-    <nl-serp v-if="oqlFlag && nlSearch" :results-object="resultsObject" :search-error="searchError" />
+    <one-box-serp v-if="oneBox" :results-object="resultsObject" :search-error="searchError" />
+    <nl-serp v-else-if="oqlFlag && nlSearch" :results-object="resultsObject" :search-error="searchError" />
     <oql-serp v-else-if="oqlFlag" :results-object="resultsObject" :search-error="searchError" />
     <expert-serp v-else :results-object="resultsObject" :search-error="searchError" />
   </div>
@@ -30,6 +31,8 @@ import ExpertSerp from '@/components/ExpertSerp.vue';
 import OqlSerp from '@/components/OqlSerp.vue';
 // Flag-gated (oxjob #1744): its own chunk, so nobody without the flag downloads it.
 const NlSerp = defineAsyncComponent(() => import('@/components/NlSearch/NlSerp.vue'));
+// Today's page with the chat beside it, behind `one_box` (oxjob #1660).
+const OneBoxSerp = defineAsyncComponent(() => import('@/components/NlSearch/OneBoxSerp.vue'));
 
 defineOptions({ name: 'Serp' });
 
@@ -86,6 +89,7 @@ const userId = computed(() => store.getters['user/userId']);
 const userSavedSearches = computed(() => store.getters['user/userSavedSearches']);
 const oqlFlag = computed(() => !!store.getters.featureFlags['oql']);
 const nlSearch = computed(() => store.getters.nlSearch);
+const oneBox = computed(() => store.getters.oneBox);
 
 watch(
   effectiveEntityType,

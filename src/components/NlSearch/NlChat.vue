@@ -194,6 +194,11 @@ import tracking from '@/tracking';
 
 defineOptions({ name: 'NlChat' });
 
+const props = defineProps({
+  // false when the chat opened by itself: the search box keeps the cursor (#1660)
+  focusOnOpen: { type: Boolean, default: true },
+});
+
 // `asking`: true while a query is being written, so the page can show it's coming.
 // `choices`: the answer on the page picked one of several matches ({oql, kind, name, sub,
 // search}), so the page can say so above the results (#1744).
@@ -411,12 +416,19 @@ onMounted(() => {
     messages.value = [];
       if (signedIn.value) ask(q);
     else draft.value = q;
-  } else {
+  } else if (props.focusOnOpen) {
     inputEl.value?.focus();
   }
 });
 
-defineExpose({ ask });
+// A question from the page's one search box starts its own conversation (#1660).
+function askNew(text) {
+  if (asking.value) return;
+  messages.value = [];
+  ask(text, { currentQuery: null });
+}
+
+defineExpose({ ask, askNew });
 </script>
 
 <style scoped>
