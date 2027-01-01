@@ -1,5 +1,5 @@
 <template>
-  <v-container class="d-flex justify-center align-center fill-height">
+  <v-container class="welcome-page d-flex justify-center align-center">
     <v-card class="welcome-card" width="440" rounded="xl" elevation="0">
       <div v-if="loading" class="text-center py-8">
         <v-progress-circular indeterminate color="primary" size="32" width="3" />
@@ -85,6 +85,12 @@ async function save(body) {
 </script>
 
 <style scoped>
+/* The page's logo sits over the top 72px, so on a phone the card starts below it (oxjob #4381). */
+.welcome-page {
+  min-height: 100vh;
+  padding-top: 88px;
+  padding-bottom: 88px;
+}
 .welcome-card {
   padding: 36px 32px;
   border: 1px solid rgba(0, 0, 0, 0.08);
