@@ -223,18 +223,30 @@ export function answerAsides(answer) {
 // sites' "Open in Claude" buttons use the web one. 1,500 characters stay under that even in Chinese,
 // where each takes nine in a URL.
 const CLAUDE_MAX_CHARS = 1500;
-export function claudeUrl(question) {
-  const chars = [...String(question ?? '').trim()];  // whole characters: half an emoji can't be encoded
-  const text = chars.slice(0, CLAUDE_MAX_CHARS).join('') + (chars.length > CLAUDE_MAX_CHARS ? '…' : '');
-  return `https://claude.ai/new?q=${encodeURIComponent(`Use OpenAlex to answer this: ${text}`)}`;
+/** `questions`: what the person asked in this chat, oldest first. A follow-up ("only since 2023") means
+ * nothing alone, so the earlier ones go along, newest kept first when they don't all fit. */
+export function claudeUrl(questions) {
+  const asked = questions.map((q) => [...String(q ?? '').trim()]);  // whole characters: half an emoji can't be encoded
+  const last = asked.pop() ?? [];
+  const cut = (chars) => chars.slice(0, CLAUDE_MAX_CHARS).join('') + (chars.length > CLAUDE_MAX_CHARS ? '…' : '');
+  let room = CLAUDE_MAX_CHARS - last.length;
+  const before = [];
+  while (asked.length && asked.at(-1).length <= room) {
+    const q = asked.pop();
+    room -= q.length;
+    before.unshift(`- ${q.join('')}`);
+  }
+  const text = before.length
+    ? `Use OpenAlex to answer this: ${cut(last)}\n\nIt follows on from what I asked before:\n${before.join('\n')}`
+    : `Use OpenAlex to answer this: ${cut(last)}`;
+  return `https://claude.ai/new?q=${encodeURIComponent(text)}`;
 }
 
-/** What the button under the newest answer needs: {question, outOfCredits}, or null for no button. */
+/** What the button under the newest answer needs: {questions}, or null for no button (an error, or mid-question). */
 export function claudeOffer(messages) {
   const [asked, reply] = messages.slice(-2);
-  if (asked?.role !== 'user' || reply?.role !== 'assistant') return null;
-  if (reply.error && !reply.outOfCredits) return null;
-  return { question: asked.text, outOfCredits: !!reply.outOfCredits };
+  if (asked?.role !== 'user' || reply?.role !== 'assistant' || reply.error) return null;
+  return { questions: messages.filter((m) => m?.role === 'user').map((m) => m.text) };
 }
 
 // ---- the thread, kept for the browser tab so a reload doesn't lose it ----------------------

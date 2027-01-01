@@ -130,27 +130,36 @@ describe('Keep going in Claude (#1660)', () => {
   const sent = (u) => new URL(u).searchParams.get('q');
 
   it('opens claude.ai with the question filled in, encoded', () => {
-    expect(claudeUrl(' Who publishes the most on coral bleaching? ')).toBe(
+    expect(claudeUrl([' Who publishes the most on coral bleaching? '])).toBe(
       'https://claude.ai/new?q=Use%20OpenAlex%20to%20answer%20this%3A%20Who%20publishes%20the%20most%20on%20coral%20bleaching%3F',
     );
     const odd = 'R&D + 50% of "AT&T" papers #1?\n¿Cuántos? 珊瑚 🐸';
-    expect(sent(claudeUrl(odd))).toBe(`Use OpenAlex to answer this: ${odd}`);
-    expect([...new URL(claudeUrl(odd)).searchParams.keys()]).toEqual(['q']);
+    expect(sent(claudeUrl([odd]))).toBe(`Use OpenAlex to answer this: ${odd}`);
+    expect([...new URL(claudeUrl([odd])).searchParams.keys()]).toEqual(['q']);
+  });
+
+  it('takes the earlier questions along with a follow-up, the newest first when they do not all fit', () => {
+    expect(sent(claudeUrl(['coral bleaching papers', 'only since 2023']))).toBe(
+      'Use OpenAlex to answer this: only since 2023\n\nIt follows on from what I asked before:\n- coral bleaching papers',
+    );
+    const q = sent(claudeUrl(['x'.repeat(1400), 'frogs', 'toads', 'y'.repeat(200)]));
+    expect(q).toMatch(/- frogs\n- toads$/);
+    expect(q).not.toContain('xx');
   });
 
   it('cuts a very long question, never in the middle of a character', () => {
-    expect(sent(claudeUrl('a'.repeat(1500)))).toMatch(/a$/);
-    const long = claudeUrl('珊'.repeat(5000));
+    expect(sent(claudeUrl(['a'.repeat(1500)]))).toMatch(/a$/);
+    const long = claudeUrl(['toads', '珊'.repeat(5000)]);
     expect(long.length).toBeLessThan(14000);
     expect(sent(long)).toMatch(/珊…$/);
-    expect(sent(claudeUrl('🐸'.repeat(2000)))).toMatch(/🐸…$/);
+    expect(sent(claudeUrl(['🐸'.repeat(2000)]))).toMatch(/🐸…$/);
   });
 
-  it('is offered under the newest answer and when out of credits, not after other errors or mid-question', () => {
+  it('is offered under the newest answer only, not after an error or mid-question', () => {
     const q = { role: 'user', text: 'frogs' };
     const earlier = [{ role: 'user', text: 'toads' }, { role: 'assistant', shownOql: 'x' }];
-    expect(claudeOffer([...earlier, q, { role: 'assistant', shownOql: 'y' }])).toEqual({ question: 'frogs', outOfCredits: false });
-    expect(claudeOffer([q, { role: 'assistant', error: 'Spent.', outOfCredits: true }])).toEqual({ question: 'frogs', outOfCredits: true });
+    expect(claudeOffer([...earlier, q, { role: 'assistant', shownOql: 'y' }])).toEqual({ questions: ['toads', 'frogs'] });
+    expect(claudeOffer([q, { role: 'assistant', error: 'Spent.', outOfCredits: true }])).toBeNull();
     expect(claudeOffer([q, { role: 'assistant', error: 'Too fast.' }])).toBeNull();
     expect(claudeOffer([...earlier, q])).toBeNull();
     expect(claudeOffer([])).toBeNull();

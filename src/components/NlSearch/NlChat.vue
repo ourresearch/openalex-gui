@@ -110,11 +110,8 @@
            link: Plausible records the address of every outside link clicked, and this one holds
            the question. -->
       <div v-if="claude" class="nl-claude">
-        <div v-if="claude.outOfCredits" class="nl-aside nl-claude-note">
-          Claude can still help, but its OpenAlex searches use this same budget.
-        </div>
         <v-btn
-          :variant="claude.outOfCredits ? 'tonal' : 'text'"
+          variant="text"
           size="small"
           color="primary"
           class="text-none"
@@ -122,17 +119,15 @@
           title="Opens Claude in a new tab with your question filled in"
           @click="keepGoingInClaude"
         >Keep going in Claude</v-btn>
-        <v-btn
-          v-if="claude.outOfCredits"
-          variant="text"
-          size="small"
-          class="text-none"
-          to="/pricing#prepaid-usage"
-        >Buy prepaid usage</v-btn>
         <span class="nl-claude-setup">
           First time?
           <a :href="CLAUDE_SETUP_URL" target="_blank" rel="noopener">Connect OpenAlex to Claude</a>
         </span>
+      </div>
+      <!-- Out of credits: no Claude button yet. Its OpenAlex searches use this same budget, so they would
+           be refused too (openalex-api-proxy connector.ts). -->
+      <div v-else-if="outOfCredits" class="nl-claude">
+        <v-btn variant="text" size="small" color="primary" class="text-none" to="/pricing#prepaid-usage">Buy prepaid usage</v-btn>
       </div>
 
       <div v-if="asking" class="nl-msg nl-msg--bot nl-msg--thinking">
@@ -241,9 +236,10 @@ function isCurrent(m) {
 const CLAUDE_SETUP_URL = 'https://help.openalex.org/how-to/ai-assistants/#add-openalex-to-claude';
 const claude = computed(() => claudeOffer(messages.value));
 function keepGoingInClaude() {
-  tracking.trackKeepGoingInClaude(claude.value.outOfCredits ? 'out_of_credits' : 'answer');
-  window.open(claudeUrl(claude.value.question), '_blank', 'noopener,noreferrer');
+  tracking.trackKeepGoingInClaude('answer');
+  window.open(claudeUrl(claude.value.questions), '_blank', 'noopener,noreferrer');
 }
+const outOfCredits = computed(() => !!messages.value.at(-1)?.outOfCredits);
 
 function countLabel(n) {
   const what = n === 1 ? 'result' : 'results';
@@ -596,9 +592,6 @@ defineExpose({ ask });
 /* The text button's label lines up with the answer above it. */
 .nl-claude > .v-btn--variant-text:first-child {
   margin-left: -12px;
-}
-.nl-claude-note {
-  flex: 1 0 100%;
 }
 .nl-claude-setup {
   font-size: 12.5px;
