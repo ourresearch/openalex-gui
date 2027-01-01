@@ -100,6 +100,12 @@
           corrections are made, and after 30 days at most. Any change you make to your own profile takes priority.
         </li>
         <li>
+          <b>Searching without an account.</b> (Added December 31, 2026.) When you first search, or open a page such as an
+          author's, without signing in, the website will keep a random number in your browser. We'll use it only to count
+          your free use apart from other people's on your network. It isn't based on you or your device, it stops working
+          after seven days, and we delete it if you sign in.
+        </li>
+        <li>
           <b>What stays the same.</b> None of these reports lists a person, or shows anyone's searches or the works they
           opened. You can still write to <a href="mailto:privacy@openalex.org">privacy@openalex.org</a> if you'd rather
           not be counted.
