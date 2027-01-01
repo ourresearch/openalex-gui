@@ -106,6 +106,35 @@
         </div>
       </template>
 
+      <!-- Under the newest answer: carry on in the person's own Claude (#1660). A button, not a
+           link: Plausible records the address of every outside link clicked, and this one holds
+           the question. -->
+      <div v-if="claude" class="nl-claude">
+        <div v-if="claude.outOfCredits" class="nl-aside nl-claude-note">
+          Claude can still help, but its OpenAlex searches use this same budget.
+        </div>
+        <v-btn
+          :variant="claude.outOfCredits ? 'tonal' : 'text'"
+          size="small"
+          color="primary"
+          class="text-none"
+          append-icon="mdi-open-in-new"
+          title="Opens Claude in a new tab with your question filled in"
+          @click="keepGoingInClaude"
+        >Keep going in Claude</v-btn>
+        <v-btn
+          v-if="claude.outOfCredits"
+          variant="text"
+          size="small"
+          class="text-none"
+          to="/pricing#prepaid-usage"
+        >Buy prepaid usage</v-btn>
+        <span class="nl-claude-setup">
+          First time?
+          <a :href="CLAUDE_SETUP_URL" target="_blank" rel="noopener">Connect OpenAlex to Claude</a>
+        </span>
+      </div>
+
       <div v-if="asking" class="nl-msg nl-msg--bot nl-msg--thinking">
         <span class="nl-dots"><span /><span /><span /></span>
         <span class="nl-thinking-text">
@@ -161,9 +190,10 @@ import { validateOql, getEntityRecord, searchEntityIds } from '@/components/OqlP
 import { waitForApiKey } from '@/keyWait';
 import {
   answerQuestion, oqlForPageUrl, buildHistory, loadThread, saveThread, answerAlternatives, swapEntity, searchName,
-  unsureLookup,
+  unsureLookup, claudeOffer, claudeUrl,
 } from '@/components/NlSearch/nlChat';
 import { EXAMPLE_QUESTIONS } from '@/components/NlSearch/nlExamples';
+import tracking from '@/tracking';
 
 defineOptions({ name: 'NlChat' });
 
@@ -207,6 +237,13 @@ function isCurrent(m) {
   return !!m.shownOql && collapse(m.shownOql) === collapse(route.query.oql || store.getters.shownOql);
 }
 
+
+const CLAUDE_SETUP_URL = 'https://help.openalex.org/how-to/ai-assistants/#add-openalex-to-claude';
+const claude = computed(() => claudeOffer(messages.value));
+function keepGoingInClaude() {
+  tracking.trackKeepGoingInClaude(claude.value.outOfCredits ? 'out_of_credits' : 'answer');
+  window.open(claudeUrl(claude.value.question), '_blank', 'noopener,noreferrer');
+}
 
 function countLabel(n) {
   const what = n === 1 ? 'result' : 'results';
@@ -549,6 +586,23 @@ defineExpose({ ask });
   color: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
+}
+.nl-claude {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+/* The text button's label lines up with the answer above it. */
+.nl-claude > .v-btn--variant-text:first-child {
+  margin-left: -12px;
+}
+.nl-claude-note {
+  flex: 1 0 100%;
+}
+.nl-claude-setup {
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.5);
 }
 .nl-md :deep(p:last-child) {
   margin-bottom: 4px;
