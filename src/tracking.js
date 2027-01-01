@@ -64,7 +64,7 @@ const tracking = {
         //console.log("search.store plausible props", props);
         plausible('search', {props});
     },
-    // `from`: "answer" or "out_of_credits". Never the question (#1660).
+    // `from`: "answer" or "low_credits". Never the question (#1660).
     trackKeepGoingInClaude(from) {
         plausible('keep-going-in-claude', {props: {from}});
     },

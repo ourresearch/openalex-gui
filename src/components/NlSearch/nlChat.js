@@ -33,14 +33,14 @@ export async function askQueryText({ text, currentQuery = null, history = [] }) 
     const resp = await axios.post(`${urlBase.api}/query/text`, body, axiosConfig());
     return resp.data;
   } catch (e) {
-    throw Object.assign(new Error(friendlyError(e)), { outOfCredits: isOutOfCredits(e) });
+    throw Object.assign(new Error(friendlyError(e)), { outOfCredits: isOutOfCredits(e), lowCredits: isLowOnCredits(e) });
   }
 }
 
 /**
  * One question to the chat's assistant message: {role, route, note, asides, answer, link, count,
- * oql, sort, how, shownOql}, or {role, error} when it fails or finds nothing (with outOfCredits:
- * true when that is why). Never throws.
+ * oql, sort, how, shownOql}, or {role, error} when it fails or finds nothing (with outOfCredits
+ * or lowCredits: true when that is why). Never throws.
  * Shared by the chat and the homepage box, which waits on the landing page for it (#1744).
  */
 export async function answerQuestion({ text, currentQuery = null, history = [] }) {
@@ -69,7 +69,7 @@ export async function answerQuestion({ text, currentQuery = null, history = [] }
     }
     return msg;
   } catch (e) {
-    return { role: 'assistant', error: e.message, ...(e.outOfCredits && { outOfCredits: true }) };
+    return { role: 'assistant', error: e.message, ...(e.outOfCredits && { outOfCredits: true }), ...(e.lowCredits && { lowCredits: true }) };
   }
 }
 
@@ -80,6 +80,11 @@ export async function answerQuestion({ text, currentQuery = null, history = [] }
  */
 export function isOutOfCredits(e) {
   return e?.response?.status === 429 && e.response.data?.reason === 'daily_budget';
+}
+
+/** Too little left for a question, but enough for ordinary searches, Claude's too (the proxy's question reserve). */
+export function isLowOnCredits(e) {
+  return e?.response?.status === 429 && e.response.data?.reason === 'question_reserve';
 }
 
 // `retryAfter`: seconds until the budget refills.
@@ -242,10 +247,11 @@ export function claudeUrl(questions) {
   return `https://claude.ai/new?q=${encodeURIComponent(text)}`;
 }
 
-/** What the button under the newest answer needs: {questions}, or null for no button (an error, or mid-question). */
+/** What the button under the newest answer needs: {questions}, or null for no button (mid-question, or an error
+ * other than lowCredits: Claude can still search then). */
 export function claudeOffer(messages) {
   const [asked, reply] = messages.slice(-2);
-  if (asked?.role !== 'user' || reply?.role !== 'assistant' || reply.error) return null;
+  if (asked?.role !== 'user' || reply?.role !== 'assistant' || (reply.error && !reply.lowCredits)) return null;
   return { questions: messages.filter((m) => m?.role === 'user').map((m) => m.text) };
 }
 

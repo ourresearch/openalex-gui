@@ -119,13 +119,15 @@
           title="Opens Claude in a new tab with your question filled in"
           @click="keepGoingInClaude"
         >Keep going in Claude</v-btn>
+        <v-btn v-if="lowCredits" variant="text" size="small" class="text-none" to="/pricing#prepaid-usage">Buy prepaid usage</v-btn>
         <span class="nl-claude-setup">
           First time?
           <a :href="CLAUDE_SETUP_URL" target="_blank" rel="noopener">Connect OpenAlex to Claude</a>
         </span>
       </div>
-      <!-- Out of credits: no Claude button yet. Its OpenAlex searches use this same budget, so they would
-           be refused too (openalex-api-proxy connector.ts). -->
+      <!-- Out of credits: no Claude button. Its OpenAlex searches use this same budget, so they would be
+           refused too (openalex-api-proxy connector.ts). Low on credits still gets it: questions stop
+           while there is enough left for searches. -->
       <div v-else-if="outOfCredits" class="nl-claude">
         <v-btn variant="text" size="small" color="primary" class="text-none" to="/pricing#prepaid-usage">Buy prepaid usage</v-btn>
       </div>
@@ -236,10 +238,11 @@ function isCurrent(m) {
 const CLAUDE_SETUP_URL = 'https://help.openalex.org/how-to/ai-assistants/#add-openalex-to-claude';
 const claude = computed(() => claudeOffer(messages.value));
 function keepGoingInClaude() {
-  tracking.trackKeepGoingInClaude('answer');
+  tracking.trackKeepGoingInClaude(lowCredits.value ? 'low_credits' : 'answer');
   window.open(claudeUrl(claude.value.questions), '_blank', 'noopener,noreferrer');
 }
 const outOfCredits = computed(() => !!messages.value.at(-1)?.outOfCredits);
+const lowCredits = computed(() => !!messages.value.at(-1)?.lowCredits);
 
 function countLabel(n) {
   const what = n === 1 ? 'result' : 'results';

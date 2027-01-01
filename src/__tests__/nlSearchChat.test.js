@@ -12,7 +12,7 @@ vi.mock('@/components/OqlPlayground/oqlEditorApi', () => ({ validateOql: vi.fn(a
 import axios from 'axios';
 import {
   askQueryText, friendlyError, sortToSortBy, oqlForAnswer, oqlForPageUrl, answerAsides, buildHistory, loadThread, saveThread,
-  retryShortThrottle, stepsLine, answerQuestion, isOutOfCredits, claudeUrl, claudeOffer,
+  retryShortThrottle, stepsLine, answerQuestion, isOutOfCredits, isLowOnCredits, claudeUrl, claudeOffer,
 } from '../components/NlSearch/nlChat';
 import { api } from '@/api';
 import { defaultFormat, normalizeView, answerView, DEFAULT_VIEW } from '../components/NlSearch/nlChart';
@@ -108,6 +108,9 @@ describe('out of credits, or only too fast (#1660)', () => {
     expect(isOutOfCredits(err(429, '<html>Too many requests</html>'))).toBe(false);
     expect(isOutOfCredits(err(503, SPENT))).toBe(false);
     expect(isOutOfCredits(new Error('Network Error'))).toBe(false);
+    const LOW = { ...SPENT, reason: 'question_reserve', message: 'Questions in plain words need at least $0.10 of budget left.' };
+    expect([isOutOfCredits(err(429, LOW)), isLowOnCredits(err(429, LOW)), isLowOnCredits(err(429, SPENT))]).toEqual([false, true, false]);
+    expect(friendlyError(err(429, LOW))).toBe(LOW.message);
   });
 
   it('out of credits says so and when the budget refills; the other limits keep the API message', () => {
@@ -161,6 +164,7 @@ describe('Keep going in Claude (#1660)', () => {
     expect(claudeOffer([...earlier, q, { role: 'assistant', shownOql: 'y' }])).toEqual({ questions: ['toads', 'frogs'] });
     expect(claudeOffer([q, { role: 'assistant', error: 'Spent.', outOfCredits: true }])).toBeNull();
     expect(claudeOffer([q, { role: 'assistant', error: 'Too fast.' }])).toBeNull();
+    expect(claudeOffer([q, { role: 'assistant', error: 'Questions need $0.10.', lowCredits: true }])).toEqual({ questions: ['frogs'] });
     expect(claudeOffer([...earlier, q])).toBeNull();
     expect(claudeOffer([])).toBeNull();
   });
