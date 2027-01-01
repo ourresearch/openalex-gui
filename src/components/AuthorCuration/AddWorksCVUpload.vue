@@ -121,6 +121,9 @@
                       · <span class="font-italic">{{ item.oaWork.primary_location.source.display_name }}</span>
                     </span>
                   </div>
+                  <div v-if="cvEntryText(item.cvPublication)" class="text-caption text-medium-emphasis cv-entry">
+                    From your file: {{ cvEntryText(item.cvPublication) }}
+                  </div>
 
                   <!-- Authorship matching: show candidate names -->
                   <div class="mt-2" v-if="item._matchState !== 'added'">
@@ -212,6 +215,12 @@
               <div>
                 <span class="text-body-2">{{ item.oaWork.display_name }}</span>
                 <span class="text-caption text-medium-emphasis ml-1">{{ item.oaWork.publication_year }}</span>
+                <span v-if="item.oaWork.primary_location?.source?.display_name" class="text-caption text-medium-emphasis">
+                  · <span class="font-italic">{{ item.oaWork.primary_location.source.display_name }}</span>
+                </span>
+                <div v-if="cvEntryText(item.cvPublication)" class="text-caption cv-entry">
+                  From your file: {{ cvEntryText(item.cvPublication) }}
+                </div>
               </div>
             </div>
           </div>
@@ -254,6 +263,7 @@ import axios from 'axios';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import { findMatchedAuthorshipCascadeDetail } from './addWorksSearch.helpers.js';
 import { CV_PARSE_TIMEOUT_MS, cvParseErrorMessage } from './cvParseError.js';
+import { cvEntryText } from './cvEntryText.js';
 
 defineOptions({ name: 'AddWorksCVUpload' });
 
