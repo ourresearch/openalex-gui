@@ -12,7 +12,7 @@ vi.mock('@/components/OqlPlayground/oqlEditorApi', () => ({ validateOql: vi.fn(a
 import axios from 'axios';
 import {
   askQueryText, friendlyError, sortToSortBy, oqlForAnswer, oqlForPageUrl, answerAsides, buildHistory, loadThread, saveThread,
-  retryShortThrottle, stepsLine, answerQuestion,
+  retryShortThrottle, stepsLine, answerQuestion, isOutOfCredits, isLowOnCredits, claudeUrl, claudeOffer,
 } from '../components/NlSearch/nlChat';
 import { api } from '@/api';
 import { defaultFormat, normalizeView, answerView, DEFAULT_VIEW } from '../components/NlSearch/nlChart';
@@ -79,6 +79,94 @@ describe('friendlyError', () => {
     expect(friendlyError(err(422))).toMatch(/couldn't turn that into a query/);
     expect(friendlyError(err(502))).toMatch(/didn't answer/);
     expect(friendlyError(new Error('Network Error'))).toMatch(/Couldn't reach OpenAlex/);
+  });
+});
+
+// The refusals as openalex-api-proxy writes them (src/index.ts, "Handle rate limit exceeded").
+const SPENT = {
+  error: 'Rate limit exceeded', reason: 'daily_budget', retryAfter: 3600, dailyRemainingUsd: 0, prepaidRemainingUsd: 0,
+  message: 'Insufficient budget. Writing a query from plain words costs what the language model costs (usually $0.02-0.05) '
+    + 'and needs some budget left; you have $0 daily budget and $0 prepaid balance remaining. Daily budget resets at '
+    + '05:12 UTC. Add funds at https://openalex.org/pricing',
+};
+const TOO_FAST = {
+  error: 'Rate limit exceeded', reason: 'requests_per_second', perSecondLimit: 10, retryAfter: 1, dailyRemainingUsd: 0.4,
+  message: 'Rate limit exceeded: this key can send 10 requests per second. Your daily budget is not affected ($0.4 left today). Retry after 1s.',
+};
+const NEW_ACCOUNT = {
+  error: 'Rate limit exceeded', reason: 'first_dollar', retryAfter: 240,
+  message: 'New accounts spend their first $1 at up to $0.25 every 5 minutes, so a new key can\'t be emptied in a minute.',
+};
+
+describe('out of credits, or only too fast (#1660)', () => {
+  beforeEach(() => axios.post.mockReset());
+
+  it('only a spent daily budget is out of credits', () => {
+    expect(isOutOfCredits(err(429, SPENT))).toBe(true);
+    expect(isOutOfCredits(err(429, TOO_FAST))).toBe(false);
+    expect(isOutOfCredits(err(429, NEW_ACCOUNT))).toBe(false);
+    expect(isOutOfCredits(err(429, '<html>Too many requests</html>'))).toBe(false);
+    expect(isOutOfCredits(err(503, SPENT))).toBe(false);
+    expect(isOutOfCredits(new Error('Network Error'))).toBe(false);
+    const LOW = { ...SPENT, reason: 'question_reserve', message: 'Questions in plain words need at least $0.10 of budget left.' };
+    expect([isOutOfCredits(err(429, LOW)), isLowOnCredits(err(429, LOW)), isLowOnCredits(err(429, SPENT))]).toEqual([false, true, false]);
+    expect(friendlyError(err(429, LOW))).toBe(LOW.message);
+  });
+
+  it('out of credits says so and when the budget refills; the other limits keep the API message', () => {
+    expect(friendlyError(err(429, SPENT))).toMatch(/^You've used up today's OpenAlex budget\. It refills at \d\d:\d\d UTC\.$/);
+    expect(friendlyError(err(429, { reason: 'daily_budget' }))).toBe("You've used up today's OpenAlex budget.");
+    expect(friendlyError(err(429, TOO_FAST))).toBe(TOO_FAST.message);
+    expect(friendlyError(err(429, NEW_ACCOUNT))).toBe(NEW_ACCOUNT.message);
+    expect(friendlyError(err(429))).toBe("You've hit a rate or credit limit. Try again in a minute.");
+  });
+
+  it('marks the chat message, so the chat can offer a way on', async () => {
+    axios.post.mockRejectedValueOnce(err(429, SPENT));
+    expect((await answerQuestion({ text: 'frogs' })).outOfCredits).toBe(true);
+    axios.post.mockRejectedValueOnce(err(429, TOO_FAST));
+    expect(await answerQuestion({ text: 'frogs' })).toEqual({ role: 'assistant', error: TOO_FAST.message });
+  });
+});
+
+describe('Keep going in Claude (#1660)', () => {
+  const sent = (u) => new URL(u).searchParams.get('q');
+
+  it('opens claude.ai with the question filled in, encoded', () => {
+    expect(claudeUrl([' Who publishes the most on coral bleaching? '])).toBe(
+      'https://claude.ai/new?q=Use%20OpenAlex%20to%20answer%20this%3A%20Who%20publishes%20the%20most%20on%20coral%20bleaching%3F',
+    );
+    const odd = 'R&D + 50% of "AT&T" papers #1?\n¿Cuántos? 珊瑚 🐸';
+    expect(sent(claudeUrl([odd]))).toBe(`Use OpenAlex to answer this: ${odd}`);
+    expect([...new URL(claudeUrl([odd])).searchParams.keys()]).toEqual(['q']);
+  });
+
+  it('takes the earlier questions along with a follow-up, the newest first when they do not all fit', () => {
+    expect(sent(claudeUrl(['coral bleaching papers', 'only since 2023']))).toBe(
+      'Use OpenAlex to answer this: only since 2023\n\nIt follows on from what I asked before:\n- coral bleaching papers',
+    );
+    const q = sent(claudeUrl(['x'.repeat(1400), 'frogs', 'toads', 'y'.repeat(200)]));
+    expect(q).toMatch(/- frogs\n- toads$/);
+    expect(q).not.toContain('xx');
+  });
+
+  it('cuts a very long question, never in the middle of a character', () => {
+    expect(sent(claudeUrl(['a'.repeat(1500)]))).toMatch(/a$/);
+    const long = claudeUrl(['toads', '珊'.repeat(5000)]);
+    expect(long.length).toBeLessThan(14000);
+    expect(sent(long)).toMatch(/珊…$/);
+    expect(sent(claudeUrl(['🐸'.repeat(2000)]))).toMatch(/🐸…$/);
+  });
+
+  it('is offered under the newest answer only, not after an error or mid-question', () => {
+    const q = { role: 'user', text: 'frogs' };
+    const earlier = [{ role: 'user', text: 'toads' }, { role: 'assistant', shownOql: 'x' }];
+    expect(claudeOffer([...earlier, q, { role: 'assistant', shownOql: 'y' }])).toEqual({ questions: ['toads', 'frogs'] });
+    expect(claudeOffer([q, { role: 'assistant', error: 'Spent.', outOfCredits: true }])).toBeNull();
+    expect(claudeOffer([q, { role: 'assistant', error: 'Too fast.' }])).toBeNull();
+    expect(claudeOffer([q, { role: 'assistant', error: 'Questions need $0.10.', lowCredits: true }])).toEqual({ questions: ['frogs'] });
+    expect(claudeOffer([...earlier, q])).toBeNull();
+    expect(claudeOffer([])).toBeNull();
   });
 });
 

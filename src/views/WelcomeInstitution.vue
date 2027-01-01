@@ -1,12 +1,12 @@
 <template>
-  <v-container class="d-flex justify-center align-center fill-height">
+  <v-container class="welcome-page d-flex justify-center align-center">
     <v-card class="welcome-card" width="440" rounded="xl" elevation="0">
       <div v-if="loading" class="text-center py-8">
         <v-progress-circular indeterminate color="primary" size="32" width="3" />
       </div>
       <template v-else>
         <h1 class="text-h6 font-weight-medium mb-2">{{ suggestion ? copy.confirm(suggestion.name) : copy.ask }}</h1>
-        <p class="text-body-2 text-medium-emphasis mb-6">{{ copy.why }}</p>
+        <p class="text-caption text-medium-emphasis mb-5">{{ copy.why }}</p>
         <v-alert v-if="failed" type="warning" variant="tonal" density="compact" class="mb-4">{{ failed }}</v-alert>
         <template v-if="suggestion">
           <v-btn block size="large" color="primary" variant="flat" rounded="lg" :loading="saving"
@@ -30,7 +30,7 @@ import { useStore } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
 import { sanitizeRedirectPath } from '@/util';
 import InstitutionPicker from '@/components/User/InstitutionPicker.vue';
-import { copy } from '@/components/User/institutionAnswer.js';
+import { copy, answerToShow } from '@/components/User/institutionAnswer.js';
 import { afterQuestion } from '@/institutionQuestion';
 
 defineOptions({ name: 'WelcomeInstitution' });
@@ -70,7 +70,7 @@ async function save(body) {
   if (saving.value) return;
   saving.value = true;
   try {
-    await store.dispatch('user/saveInstitutionAnswer', body);
+    await store.dispatch('user/saveInstitutionAnswer', answerToShow(body));
     goOn();
   } catch (e) {
     console.error('Saving the institution failed:', e?.message);
@@ -85,6 +85,12 @@ async function save(body) {
 </script>
 
 <style scoped>
+/* The page's logo sits over the top 72px, so on a phone the card starts below it (oxjob #4381). */
+.welcome-page {
+  min-height: 100vh;
+  padding-top: 88px;
+  padding-bottom: 88px;
+}
 .welcome-card {
   padding: 36px 32px;
   border: 1px solid rgba(0, 0, 0, 0.08);

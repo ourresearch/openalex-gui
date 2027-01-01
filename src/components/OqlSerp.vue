@@ -5,6 +5,7 @@
   <div class="oql-serp" :class="{ 'oql-serp--stacked': !mdAndUp }">
     <group-by-sidebar v-if="!isSemanticSearch" :results-object="resultsObject" />
     <div class="oql-serp-main">
+      <slot name="above" />
       <serp-input-container :results-object="resultsObject" :search-error="searchError" />
     </div>
   </div>

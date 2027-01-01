@@ -11,7 +11,7 @@ import { entityConfigs } from '@/entityConfigs';
 import { facetsByCategory } from '@/facetConfigUtils';
 import { urlBase, axiosConfig } from '@/apiConfig';
 import { api } from '@/api';
-import { NEW_OQL_FLAG, NL_SEARCH_FLAG, pickOql } from '@/oqlForm';
+import { NEW_OQL_FLAG, NL_SEARCH_FLAG, ONE_BOX_FLAG, pickOql } from '@/oqlForm';
 import { hasBrowser } from '@/utils/env';
 
 // oxjob #1689 Nuxt trial: SSR-safe localStorage read (the server has none).
@@ -46,6 +46,8 @@ const stateDefaults = function () {
         responseTime: null,
         resultsCount: null,
         isLoading: false,
+        // A question typed in the one search box, for the results page's chat: {text, route, at} (oxjob #1660).
+        boxQuestion: null,
         snackbarIsOpen: false,
         snackbarMsg: "",
         snackbarIcon: null,
@@ -244,6 +246,9 @@ return createStore({
             state.queryObjectError = null;
             state.queryObjectLoading = false;
         },
+        setBoxQuestion(state, question) {
+            state.boxQuestion = question;
+        },
         setOqlSubmitError(state, error) {
             state.oqlSubmitError = error;
         },
@@ -440,11 +445,15 @@ return createStore({
         // The one-mode search page (`nl_search`, oxjob #1744) always shows it: it reads like
         // English and carries the sort (", most cited first"), which today's form drops.
         newOql(state, getters) {
-            return !!getters.featureFlags[NEW_OQL_FLAG] || !!getters.featureFlags[NL_SEARCH_FLAG];
+            return !!getters.featureFlags[NEW_OQL_FLAG] || !!getters.featureFlags[NL_SEARCH_FLAG] || getters.oneBox;
         },
         // The one-mode search page: chat, editable OQL, three formats (oxjob #1744).
         nlSearch(state, getters) {
-            return !!getters.featureFlags[NL_SEARCH_FLAG];
+            return !!getters.featureFlags[NL_SEARCH_FLAG] && !getters.oneBox;
+        },
+        // One search box over today's results page (oxjob #1660).
+        oneBox(state, getters) {
+            return !!getters.featureFlags[ONE_BOX_FLAG] && !getters.featureFlags.legacy_ui;
         },
         // The canonical OQL to show for the current results (see oqlForm.js); every display
         // and the URL projection read this, so a rewrite and the flag can't drift apart.

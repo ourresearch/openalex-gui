@@ -4,7 +4,7 @@ import { api } from '@/api';
 export const copy = {
   confirm: (name) => `Are you with ${name}?`,
   ask: 'Which institution are you with?',
-  why: "We ask so we can count how many people use OpenAlex at each institution. Your answer isn't shown publicly and doesn't change what your account can do.",
+  why: "We'll show this on your author profile.",
   yes: "Yes, that's right",
   no: 'No, choose another',
   searchLabel: 'Search for your university, institute or company',
@@ -19,6 +19,19 @@ export const copy = {
   save: 'Continue',
   tryAgain: "We couldn't save that. Please try once more.",
 };
+
+// What we send when someone answers on a page that says copy.why. Only an answer with `shown` goes on their profile: older
+// answers, and pages opened before the wording changed, were told "Your answer isn't shown publicly" (oxjob #4071). Never
+// send it from a page that doesn't say so.
+export function answerToShow(body) {
+  return { ...body, shown: true };
+}
+
+// What settings says under the institution: whether this answer goes on the profile, as the person was told when they gave it.
+export function settingsNote(answer) {
+  if (!answer) return copy.why;
+  return answer.answer === 'institution' && answer.shown === true ? copy.why : copy.settingsWhy;
+}
 
 // "https://openalex.org/I193662353" -> "I193662353"
 export function shortInstitutionId(id) {

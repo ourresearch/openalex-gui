@@ -141,7 +141,8 @@
          readable column (like the search card above it); Advanced = full width. -->
     <!-- A pipeline query (#1536) answers with groups and calculated columns, not rows. -->
     <div v-if="!searchError && isPipeline" class="serp-results-region">
-      <oql-pipeline-results :results-object="resultsObject" />
+      <one-box-answer v-if="$store.getters.oneBox" :results-object="resultsObject" />
+      <oql-pipeline-results v-else :results-object="resultsObject" />
     </div>
     <div v-else-if="!searchError" class="serp-results-region">
       <selection-banner v-if="mode !== 'basic'" class="mb-2" />
@@ -310,6 +311,8 @@ import SerpHeaderActions from '@/components/Serp/SerpHeaderActions.vue';
 import SerpDownloadButton from '@/components/Serp/SerpDownloadButton.vue';
 import OqlPipelineResults from '@/components/Serp/OqlPipelineResults.vue';
 import SortMenu from '@/components/Serp/SortMenu.vue';
+// Only with `one_box` (oxjob #1660): a calculation as a chart, not just a table.
+const OneBoxAnswer = defineAsyncComponent(() => import('@/components/NlSearch/OneBoxAnswer.vue'));
 import { mirrorModeToResultsView } from '@/components/Serp/resultsViewMirror';
 import { useQueryOrder } from '@/composables/useQueryOrder';
 import { isPipelineResponse, isPipelineOqo, formatCost } from '@/oqlPipeline';

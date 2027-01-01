@@ -64,6 +64,10 @@ const tracking = {
         //console.log("search.store plausible props", props);
         plausible('search', {props});
     },
+    // `from`: "answer" or "low_credits". Never the question (#1660).
+    trackKeepGoingInClaude(from) {
+        plausible('keep-going-in-claude', {props: {from}});
+    },
     trackJavaScriptError(message, source, lineno, colno, error) {
         console.log("Tracking JavaScript error", message, source, lineno, colno, error);
         plausible('javascript-error', {

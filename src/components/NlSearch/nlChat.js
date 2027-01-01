@@ -16,6 +16,7 @@ import { validateOql } from '@/components/OqlPlayground/oqlEditorApi';
 import { withRefusalPolicy } from '@/requestRefusal';
 import { getEntityType } from '@/openalexId';
 import { findLinks } from '@/components/OqlPlayground/oqlLinks';
+import { budgetReset } from '@/budgetReset';
 
 // Routes whose answer is a query to run (the help desk answers in words instead). The query writer's
 // free routes (#2432): an identifier, the full name of an institution, journal, funder or person, and
@@ -32,13 +33,14 @@ export async function askQueryText({ text, currentQuery = null, history = [] }) 
     const resp = await axios.post(`${urlBase.api}/query/text`, body, axiosConfig());
     return resp.data;
   } catch (e) {
-    throw new Error(friendlyError(e));
+    throw Object.assign(new Error(friendlyError(e)), { outOfCredits: isOutOfCredits(e), lowCredits: isLowOnCredits(e) });
   }
 }
 
 /**
  * One question to the chat's assistant message: {role, route, note, asides, answer, link, count,
- * oql, sort, how, shownOql}, or {role, error} when it fails or finds nothing. Never throws.
+ * oql, sort, how, shownOql}, or {role, error} when it fails or finds nothing (with outOfCredits
+ * or lowCredits: true when that is why). Never throws.
  * Shared by the chat and the homepage box, which waits on the landing page for it (#1744).
  */
 export async function answerQuestion({ text, currentQuery = null, history = [] }) {
@@ -67,8 +69,29 @@ export async function answerQuestion({ text, currentQuery = null, history = [] }
     }
     return msg;
   } catch (e) {
-    return { role: 'assistant', error: e.message };
+    return { role: 'assistant', error: e.message, ...(e.outOfCredits && { outOfCredits: true }), ...(e.lowCredits && { lowCredits: true }) };
   }
+}
+
+/**
+ * Out of credits, or only too fast? Both are a 429; the API's `reason` tells them apart
+ * (openalex-api-proxy src/index.ts, "Handle rate limit exceeded"). "daily_budget": today's budget and
+ * any prepaid credit are spent. "requests_per_second" and "first_dollar" (a new account's pace) clear by waiting.
+ */
+export function isOutOfCredits(e) {
+  return e?.response?.status === 429 && e.response.data?.reason === 'daily_budget';
+}
+
+/** Too little left for a question, but enough for ordinary searches, Claude's too (the proxy's question reserve). */
+export function isLowOnCredits(e) {
+  return e?.response?.status === 429 && e.response.data?.reason === 'question_reserve';
+}
+
+// `retryAfter`: seconds until the budget refills.
+function outOfCreditsText(retryAfter) {
+  const used = "You've used up today's OpenAlex budget.";
+  if (!(retryAfter > 0)) return used;
+  return `${used} It refills at ${budgetReset(Date.now() + retryAfter * 1000).clock}.`;
 }
 
 /** What to tell the person when /query/text fails. Never throws. */
@@ -81,6 +104,7 @@ export function friendlyError(e) {
     return msg || "I couldn't turn that into a query. Try saying what you want (works, authors, "
       + 'institutions, journals...) and how to narrow it.';
   }
+  if (isOutOfCredits(e)) return outOfCreditsText(e.response.data.retryAfter);
   if (status === 429) return msg || "You've hit a rate or credit limit. Try again in a minute.";
   if (status === 502 || status === 503 || status === 504) return "The model didn't answer this time. Try again.";
   if (status === 400) return msg || "That question didn't go through. Try rewording it.";
@@ -196,6 +220,39 @@ export function answerAsides(answer) {
   if (answer?.out_of_reach) out.push({ kind: 'out_of_reach', label: 'Out of reach', text: answer.out_of_reach });
   if (answer?.howto) out.push({ kind: 'howto', label: 'How to', text: answer.howto });
   return out;
+}
+
+// ---- "Keep going in Claude" (#1660, Jason 31 Dec 2026) --------------------------------------
+// claude.ai/new?q= fills in Claude's message box; the person sends it. Anthropic documents this link for
+// the desktop app only (support.claude.com article 14729294: text cut at about 14,000 characters); docs
+// sites' "Open in Claude" buttons use the web one. 1,500 characters stay under that even in Chinese,
+// where each takes nine in a URL.
+const CLAUDE_MAX_CHARS = 1500;
+/** `questions`: what the person asked in this chat, oldest first. A follow-up ("only since 2023") means
+ * nothing alone, so the earlier ones go along, newest kept first when they don't all fit. */
+export function claudeUrl(questions) {
+  const asked = questions.map((q) => [...String(q ?? '').trim()]);  // whole characters: half an emoji can't be encoded
+  const last = asked.pop() ?? [];
+  const cut = (chars) => chars.slice(0, CLAUDE_MAX_CHARS).join('') + (chars.length > CLAUDE_MAX_CHARS ? '…' : '');
+  let room = CLAUDE_MAX_CHARS - last.length;
+  const before = [];
+  while (asked.length && asked.at(-1).length <= room) {
+    const q = asked.pop();
+    room -= q.length;
+    before.unshift(`- ${q.join('')}`);
+  }
+  const text = before.length
+    ? `Use OpenAlex to answer this: ${cut(last)}\n\nIt follows on from what I asked before:\n${before.join('\n')}`
+    : `Use OpenAlex to answer this: ${cut(last)}`;
+  return `https://claude.ai/new?q=${encodeURIComponent(text)}`;
+}
+
+/** What the button under the newest answer needs: {questions}, or null for no button (mid-question, or an error
+ * other than lowCredits: Claude can still search then). */
+export function claudeOffer(messages) {
+  const [asked, reply] = messages.slice(-2);
+  if (asked?.role !== 'user' || reply?.role !== 'assistant' || (reply.error && !reply.lowCredits)) return null;
+  return { questions: messages.filter((m) => m?.role === 'user').map((m) => m.text) };
 }
 
 // ---- the thread, kept for the browser tab so a reload doesn't lose it ----------------------

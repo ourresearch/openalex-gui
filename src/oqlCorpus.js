@@ -5,7 +5,7 @@
 // in the corpus by its regen script, so this mirror needs no live parser.
 // `oxurl_status` (ok rows): has-oxurl | oql-only | translator-bug |
 // server-unsupported. `oxurl` is null for oql-only rows. See #345 / #384.
-// corpus version: 2; rows: 235.
+// corpus version: 2; rows: 237.
 
 export const oqlCorpus = [
   {
@@ -12174,5 +12174,57 @@ export const oqlCorpus = [
       ]
     },
     "oxurl": "https://openalex.org/works?filter=raw_affiliation_strings.search.exact:%22Paris-Saclay%22"
+  },
+  {
+    "id": 245,
+    "tags": [
+      "filter"
+    ],
+    "provenance": {
+      "type": "spec design",
+      "label": "Where the author works now, as they or a curator set it (oxjob #4071)",
+      "url": null
+    },
+    "oxurl_status": "has-oxurl",
+    "status": "ok",
+    "oql": "authors where current institution is (I111088046 [Boston University])",
+    "note": "Never `last known institution`, which is read off the author's papers.",
+    "diagnostic": "",
+    "oqo": {
+      "get_rows": "authors",
+      "filter_rows": [
+        {
+          "column_id": "current_institutions.lineage",
+          "value": "I111088046"
+        }
+      ]
+    },
+    "oxurl": "https://openalex.org/authors?filter=current_institutions.lineage:I111088046"
+  },
+  {
+    "id": 246,
+    "tags": [
+      "filter"
+    ],
+    "provenance": {
+      "type": "spec design",
+      "label": "That current institution only, not its labs and institutes (oxjob #4071)",
+      "url": null
+    },
+    "oxurl_status": "has-oxurl",
+    "status": "ok",
+    "oql": "authors where exact current institution is (I111088046 [Boston University])",
+    "note": "",
+    "diagnostic": "",
+    "oqo": {
+      "get_rows": "authors",
+      "filter_rows": [
+        {
+          "column_id": "current_institutions.id",
+          "value": "I111088046"
+        }
+      ]
+    },
+    "oxurl": "https://openalex.org/authors?filter=current_institutions.id:I111088046"
   }
 ];
