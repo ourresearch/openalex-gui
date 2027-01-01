@@ -2,9 +2,12 @@
 // small model says whether the text was a question. Only then does the chat step in (OneBoxSerp.vue).
 import axios from 'axios';
 import { axiosConfig, urlBase } from '@/apiConfig';
+import { waitForUiToken } from '@/uiProvenance';
 
 /** The server answers "search" itself after 2 s; past this, nobody is waiting for the chat any more. */
 export const SORT_WAIT_MS = 3000;
+/** The sorter takes only the website's own token, which lands a moment after the site opens. */
+export const TOKEN_WAIT_MS = 3000;
 /** A question older than this is from a page the person has left. */
 export const FRESH_MS = 5000;
 
@@ -12,6 +15,7 @@ export const FRESH_MS = 5000;
 export async function sortText(text) {
   if (!text || text.length > 1000) return 'search';
   try {
+    if (!await waitForUiToken(TOKEN_WAIT_MS)) return 'search';
     const { data } = await axios.post(`${urlBase.api}/query/sort`, { text }, { ...axiosConfig(), timeout: SORT_WAIT_MS });
     return data?.route === 'ask' || data?.route === 'help' ? data.route : 'search';
   } catch (e) {

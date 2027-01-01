@@ -3,13 +3,15 @@ import axios from 'axios';
 import { sortText, sortBeside, takeQuestion, FRESH_MS } from '@/components/NlSearch/oneBox';
 
 vi.mock('axios', () => ({ default: { post: vi.fn() } }));
+const waitForUiToken = vi.hoisted(() => vi.fn());
+vi.mock('@/uiProvenance', () => ({ waitForUiToken }));
 vi.mock('@/apiConfig', () => ({ urlBase: { api: 'https://api.test' }, axiosConfig: () => ({ headers: { 'X-T': '1' } }) }));
 
 const fakeStore = () => {
   const s = { asked: null, commits: 0, commit(name, v) { if (name === 'setBoxQuestion') { s.asked = v; s.commits += 1; } } };
   return s;
 };
-beforeEach(() => { axios.post.mockReset(); });
+beforeEach(() => { axios.post.mockReset(); waitForUiToken.mockReset(); waitForUiToken.mockResolvedValue('t'); });
 
 describe('the one search box (#1660)', () => {
   it('asks with the text alone, in the body, never the address', async () => {
@@ -26,6 +28,12 @@ describe('the one search box (#1660)', () => {
   ])('reads %s as a search', async (_, set) => {
     set();
     expect(await sortText('kelp')).toBe('search');
+  });
+
+  it('waits for the website token, and without one sends nothing', async () => {
+    waitForUiToken.mockResolvedValue(null);
+    expect(await sortText('who cites Doudna most?')).toBe('search');
+    expect(axios.post).not.toHaveBeenCalled();
   });
 
   it('sends nothing for empty or very long text', async () => {
