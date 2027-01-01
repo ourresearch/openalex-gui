@@ -4,7 +4,7 @@ import { api } from '@/api';
 export const copy = {
   confirm: (name) => `Are you with ${name}?`,
   ask: 'Which institution are you with?',
-  why: "Your answer isn't shown publicly.",
+  why: "We'll show this on your author profile.",
   yes: "Yes, that's right",
   no: 'No, choose another',
   searchLabel: 'Search for your university, institute or company',
@@ -19,6 +19,18 @@ export const copy = {
   save: 'Continue',
   tryAgain: "We couldn't save that. Please try once more.",
 };
+
+// Until 31 Dec 2026 the question said "Your answer isn't shown publicly" (oxjob #4381). Those answers stay private until
+// the person says yes. The line is a day late, for pages opened before the change. users-api answered_at is UTC, no zone.
+export const SHOWN_SINCE = Date.parse('2027-01-02T12:00:00Z');
+
+// What settings says under the institution: an institution given since then goes on the profile, everything else stays private.
+export function settingsNote(answer) {
+  if (!answer) return copy.why;
+  const at = answer.answered_at || '';
+  const answered = Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/.test(at) ? at : `${at}Z`);
+  return answer.answer === 'institution' && answered >= SHOWN_SINCE ? copy.why : copy.settingsWhy;
+}
 
 // "https://openalex.org/I193662353" -> "I193662353"
 export function shortInstitutionId(id) {

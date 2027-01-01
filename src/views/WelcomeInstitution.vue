@@ -6,7 +6,7 @@
       </div>
       <template v-else>
         <h1 class="text-h6 font-weight-medium mb-2">{{ suggestion ? copy.confirm(suggestion.name) : copy.ask }}</h1>
-        <p class="text-body-2 text-medium-emphasis mb-6">{{ copy.why }}</p>
+        <p class="text-caption text-medium-emphasis mb-5">{{ copy.why }}</p>
         <v-alert v-if="failed" type="warning" variant="tonal" density="compact" class="mb-4">{{ failed }}</v-alert>
         <template v-if="suggestion">
           <v-btn block size="large" color="primary" variant="flat" rounded="lg" :loading="saving"
