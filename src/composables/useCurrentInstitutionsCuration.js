@@ -151,8 +151,18 @@ export function useCurrentInstitutionsCuration({ author, mode }) {
   async function undo(row) {
     busy.value = row.id;
     try {
+      const profile = authorId.value;
       await store.dispatch('user/deleteAuthorCuration', row.curationId);
-      curations.value = curations.value.filter((c) => c.id !== row.curationId);
+      let left = curations.value;
+      if (row.pending === 'add') {
+        // Canceling one that came from their sign-up answer leaves a 'remove' in its place, and then we don't ask about
+        // it. If we can't tell, we don't ask either.
+        left = await store.dispatch('user/fetchProfileCurations', { authorId: profile, property: CURRENT_INSTITUTIONS });
+      }
+      if (profile === authorId.value) {
+        if (!left) account.value = null;
+        curations.value = (left || curations.value).filter((c) => c.id !== row.curationId);
+      }
       store.commit('snackbar', row.pending === 'add' ? 'Addition canceled.' : 'Removal canceled.');
     } catch (e) {
       store.commit('snackbar', e?.response?.data?.message || "Couldn't cancel. Please try again.");

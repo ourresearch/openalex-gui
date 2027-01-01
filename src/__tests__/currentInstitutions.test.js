@@ -106,8 +106,9 @@ describe('editing', () => {
       { entity: 'authors', entity_id: url('A1'), property: 'current_institutions', action: 'add', value: url('I2') }]);
     expect(c.rows.value).toMatchObject([{ name: 'Two', pending: 'add' }]);
     expect(said()).toEqual(['Added Two. The profile changes the next day.']);
+    answer([]);
     await c.undo(c.rows.value[0]);
-    expect(dispatch).toHaveBeenLastCalledWith('user/deleteAuthorCuration', 'c1');
+    expect(dispatch).toHaveBeenCalledWith('user/deleteAuthorCuration', 'c1');
     expect(c.rows.value).toEqual([]);
   });
 
@@ -222,6 +223,20 @@ describe('asking an author "Do you work at X now?"', () => {
     expect(c.ask.value).toBe(null);
     await c.undo(c.rows.value[0]);
     expect(c.ask.value).toEqual({ id: 'I3', name: 'Boston University' });
+  });
+
+  it('not again about one that came from their sign-up answer and that they just canceled', async () => {
+    const fromAnswer = { ...edit('c1', 'add', 3), decided_by: 'account_answer' };
+    for (const left of [[edit('c2', 'remove', 3)], null]) {  // users-api leaves a 'remove'; null: couldn't read them
+      const curations = [fromAnswer];
+      const c = await open({ account: told('I3', 'BU'), curations });
+      expect(c.rows.value).toMatchObject([{ id: 'I3', pending: 'add' }]);
+      const before = dispatch.getMockImplementation();
+      dispatch.mockImplementation(async (name, ...rest) => (name === 'user/fetchProfileCurations' ? left : before(name, ...rest)));
+      await c.undo(c.rows.value[0]);
+      expect(c.rows.value).toEqual([]);
+      plain(c);
+    }
   });
 
   it('not when there is no institution on the account, whatever the reason', async () => {
