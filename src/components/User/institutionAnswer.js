@@ -4,7 +4,7 @@ import { api } from '@/api';
 export const copy = {
   confirm: (name) => `Are you with ${name}?`,
   ask: 'Which institution are you with?',
-  why: "We ask so we can count how many people use OpenAlex at each institution. Your answer isn't shown publicly and doesn't change what your account can do.",
+  why: "Your answer isn't shown publicly.",
   yes: "Yes, that's right",
   no: 'No, choose another',
   searchLabel: 'Search for your university, institute or company',

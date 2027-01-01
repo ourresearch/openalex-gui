@@ -34,13 +34,32 @@
                 variant="outlined"
                 density="comfortable"
                 type="text"
-                name="name"
-                id="signup-name"
-                v-model="name"
+                :name="oneName ? 'name' : 'given-name'"
+                :autocomplete="oneName ? 'name' : 'given-name'"
+                id="signup-first-name"
+                v-model="firstName"
                 autofocus
-                label="Your name"
+                :label="oneName ? 'Your name' : 'First name'"
+                hide-details
                 class="mb-3"
               />
+              <v-text-field
+                v-if="!oneName"
+                variant="outlined"
+                density="comfortable"
+                type="text"
+                name="family-name"
+                autocomplete="family-name"
+                id="signup-last-name"
+                v-model="lastName"
+                label="Last name"
+                hide-details
+              />
+              <div class="text-right mb-3">
+                <v-btn variant="text" size="small" class="text-medium-emphasis px-1" @click="oneName = !oneName">
+                  {{ oneName ? 'I have a first and last name' : 'I only have one name' }}
+                </v-btn>
+              </div>
 
               <v-text-field
                 variant="outlined"
@@ -112,6 +131,7 @@ import { useHead } from '@unhead/vue';
 import { useTurnstile } from '@/composables/useTurnstile';
 import { sanitizeRedirectPath } from '@/util';
 import OrcidSignInButton from '@/components/Orcid/OrcidSignInButton.vue';
+import { fullName } from '@/components/User/signupName.js';
 
 defineOptions({ name: 'SignupPage' });
 
@@ -125,7 +145,9 @@ useHead({ title: 'Sign up for OpenAlex' });
 // Pre-fill from ?email= so a user bounced here from the login form (their email
 // had no account) doesn't have to retype it.
 const email = ref(route.query.email || '');
-const name = ref('');
+const firstName = ref('');
+const lastName = ref('');
+const oneName = ref(false);
 const isLoading = ref(false);
 const isEmailAlreadyInUse = ref(false);
 const magicLinkSent = ref(false);
@@ -155,7 +177,7 @@ const emailErrorMessage = computed(() => {
 const isFormDisabled = computed(() => {
   const emailRegex = /^[^@]+@[^@]+\.[^@]+$/;
   const isEmailValid = emailRegex.test(email.value);
-  const isNameValid = !!name.value?.trim();
+  const isNameValid = !!firstName.value?.trim() && (oneName.value || !!lastName.value?.trim());
   return isLoading.value || !isEmailValid || !isNameValid;
 });
 
@@ -174,7 +196,9 @@ const resetForm = () => {
   magicLinkSent.value = false;
   magicLinkEmail.value = '';
   email.value = '';
-  name.value = '';
+  firstName.value = '';
+  lastName.value = '';
+  oneName.value = false;
   isEmailAlreadyInUse.value = false;
 };
 
@@ -187,7 +211,7 @@ const submit = async () => {
       isLoading.value = true;
       return store.dispatch('user/requestSignupEmail', {
         email: email.value,
-        displayName: name.value,
+        displayName: fullName(firstName.value, oneName.value ? '' : lastName.value),
         turnstileToken,
         // Carry the destination into the emailed link so a user who signs up
         // mid-task lands back where they started (oxjob #855).
