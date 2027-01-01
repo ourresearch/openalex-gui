@@ -1258,3 +1258,78 @@ describe('a compound family name printed with a hyphen (oxjob #4176)', () => {
       .toEqual({ idx: 0, tier: 4, candidateIdxs: [0] });
   });
 });
+
+describe('a seat printed in the Arabic script for a profile named in Latin letters (oxjob #4530, ZD 31536)', () => {
+  // A5066418457 as served on 1 Jan 2027 and W4291004526's byline (Urdu, as
+  // page 1 of the PDF prints it; the owner is seat 3, without "Rizvi").
+  const NAME = 'Syeda Shumaila Rubab Rizvi';
+  const ALTS = ['Rizivi, Syeda Shumaila Rubab Rizivi', 'Rizvi, Shumaila Rubab', 'Rizvi, Syeda Shumaila Rubab',
+    'Shumaila Rubab Rizvi Shah  , Syeda', 'Syeda Shumaila Rubab Razvī', 'Syeda Shumaila Rubab Rizvi'];
+  const W4291004526 = mkWork('سجاد علی رئیسی', 'ثمینہ ہنجرا', 'سیدہ شمائلہ رباب');
+
+  it('W4291004526: a DOI or ID lookup offers the owner\'s seat 3', () => {
+    expect(findMatchedAuthorshipCascadeDetail(W4291004526, NAME, { alternatives: ALTS }))
+      .toEqual({ idx: 2, tier: 3, candidateIdxs: [2], via: 'arabic' });
+    expect(findMatchedAuthorshipCascade(W4291004526, NAME)).toBe(2);
+  });
+
+  it('each co-author\'s Latin name finds only their own seat', () => {
+    expect(findMatchedAuthorshipCascade(W4291004526, 'Sajjad Ali Raeesi')).toBe(0);
+    expect(findMatchedAuthorshipCascade(W4291004526, 'Samina Hanjra')).toBe(1);
+    expect(findMatchedAuthorshipCascade(W4291004526, 'Muhammad Usman Khan')).toBe(-1);
+  });
+
+  it('refuses when two seats fit, and never reads a one-word seat', () => {
+    expect(findMatchedAuthorshipCascadeDetail(mkWork('محمد عثمان', 'محمد عثمان خان'), 'Muhammad Usman Khan'))
+      .toEqual({ idx: -1, tier: 'ambiguous', candidateIdxs: [0, 1], via: 'arabic' });
+    expect(findMatchedAuthorshipCascade(mkWork('رباب'), 'Rubab Rizvi')).toBe(-1);
+  });
+
+  it('needs two words of two or more letters, in the name\'s order', () => {
+    // "Ali" is one skeleton letter: 'محمد علی' has only one long word in common.
+    expect(findMatchedAuthorshipCascade(mkWork('محمد علی'), 'Muhammad Ali Raza')).toBe(-1);
+    expect(findMatchedAuthorshipCascade(mkWork('رباب شمائلہ'), 'Shumaila Rubab Rizvi')).toBe(-1);
+  });
+
+  it('tells a vowel-initial word and a final -i apart (Ahmad/Ahmadi, Saedy/Asadi)', () => {
+    expect(findMatchedAuthorshipCascade(mkWork('حامد احمدی'), 'Hamed Ahmad')).toBe(-1);
+    expect(findMatchedAuthorshipCascade(mkWork('حامد احمدی'), 'Hamed Ahmadi')).toBe(0);
+    expect(findMatchedAuthorshipCascade(mkWork('سعید اسدی'), 'Saeed Saedy')).toBe(-1);
+    expect(findMatchedAuthorshipCascade(mkWork('سعید اسدی'), 'Saeed Asadi')).toBe(0);
+  });
+
+  it('reads a final -a written with ye, alef maksura for ye, and a Persian alef before "st"', () => {
+    expect(findMatchedAuthorshipCascade(mkWork('مرتضی جمالی'), 'Morteza Jamali')).toBe(0);
+    expect(findMatchedAuthorshipCascade(mkWork('على رضا کمالى'), 'Ali Reza Kamali')).toBe(0);
+    expect(findMatchedAuthorshipCascade(mkWork('استوارت هال', 'رادنی استارک'), 'Stuart Hall')).toBe(0);
+    expect(findMatchedAuthorshipCascade(mkWork('مسعود یوسفی', 'استوارت هال'), 'Stuart Hall')).toBe(1);
+  });
+
+  it('needs the long vowels the script writes (Hossein/Hassan, Mahmoud/Mohammad, Nozari/Nazari)', () => {
+    expect(findMatchedAuthorshipCascade(mkWork('حسین هاشمی'), 'Hassan Hashemi')).toBe(-1);
+    expect(findMatchedAuthorshipCascade(mkWork('حسین هاشمی'), 'Hossein Hashemi')).toBe(0);
+    expect(findMatchedAuthorshipCascade(mkWork('محمود کرمی'), 'Mohammad Karami')).toBe(-1);
+    expect(findMatchedAuthorshipCascade(mkWork('محمود کرمی'), 'Mahmoud Karami')).toBe(0);
+    expect(findMatchedAuthorshipCascade(mkWork('حامد نوذری'), 'Hamid Nazari')).toBe(-1);
+  });
+
+  it('uses only the profile\'s other names that share two words with its display name', () => {
+    // A co-author's name picked up from a wrong work doesn't count.
+    const work = mkWork('علی رضا علیزاده');
+    expect(findMatchedAuthorshipCascade(work, 'Abouzar Najafi', { alternatives: ['Ali Reza Alizadeh'] })).toBe(-1);
+    expect(findMatchedAuthorshipCascade(work, 'Alireza Alizadeh Najafi', { alternatives: ['Ali Reza Alizadeh Najafi'] })).toBe(0);
+  });
+
+  it('leaves every earlier rule and a name typed in the Arabic script as they were', () => {
+    // A Latin seat the strict rules find still wins.
+    expect(findMatchedAuthorshipCascadeDetail(mkWork('سیدہ شمائلہ رباب', 'S. S. R. Rizvi'), NAME))
+      .toEqual({ idx: 1, tier: 1, candidateIdxs: [1] });
+    // Not for an Arabic-script query (#1562's rules decide those).
+    expect(findMatchedAuthorshipCascade(mkWork('Syeda Shumaila Rubab'), 'سیدہ شمائلہ رباب رضوی')).toBe(-1);
+  });
+
+  it('does not move a name-search row onto another seat', () => {
+    const work = mkWork('Samina Hanjra', 'سیدہ شمائلہ رباب');
+    expect(ownerSeatForNameRow(work, 0, NAME)).toBe(0);
+  });
+});

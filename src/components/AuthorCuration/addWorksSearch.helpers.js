@@ -3,9 +3,14 @@
 // src/__tests__/addWorksSearch.helpers.test.js).
 
 import {
+  arabicSkeleton,
   foldName,
+  hasArabicLetters,
   hasNonLatinLetters,
+  latinSkeleton,
   romanizations,
+  skeletonConsonants,
+  skeletonsMatch,
   spellingKey,
 } from './nameScripts.js';
 
@@ -513,7 +518,9 @@ export function findMatchedAuthorshipCascade(work, queryName, opts) {
 export function ownerSeatForNameRow(work, typedIdx, profileName) {
   if (typedIdx < 0 || !(profileName || '').trim()) return typedIdx;
   const d = findMatchedAuthorshipCascadeDetail(work, profileName);
-  if (d.idx < 0 || d.idx === typedIdx || d.tier === 4) return typedIdx;
+  // Nor the Arabic-script skeleton rule (oxjob #4530): it is looser than
+  // tiers 1-3 and only decides a DOI, ID or title lookup.
+  if (d.idx < 0 || d.idx === typedIdx || d.tier === 4 || d.via === 'arabic') return typedIdx;
   const typedName = authorshipName(work.authorships[typedIdx]);
   if (carriesFamilyName(typedName, profileName)) return typedIdx;
   return d.idx;
@@ -627,7 +634,67 @@ export function findMatchedAuthorshipCascadeDetail(work, queryName, opts) {
     return verdict(r);
   }
 
-  return alternativesVerdict(alternatives, queryName, candVariants, cross);
+  const alt = alternativesVerdict(alternatives, queryName, candVariants, cross);
+  if (alt.tier !== 'none') return alt;
+  return arabicScriptVerdict(names, queryName, alternatives);
+}
+
+// The last rule (oxjob #4530, ZD 31536): a seat printed in the Arabic script
+// (Arabic, Urdu, Persian) for a profile whose names are all in Latin
+// letters. A claimed owner whose paper prints "سیدہ شمائلہ رباب" could not
+// add it to "Syeda Shumaila Rubab Rizvi": no rule above reads that script
+// (#1562's romanizations cover Cyrillic and Greek), and the profile carries
+// no Arabic-script name. Runs only when everything above found nothing, and
+// only for a Latin name. Words compare by consonant skeleton
+// (`arabicSkeleton`, `latinSkeleton`): every word of the seat, in order,
+// must be a word of the display name or of one of the profile's Latin
+// names that share its family name or two of its words, with at least two
+// words of two or more consonants (a seat may leave words out, as this one leaves out
+// "Rizvi"). The seat must be the only one that fits; two or more is a
+// refusal with the tied slots.
+function arabicScriptVerdict(names, queryName, alternatives) {
+  if (hasNonLatinLetters(queryName)) return noMatch();
+  // Each reading of a Latin name, hyphens also read as word breaks
+  // ("Salami-Kalajahi"), as word parts; words without a consonant drop out.
+  const skeletons = n => nameTokenVariants(n).concat(hyphenVariants(n) || [])
+    .map(t => t.map(latinSkeleton).filter(Boolean))
+    .filter(sk => sk.filter(w => skeletonConsonants(w) >= 2).length >= 2);
+  const own = skeletons(queryName);
+  // Only the profile's other names that share the display name's family
+  // name or two of its words: an alternative can be a co-author's name
+  // picked up from a wrong work ("Ali Reza Alizadeh" on "Abouzar Najafi").
+  const same = (a, b) => skeletonConsonants(a) >= 2 && a.cons === b.cons;
+  const shares = sk => own.some(o => sk.some(w => same(w, o[o.length - 1])) ||
+    sk.filter(w => o.some(x => same(w, x))).length >= 2);
+  const readings = own.concat((alternatives || [])
+    .filter(n => n && !hasNonLatinLetters(n))
+    .flatMap(skeletons)
+    .filter(shares));
+  if (!readings.length) return noMatch();
+  const hits = [];
+  names.forEach((name, i) => {
+    if (!hasArabicLetters(name) || /\p{Script=Latin}/u.test(name)) return;
+    const seat = nameTokens(name).map(arabicSkeleton);
+    if (seat.some(w => !w)) return;
+    if (readings.some(r => skeletonWithinName(seat, r))) hits.push(i);
+  });
+  if (!hits.length) return noMatch();
+  return verdict({ hits, tier: 3, via: 'arabic' });
+}
+
+// Every seat word, in order, is a distinct later word of the name; two or
+// more of them have two or more consonants.
+function skeletonWithinName(seat, name) {
+  if (seat.length < 2) return false;
+  let j = 0;
+  let full = 0;
+  for (const w of seat) {
+    while (j < name.length && !skeletonsMatch(w, name[j])) j++;
+    if (j >= name.length) return false;
+    if (skeletonConsonants(w) >= 2) full++;
+    j++;
+  }
+  return full >= 2;
 }
 
 // A tie at the any-token overlap (tier 4), the loosest rule, may be broken
