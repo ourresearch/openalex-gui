@@ -374,6 +374,7 @@ export function useAuthorWorksCuration({ authorId, authorName, works }) {
     isPendingRemoval,
     pendingRemovalCurationId: (workId) =>
       pendingRemovals.value[shortId(workId)],
+    reconcile,
     onAddWork,
     removeSelected,
     undoRemoval,
