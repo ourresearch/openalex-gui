@@ -19,7 +19,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import SettingsRow from '@/components/Settings/SettingsRow.vue';
 import InstitutionPicker from '@/components/User/InstitutionPicker.vue';
-import { copy, settingsNote } from './institutionAnswer.js';
+import { copy, settingsNote, answerToShow } from './institutionAnswer.js';
 
 defineOptions({ name: 'InstitutionSettingsRow' });
 
@@ -47,7 +47,7 @@ async function save(body) {
   saving.value = true;
   failed.value = false;
   try {
-    state.value = await store.dispatch('user/saveInstitutionAnswer', body);
+    state.value = await store.dispatch('user/saveInstitutionAnswer', answerToShow(body));
     open.value = false;
   } catch (e) {
     console.error('Saving the institution failed:', e?.message);

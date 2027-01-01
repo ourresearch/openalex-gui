@@ -20,16 +20,17 @@ export const copy = {
   tryAgain: "We couldn't save that. Please try once more.",
 };
 
-// Until 31 Dec 2026 the question said "Your answer isn't shown publicly" (oxjob #4381). Those answers stay private until
-// the person says yes. The line is a day late, for pages opened before the change. users-api answered_at is UTC, no zone.
-export const SHOWN_SINCE = Date.parse('2027-01-02T12:00:00Z');
+// What we send when someone answers on a page that says copy.why. Only an answer with `shown` goes on their profile: older
+// answers, and pages opened before the wording changed, were told "Your answer isn't shown publicly" (oxjob #4071). Never
+// send it from a page that doesn't say so.
+export function answerToShow(body) {
+  return { ...body, shown: true };
+}
 
-// What settings says under the institution: an institution given since then goes on the profile, everything else stays private.
+// What settings says under the institution: whether this answer goes on the profile, as the person was told when they gave it.
 export function settingsNote(answer) {
   if (!answer) return copy.why;
-  const at = answer.answered_at || '';
-  const answered = Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/.test(at) ? at : `${at}Z`);
-  return answer.answer === 'institution' && answered >= SHOWN_SINCE ? copy.why : copy.settingsWhy;
+  return answer.answer === 'institution' && answer.shown === true ? copy.why : copy.settingsWhy;
 }
 
 // "https://openalex.org/I193662353" -> "I193662353"

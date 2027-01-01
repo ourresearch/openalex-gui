@@ -30,7 +30,7 @@ import { useStore } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
 import { sanitizeRedirectPath } from '@/util';
 import InstitutionPicker from '@/components/User/InstitutionPicker.vue';
-import { copy } from '@/components/User/institutionAnswer.js';
+import { copy, answerToShow } from '@/components/User/institutionAnswer.js';
 import { afterQuestion } from '@/institutionQuestion';
 
 defineOptions({ name: 'WelcomeInstitution' });
@@ -70,7 +70,7 @@ async function save(body) {
   if (saving.value) return;
   saving.value = true;
   try {
-    await store.dispatch('user/saveInstitutionAnswer', body);
+    await store.dispatch('user/saveInstitutionAnswer', answerToShow(body));
     goOn();
   } catch (e) {
     console.error('Saving the institution failed:', e?.message);

@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/api', () => ({ api: {} }));
 import { fullName } from '@/components/User/signupName.js';
-import { copy, settingsNote } from '@/components/User/institutionAnswer.js';
+import { copy, settingsNote, answerToShow } from '@/components/User/institutionAnswer.js';
 
 describe('the name from the two sign-up boxes (#4381)', () => {
   it('joins first and last name', () => {
@@ -23,22 +24,34 @@ describe('the name from the two sign-up boxes (#4381)', () => {
 });
 
 describe('the institution screen (#4381)', () => {
-  it('says the answer goes on the author profile, in Jason\'s words', () => {
+  it('says the answer goes on the author profile, in one short line', () => {
     expect(copy.why).toBe("We'll show this on your author profile.");
   });
 
-  it('keeps the old promise in settings for answers given under it', () => {
-    const at = (answered_at, answer = 'institution') => settingsNote({ answer, answered_at });
-    expect(at('2026-12-28T10:00:00.123456')).toBe(copy.settingsWhy);
-    expect(at('2027-01-02T11:59:59')).toBe(copy.settingsWhy);
-    expect(at(null)).toBe(copy.settingsWhy);
-    expect(at('2027-01-02T12:00:00')).toBe(copy.why);
-    expect(at('2027-03-01T10:00:00+00:00')).toBe(copy.why);
+  it('marks an answer given under those words, and only adds the mark', () => {
+    expect(answerToShow({ answer: 'institution', id: 'I1' })).toEqual({ answer: 'institution', id: 'I1', shown: true });
+    expect(answerToShow({ answer: 'none' })).toEqual({ answer: 'none', shown: true });
+  });
+
+  it('keeps the old promise in settings for answers given under it, whatever their date', () => {
+    expect(settingsNote({ answer: 'institution', answered_at: '2026-12-28T10:00:00' })).toBe(copy.settingsWhy);
+    expect(settingsNote({ answer: 'institution', shown: false, answered_at: '2027-03-01T10:00:00' })).toBe(copy.settingsWhy);
+    expect(settingsNote({ answer: 'institution', shown: null })).toBe(copy.settingsWhy);
+    expect(settingsNote({ answer: 'institution', shown: true })).toBe(copy.why);
   });
 
   it('never says a missing or typed-in institution goes on the profile', () => {
-    expect(settingsNote({ answer: 'none', answered_at: '2027-03-01T10:00:00' })).toBe(copy.settingsWhy);
-    expect(settingsNote({ answer: 'not_listed', answered_at: '2027-03-01T10:00:00' })).toBe(copy.settingsWhy);
+    expect(settingsNote({ answer: 'none', shown: true })).toBe(copy.settingsWhy);
+    expect(settingsNote({ answer: 'not_listed', shown: true })).toBe(copy.settingsWhy);
     expect(settingsNote(null)).toBe(copy.why);
+  });
+});
+
+// A page that saves an answer must say it is shown, and say so to users-api: the two go together.
+describe.each(['src/views/WelcomeInstitution.vue', 'src/components/User/InstitutionSettingsRow.vue'])('%s', (file) => {
+  it('shows the wording and sends the mark', () => {
+    const source = readFileSync(file, 'utf8');
+    expect(source).toContain('{{ copy.why }}');
+    expect(source).toContain("dispatch('user/saveInstitutionAnswer', answerToShow(body))");
   });
 });
