@@ -8,6 +8,9 @@ import {
   hasReviews, isFromAuthors, linksParams, reviewRows, reviewWorkIds, reviewWorksParams, reviewsHeading,
 } from '@/workReviews';
 
+// What the site asks before the 9 Feb 2027 merge; after it: worksMerge.test.js (oxjob #1437).
+vi.mock('@/mergedWorks.mjs', () => ({ WORKS_MERGED: false, WORKS_TOTAL_WORDS: '' }));
+
 vi.mock('@/components/Entity/EntityDatumRow.vue', async () => {
   const { h: hh } = await import('vue');
   return { default: { name: 'EntityDatumRow', props: ['filterKey', 'data', 'type', 'showMissing'], render() { return hh('div', `[row ${this.filterKey}]`); } } };

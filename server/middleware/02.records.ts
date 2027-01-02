@@ -117,6 +117,9 @@ export default defineEventHandler(async (event) => {
   // the merged-id 301 and the 404, so a merged short id is two cheap hops.
   if (pathname !== ref.canonicalPath) return redirect(event, ref.canonicalPath + search)
 
+  // ?preview=merged shows works counts as they will be after the merge (oxjob #1437): the browser asks for them.
+  if (new URLSearchParams(search).get('preview') === 'merged') return spaShell(event, 'preview')
+
   const header = (name: string) => getRequestHeader(event, name)
   const verified = isVerifiedCaller(header)
   // #2104: a process that fell behind gives unverified requests that already waited

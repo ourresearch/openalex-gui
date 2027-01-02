@@ -277,6 +277,7 @@ import { selectedValues as oqoSelectedValues, selectedRange as oqoSelectedRange,
 import { exportArrayToCsv } from '@/utils/csvExport';
 import { initialGroupsRequest, needsGroupsFetch, beginGroupsRequest, settleGroupsRequest } from '@/groupsRequestState';
 import { refusalReason } from '@/requestRefusal';
+import { defaultCorpus } from '@/worksCorpus';
 
 import BarGraph from '@/components/BarGraph.vue';
 import GroupByTableRow from '@/components/GroupBy/GroupByTableRow.vue';
@@ -602,7 +603,7 @@ const groupsRequestSignature = () => {
   // toggling it never refetches and the facets keep the other corpus's counts
   // (#642, found by Inist). The fetch itself is corpus-correct: makeGroupByUrl
   // reads the corpus selection from the live route.
-  const corpusSig = url.corpusFromRouteQuery(route.query) || (route.query.include_xpac === 'true' ? 'all' : 'core');
+  const corpusSig = url.corpusFromRouteQuery(route.query) || (route.query.include_xpac === 'true' ? 'all' : defaultCorpus());
   // The search scope and text ride top-level ?search.* params, not ?filter=, and
   // makeGroupByUrl copies them into the facet request; without them here, switching
   // Title & abstract <-> Title, abstract & fulltext never refetched the facets

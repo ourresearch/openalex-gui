@@ -367,6 +367,7 @@ import { exportToCsv } from "@/utils/csvExport";
 import CollectionImportProgress from "@/components/Collection/CollectionImportProgress.vue";
 import { liveFilterLimit } from "@/collectionLimits";
 import { idsOpenAlexFilter } from "@/utils/selectionExport";
+import { everyWorkParam } from "@/worksCorpus";
 
 const route = useRoute();
 const router = useRouter();
@@ -570,11 +571,14 @@ async function loadCollection() {
   }
 }
 
+// include_parts (after the merge, oxjob #1437) is a works parameter; the other lists ignore include_xpac.
+const everyMemberParam = () => (collection.value.entity_type === "works" ? everyWorkParam() : "include_xpac");
+
 function membersUrl(p, per) {
   // include_xpac=true so is_xpac works (silently dropped by ?filter= by default)
   // aren't hidden from a works-collection's member list (API gotcha).
   let u = `${urlBase.api}/${collection.value.entity_type}?filter=collection:${collection.value.id}`
-    + `&include_xpac=true&per_page=${per}&page=${p}`;
+    + `&${everyMemberParam()}=true&per_page=${per}&page=${p}`;
   if (searchTerm.value) u += `&search=${encodeURIComponent(searchTerm.value)}`;
   return u;
 }
@@ -628,7 +632,7 @@ async function loadResultsFromMembers() {
   let records = [];
   if (ids.length && ID_FILTER_TYPES.has(collection.value.entity_type)) {
     const r = await axios.get(
-      `${urlBase.api}/${guiEntityType.value}?filter=${idsOpenAlexFilter(ids)}&include_xpac=true&per_page=${perPage}`,
+      `${urlBase.api}/${guiEntityType.value}?filter=${idsOpenAlexFilter(ids)}&${everyMemberParam()}=true&per_page=${perPage}`,
       axiosConfig(),
     );
     records = r.data?.results || [];

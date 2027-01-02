@@ -399,6 +399,13 @@ export default {
       commit("bumpEdit", "push");
     },
 
+    // The same query on the default works list, whatever corpus an old link named (oxjob #1437).
+    clearCorpus({ commit }) {
+      commit("patchQueryOqo", { corpus: undefined });
+      commit("patchPaging", { page: undefined, cursor: undefined });
+      commit("bumpEdit", "push");
+    },
+
     // Multi-select facet gesture: toggle one scalar value in `columnId` on/off.
     toggleRefinementValue({ getters, dispatch }, { columnId, value, operator } = {}) {
       const next = toggleRefinementValueRows(getters.queryFilterRows, { columnId, value, operator });

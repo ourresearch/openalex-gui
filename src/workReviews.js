@@ -6,6 +6,7 @@
 import { isByAi } from "@/aiReview";
 import { SOFTWARE_AGENT, authorTypeSlug } from "@/authorType";
 import { bareId, idsOpenAlexFilter } from "@/utils/selectionExport";
+import { everyWorkParam } from "@/worksCorpus";
 
 // One /links page (100 rows) and one ids.openalex lookup (100 ids, checked live
 // 2026-11-22). shortcut: a work with more than 100 linked reviews lists its first 100.
@@ -37,7 +38,7 @@ export function reviewWorksParams(ids) {
     return {
         filter: idsOpenAlexFilter(ids),
         "per-page": MAX_REVIEWS,
-        include_xpac: "true",
+        [everyWorkParam()]: "true",
         select: "id,doi,display_name,publication_date,publication_year,primary_location,authorships",
     };
 }

@@ -8,12 +8,14 @@
 // client-side navigation always agree. Data pages (search, entities) are left
 // out on purpose: their data is for the API.
 //
-// Plain ESM with no imports: server.js loads this file directly in Node, and
+// Plain ESM importing only mergedWorks.mjs: server.js loads this file directly in Node, and
 // webpack bundles it for the app. Keep it that way.
 //
 // Adding a page: add its router path here (src/__tests__/companyPages.test.js
 // checks the router has it) and don't call useHead in its view.
 // Descriptions: claim first, no em dashes, trade name OpenAlex.
+
+import { WORKS_TOTAL_WORDS } from './mergedWorks.mjs';
 
 export const SITE_URL = 'https://openalex.org';
 const SITE_NAME = 'OpenAlex';
@@ -29,7 +31,7 @@ export const COMPANY_PAGES = {
   '/': {
     title: 'OpenAlex: The open catalog to the global research system',
     titleTemplate: null,
-    description: "OpenAlex indexes half a billion scholarly works, with their authors, institutions, sources and topics, and makes them free to search, analyze and reuse through our web app, API and bulk download.",
+    description: `OpenAlex indexes ${WORKS_TOTAL_WORDS} scholarly works, with their authors, institutions, sources and topics, and makes them free to search, analyze and reuse through our web app, API and bulk download.`,
   },
   '/about': {
     title: 'About',

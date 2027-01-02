@@ -213,6 +213,7 @@ import {
   dedupeWorksById,
 } from './addWorksSearch.helpers.js';
 import { hasNonLatinLetters } from './nameScripts.js';
+import { everyWorkParam } from '@/worksCorpus';
 
 defineOptions({ name: 'AddWorksSearch' });
 
@@ -540,7 +541,7 @@ async function doSearch() {
     let titlePromise = null;
     if (tokenCount >= MIN_TITLE_SEARCH_WORDS) {
       logStep(`Searching titles for "${query}"`);
-      titleLeg.url = `${urlBase.api}/works?filter=title.search:${encodeURIComponent(query)},type:!paratext&include_xpac=true`;
+      titleLeg.url = `${urlBase.api}/works?filter=title.search:${encodeURIComponent(query)},type:!paratext&${everyWorkParam()}=true`;
       titlePromise = axios
         .get(`${titleLeg.url}&select=${SEARCH_SELECT}&per_page=${PAGE_SIZE}&page=1`)
         .then(r => ({ ok: true, resp: r }))
@@ -576,7 +577,7 @@ async function doSearch() {
         }[step];
         if (ladderLabel) logStep(ladderLabel);
 
-        const url = `${urlBase.api}/works?filter=raw_author_name.search:${encodeURIComponent(filterValue)},type:!paratext&include_xpac=true`;
+        const url = `${urlBase.api}/works?filter=raw_author_name.search:${encodeURIComponent(filterValue)},type:!paratext&${everyWorkParam()}=true`;
         let resp;
         try {
           resp = await axios.get(`${url}&select=${SEARCH_SELECT}&per_page=${PAGE_SIZE}&page=1`);

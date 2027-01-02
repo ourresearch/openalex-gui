@@ -98,6 +98,9 @@ describe("listQuery mirrors the website's API URL", () => {
     expect(r.query).toEqual({ filter: "type:types/article", sort: "publication_date:desc", per_page: 25, page: 3, include_xpac: "true" });
     expect(q("works", "corpus=all&include_xpac=true").query).toMatchObject({ corpus: "all" });
     expect(q("works", "corpus=all&include_xpac=true").query.include_xpac).toBeUndefined();
+    // the preview of the 9 Feb 2027 merge (oxjob #1437) is a works parameter
+    expect(q("works", "preview=merged").query.preview).toBe("merged");
+    expect(q("authors", "preview=merged").query.preview).toBeUndefined();
   });
 
   it("clamps a junk page number", () => {

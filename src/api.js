@@ -18,6 +18,7 @@ import store from "@/store";
 import {edgeOn, edgeSupports, edgeRows} from "@/edgeAutocomplete";
 import {isServerRender} from "@/utils/env";
 import {withRefusalPolicy} from "@/requestRefusal";
+import {withPreview} from "@/worksCorpus";
 import {waitForUiToken} from "@/uiProvenance";
 
 // Response cache for this browser tab. Never used on the server (#1689): a
@@ -101,6 +102,7 @@ const api = (function () {
         if (store.state.useV2) {
             url += url.includes('?') ? '&data-version=2' : '?data-version=2';
         }
+        url = withPreview(url, urlBase.api);
 
         if (isServerRender) { return pendingOnServer(url); }
 
@@ -368,7 +370,7 @@ const api = (function () {
     // on the root endpoint and the response's group_by comes back empty.)
     const makeOqoGroupByUrl = function (oqo, filterKey) {
         const oqoJson = encodeURIComponent(JSON.stringify(buildGroupByOqo(oqo, filterKey)))
-        return `${urlBase.api}/?oqo=${oqoJson}&per_page=${GROUP_BY_PARAMS.per_page}`
+        return withPreview(`${urlBase.api}/?oqo=${oqoJson}&per_page=${GROUP_BY_PARAMS.per_page}`, urlBase.api)
     }
 
     const getGroupsForOqo = async function (entityType, filterKey, oqo, options = {}) {

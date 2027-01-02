@@ -13,6 +13,7 @@ import {
   skeletonsMatch,
   spellingKey,
 } from './nameScripts.js';
+import { everyWorkParam } from '@/worksCorpus';
 
 // English function words that never appear in real personal names. Used to
 // disqualify queries like "the state of oa" from the name-ladder path.
@@ -257,7 +258,7 @@ export function buildSearchUrls(query, authorShortId, apiBase) {
     : '';
 
   const titleUrl = tokenCount >= MIN_TITLE_SEARCH_WORDS
-    ? `${apiBase}/works?filter=title.search:${encodeURIComponent(trimmed)}${exclude},type:!paratext&include_xpac=true`
+    ? `${apiBase}/works?filter=title.search:${encodeURIComponent(trimmed)}${exclude},type:!paratext&${everyWorkParam()}=true`
     : null;
 
   let ladderStep1Url = null;
@@ -266,7 +267,7 @@ export function buildSearchUrls(query, authorShortId, apiBase) {
     ladderTokens = nameTokens(trimmed);
     const v = buildLadderFilterValue(ladderTokens, 1);
     if (v) {
-      ladderStep1Url = `${apiBase}/works?filter=raw_author_name.search:${encodeURIComponent(v)}${exclude},type:!paratext&include_xpac=true`;
+      ladderStep1Url = `${apiBase}/works?filter=raw_author_name.search:${encodeURIComponent(v)}${exclude},type:!paratext&${everyWorkParam()}=true`;
     }
   }
 

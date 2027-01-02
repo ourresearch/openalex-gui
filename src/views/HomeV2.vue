@@ -12,11 +12,11 @@
              assembled page. Don't reopen before assembly. -->
         <h1 v-else class="hero-headline">Unlock the<br>world's research</h1>
         <p v-if="!nlSearch" class="hero-subhead">
-          Inspired by the Library of Alexandria, we index half a billion scholarly
+          Inspired by the Library of Alexandria, we index {{ WORKS_TOTAL_WORDS }} scholarly
           works and make them easy to search, analyze, and&nbsp;reuse.
         </p>
         <p v-else class="hero-subhead hero-subhead--nl">
-          OpenAlex is a free, open index of half a billion scholarly works. Ask a question and
+          OpenAlex is a free, open index of {{ WORKS_TOTAL_WORDS }} scholarly works. Ask a question and
           get the answer as a list, table, or&nbsp;chart.
         </p>
         <div class="hero-search">
@@ -253,6 +253,8 @@ import ibmLogo from '@/assets/partner-logos/ibm.svg';
 import sorbonneLogo from '@/assets/partner-logos/sorbonne.svg';
 import acsLogo from '@/assets/partner-logos/american-chemical-society-black.svg';
 import cambridgeLogo from '@/assets/partner-logos/cambridge.svg';
+import { WORKS_MERGED, WORKS_TOTAL_WORDS } from '@/mergedWorks.mjs';
+import { worksMerged } from '@/worksCorpus';
 const bandLogos = [
   { src: anthropicLogo, alt: 'Anthropic', cls: 'short' },
   { src: astrazenecaLogo, alt: 'AstraZeneca', cls: 'tall' },
@@ -276,19 +278,21 @@ function humanBig(n, approx = false) {
   return p + n.toLocaleString();
 }
 
-const worksNum = ref('517 million');   // LIVE; fallback to a recent all-corpus value
-const pdfsNum = ref('66 million');     // LIVE; fallback to a recent all-corpus value
+const worksNum = ref(WORKS_MERGED ? '388 million' : '517 million');   // LIVE; fallback to a recent all-corpus value
+const pdfsNum = ref(WORKS_MERGED ? '84 million' : '66 million');     // LIVE; fallback to a recent all-corpus value
 
 // Both stats use the ALL corpus (core + expansion), same scope as the FAQ
 // numbers — Jason's R20 ruling: corpus=all scope for every number on the page.
 // (#763 shipped 2026-08-12: corpus=all is the first-class REST spelling; the
 // legacy include_xpac usages here were swapped per the #681 launch gate.)
+// Once the corpora merge (oxjob #1437) that scope is the default search, and nothing names it.
+const allWorks = worksMerged() ? '' : '&corpus=all';
 // works: all corpus -> ~517M
-axios.get(`${urlBase.api}/works?corpus=all&per-page=1&select=id&${MAILTO}`)
+axios.get(`${urlBase.api}/works?per-page=1&select=id${allWorks}&${MAILTO}`)
   .then(r => { const c = r.data?.meta?.count; if (c) worksNum.value = humanBig(c); })
   .catch(() => {});
 // PDFs: works with a downloadable PDF, all corpus -> ~66M
-axios.get(`${urlBase.api}/works?filter=has_content.pdf:true&corpus=all&per-page=1&select=id&${MAILTO}`)
+axios.get(`${urlBase.api}/works?filter=has_content.pdf:true&per-page=1&select=id${allWorks}&${MAILTO}`)
   .then(r => { const c = r.data?.meta?.count; if (c) pdfsNum.value = humanBig(c); })
   .catch(() => {});
 
@@ -327,6 +331,10 @@ function toggleFaq(index) { openFaq.value = openFaq.value === index ? null : ind
 // fulltext 65.7M / abstracts 272.7M / metadata-only 244.1M, each linking to the
 // search that shows that count. Re-check counts pre-ship. (#763 launch gate
 // cleared 2026-08-12: links use the first-class corpus=all spelling.)
+// After the merge (oxjob #1437), counted 1 Jan 2027: 83.5M / 190.3M / 197.5M.
+const faqWorks = WORKS_MERGED
+  ? { corpus: '', pdfs: '84 million', abstracts: '190 million', metadata: '200 million', total: WORKS_TOTAL_WORDS }
+  : { corpus: '&amp;corpus=all', pdfs: '65 million', abstracts: '275 million', metadata: '250 million', total: `over ${WORKS_TOTAL_WORDS}` };
 const faqs = [
   {
     question: "What's in OpenAlex?",
@@ -334,7 +342,7 @@ const faqs = [
   },
   {
     question: 'Do you have the full text, or just abstracts?',
-    answer: `We find and share whatever's legally open for each work. In round numbers, that means open-access full text for <a href="/works?filter=has_content.pdf:true&amp;corpus=all" target="_blank">65 million</a> works, abstracts for <a href="/works?filter=has_abstract:true&amp;corpus=all" target="_blank">275 million</a>, and just metadata for another <a href="/works?filter=has_abstract:false&amp;corpus=all" target="_blank">250 million</a>.`,
+    answer: `We find and share whatever's legally open for each work. In round numbers, that means open-access full text for <a href="/works?filter=has_content.pdf:true${faqWorks.corpus}" target="_blank">${faqWorks.pdfs}</a> works, abstracts for <a href="/works?filter=has_abstract:true${faqWorks.corpus}" target="_blank">${faqWorks.abstracts}</a>, and just metadata for another <a href="/works?filter=has_abstract:false${faqWorks.corpus}" target="_blank">${faqWorks.metadata}</a>.`,
   },
   {
     question: 'Where does your data come from?',
@@ -346,7 +354,7 @@ const faqs = [
   },
   {
     question: 'How is OpenAlex different from other scholarly databases?',
-    answer: `First, OpenAlex is intentionally comprehensive — in fact, with over half a billion work records, we're the most complete scholarly index ever. And second, OpenAlex is fully open data, meaning you can build on it, analyze it, and remix it all you want — and share as you like.`,
+    answer: `First, OpenAlex is intentionally comprehensive — in fact, with ${faqWorks.total} work records, we're the most complete scholarly index ever. And second, OpenAlex is fully open data, meaning you can build on it, analyze it, and remix it all you want — and share as you like.`,
   },
 ];
 

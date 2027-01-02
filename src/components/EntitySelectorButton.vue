@@ -59,6 +59,7 @@ import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { getEntityConfig } from '@/entityConfigs';
+import { worksMerged } from '@/worksCorpus';
 import EntityTypeBrowserDialog from '@/components/EntityTypeBrowserDialog.vue';
 
 // Optional controlled mode (oxjob #428): pass `v-model` to drive the selection
@@ -89,7 +90,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['entitySelected', 'update:modelValue', 'update:corpus']);
 
-const showCorpus = computed(() => props.corpus !== null);
+const showCorpus = computed(() => props.corpus !== null && !worksMerged());  // one dataset after the merge (#1437)
 
 const route = useRoute();
 const router = useRouter();

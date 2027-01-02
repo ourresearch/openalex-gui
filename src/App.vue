@@ -25,6 +25,7 @@
     </div>
 
     <v-main class="ma-0 pb-0">
+      <works-notice v-if="chrome && chrome !== 'bare'" />
       <div class="router-view-container">
         <router-view></router-view>
       </div>
@@ -92,6 +93,7 @@ import ImpersonationBanner from '@/components/ImpersonationBanner.vue';
 import ThrottleBanner from '@/components/ThrottleBanner.vue';
 import VerifyEmailBanner from '@/components/VerifyEmailBanner.vue';
 import SiteTopBar from '@/components/SiteTopBar.vue';
+import WorksNotice from '@/components/WorksNotice.vue';
 
 const store = useStore();
 const router = useRouter();

@@ -21,6 +21,7 @@ import {oqlForUrl} from "@/oqlSerialize";
 import {SEMANTIC_MAX_PER_PAGE} from "@/semanticLimits";
 import { searchParamKeys } from '@/searchParamKeys';
 import { sortParam } from '@/sortMenu';
+import { withPreview, worksMerged } from '@/worksCorpus';
 
 
 // A saved search's stored link as a route: an OQL link goes to `/q`, where the OQL names
@@ -761,6 +762,8 @@ const setSearch = function (entityType, searchString) {
 const VALID_CORPUS_VALUES = ['core', 'expansion', 'all'];
 const corpusFromRouteQuery = function (query) {
     const corpus = String(query?.corpus || '').toLowerCase();
+    // After the merge (oxjob #1437) include_xpac=false means core: to the API, and to an alert saved with it.
+    if (!corpus && query?.include_xpac === 'false' && worksMerged()) return 'core';
     return VALID_CORPUS_VALUES.includes(corpus) ? corpus : null;
 }
 // True when the route's corpus selection includes expansion (xpac) works —
@@ -769,6 +772,22 @@ const xpacIncludedInRoute = function (query) {
     const corpus = corpusFromRouteQuery(query);
     if (corpus) return corpus !== 'core';
     return query?.include_xpac === 'true';
+}
+// The corpus an old link names in any of its vocabularies: 'core', 'expansion', 'all', or null (oxjob #1437).
+// `oqo` is the settled query's echo, which is where a `?oql=` link's corpus shows.
+const XPAC_CLAUSE = /^is[_-]xpac:/;
+const namedCorpus = function (query, oqo) {
+    const clause = splitFilterString(query?.filter || '').find(c => XPAC_CLAUSE.test(c));
+    if (clause) return ['true', '!false'].includes(clause.split(':')[1]) ? 'expansion' : 'core';
+    if (query?.include_xpac === 'true') return corpusFromRouteQuery(query) || 'all';
+    return corpusFromRouteQuery(query) || (query?.oql && oqo?.corpus) || null;
+}
+// The same page without the corpus it names.
+const withoutCorpus = function (query) {
+    const rest = {...query};
+    ['corpus', 'include_xpac', 'page', 'filter'].forEach(k => delete rest[k]);
+    const filter = splitFilterString(query?.filter || '').filter(c => !XPAC_CLAUSE.test(c)).join(',');
+    return filter ? {...rest, filter} : rest;
 }
 
 
@@ -1395,7 +1414,7 @@ const makeApiUrl = function (currentRoute, formatCsv, groupBy) {
     searchParams.set("mailto", "ui@openalex.org")
 
     apiUrl.search = decodeURIComponent(searchParams.toString())
-    return apiUrl.toString().replace("mailto=ui%40openalex.org", "mailto=ui@openalex.org")
+    return withPreview(apiUrl.toString().replace("mailto=ui%40openalex.org", "mailto=ui@openalex.org"), urlBase.api)
 }
 
 
@@ -1454,7 +1473,7 @@ const makeGroupByUrl = function (entityType, groupByKey, options) {
         url.search = url.search + "&filter=" + filtersAsUrlStr(options.filters)
     }
 
-    return url.toString().replace("mailto=ui%40openalex.org", "mailto=ui@openalex.org")
+    return withPreview(url.toString().replace("mailto=ui%40openalex.org", "mailto=ui@openalex.org"), urlBase.api)
 }
 
 
@@ -1463,6 +1482,8 @@ const url = {
     replaceToRoute,
     corpusFromRouteQuery,
     xpacIncludedInRoute,
+    namedCorpus,
+    withoutCorpus,
     pushSearchUrlToRoute,
     addToQuery,
     oqlForUrl,

@@ -80,6 +80,8 @@
                 <template v-else>
                   Exporting {{ exportCount.toLocaleString() }} {{ exportCount === 1 ? 'row' : rowsNoun }}.
                 </template>
+                <!-- the export service has no preview (oxjob #1437) -->
+                <div v-if="previewMerged()">The preview doesn't reach exports: this file will hold today's set.</div>
               </div>
             </div>
 
@@ -241,6 +243,7 @@ import ColumnEditorPanel from '@/components/Results/Table/ColumnEditorPanel.vue'
 import { isPipelineResponse, exportRows, exportCredits, calculationExportFile } from '@/oqlPipeline';
 import { pickOql } from '@/oqlForm';
 import { rowLimitOptions, exportRowCount } from '@/components/exportRowLimit';
+import { previewMerged, worksMerged } from '@/worksCorpus';
 
 const props = defineProps({
   // Fixed query from outside the search page: { filter, count }, and optionally
@@ -651,6 +654,9 @@ async function startExport() {
     } else if (!body.oql) {
       body.filter = 'is_xpac:true';
     }
+  } else if (exportCorpus === 'core' && worksMerged() && !body.oql) {
+    // Once the corpora merge (oxjob #1437) core is no longer what the service exports unasked.
+    body.filter = body.filter ? `${body.filter},is_xpac:false` : 'is_xpac:false';
   }
 
   try {

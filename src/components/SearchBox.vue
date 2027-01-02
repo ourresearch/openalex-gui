@@ -53,7 +53,7 @@
            (no quick-off — toggling lives inside the kebab). Gray, not black — it's
            an indicator, not a primary action (#440 r5). -->
       <v-btn
-        v-if="isWorksEntity && isXpacEnabled"
+        v-if="!merged && isWorksEntity && isXpacEnabled"
         variant="tonal"
         color="grey-darken-2"
         class="text-none xpac-pill mr-1"
@@ -144,7 +144,7 @@
           <!-- Independent on/off options: toggle switches, not checkmarks (#598 r1).
                The whole row is the click target; the switch itself is inert
                (pointer-events none) so a tap on it can't double-fire. -->
-          <v-list-item @click="toggleXpac">
+          <v-list-item v-if="!merged" @click="toggleXpac">
             <v-list-item-title>Include expanded index</v-list-item-title>
             <v-list-item-subtitle class="menu-subtitle">
               192M works from lower-quality sources, plus pieces of other works (xpac)
@@ -403,7 +403,7 @@
         </v-menu>
 
         <!-- Xpac toggle -->
-        <v-tooltip location="bottom" max-width="300" aria-label="Toggle expansion pack works">
+        <v-tooltip v-if="!merged" location="bottom" max-width="300" aria-label="Toggle expansion pack works">
           <template v-slot:activator="{ props }">
             <v-btn
               v-bind="props"
@@ -451,6 +451,7 @@ import { translateSearch } from '@/dbSearchTranslate';
 import { rememberTranslation } from '@/dbSearchNotes';
 import { entityCounts, worksCoreCount, compactCount } from '@/entityCounts';
 import { getShortId } from '@/openalexId';
+import { worksMerged } from '@/worksCorpus';
 import { AI_AUTHORS_CHOICES, aiAuthorsMode, aiAuthorsPill, filtersWithAiAuthorsMode } from '@/authorType';
 import EntitySelectorButton from '@/components/EntitySelectorButton.vue';
 
@@ -723,12 +724,13 @@ const entityType = computed({
   },
 });
 
-// Xpac toggle (route query driven). READS both corpus vocabularies (a
+// Xpac toggle (route query driven), gone once the corpora merge (oxjob #1437). READS both corpus vocabularies (a
 // `?corpus=all|expansion` route shows as enabled, #763) but still WRITES the
 // legacy `?include_xpac=true` when enabling: the is_xpac facet workflow
 // (GroupBySidebar/ActionMenu/AddFilter gates) is only legal under the legacy
 // vocabulary — the API 400s a `filter=is_xpac:` on a `corpus=` route.
 // Migrating that whole workflow to the corpus vocabulary is follow-up work.
+const merged = worksMerged();
 const isXpacEnabled = computed(() => url.xpacIncludedInRoute(route.query));
 
 function toggleXpac() {
@@ -785,7 +787,7 @@ const placeholder = computed(() => {
   // core count normally, the /entities (xpac-inclusive) count when xpac is on.
   if (props.singleRow) {
     const count = isWorksEntity.value
-      ? (isXpacEnabled.value ? entityCounts.value.works : worksCoreCount.value)
+      ? (isXpacEnabled.value && !merged ? entityCounts.value.works : worksCoreCount.value)
       : entityCounts.value[entityType.value];
     const compact = compactCount(count);
     if (compact) {
@@ -801,7 +803,7 @@ const placeholder = computed(() => {
     const config = getEntityConfig(entityType.value);
     return config?.placeholder || `Search ${entityType.value}`;
   }
-  return 'Search 480M scholarly works';
+  return merged ? 'Search scholarly works' : 'Search 480M scholarly works';
 });
 
 // When switching to semantic, force field and stemming

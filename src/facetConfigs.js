@@ -8,6 +8,7 @@ import {globalSouthCountryCodes} from "@/globalSouth";
 import {listedInLabel} from "@/listedIn";
 import {clinicalTrialFacetConfigs, worksClinicalTrialFacetConfigs} from "@/clinicalTrials/facets";
 import {worksTrialFieldsVisible} from "@/featureFlags";
+import {worksMerged} from "@/worksCorpus";
 
 // Alternate names are alternatives *to* the display name, so the display name
 // itself should never appear in the list.
@@ -1338,6 +1339,8 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
             booleanValues: ["Not a traditional scholarly work", "Traditional scholarly work"],
             category: "other",
             actions: ["filter", "column", "group_by"],
+            // the "papers only" filter, offered first once the corpora merge (oxjob #1437)
+            actionsPopular: worksMerged() ? ["filter"] : [],
             icon: "mdi-book-open-variant",
             extractFn: (entity) => entity.is_traditional,
             column: { export: { path: "is_traditional" } },
@@ -1483,7 +1486,8 @@ const buildFacetConfigs = function (entityType, hiddenTypes, worksTrialFields) {
             type: "boolean",
             booleanValues: ["in core index", "in extended index"],
             category: "other",
-            actions: ["filter", "group_by",],
+            // not offered once the corpora merge (oxjob #1437); an old link that carries it still works
+            actions: worksMerged() ? [] : ["filter", "group_by",],
             actionsPopular: [],
             icon: "mdi-new-box",
         },

@@ -22,6 +22,7 @@
 //           vgroup { node:"vgroup", join, children:[value...] }
 
 import { isSearchColumn, searchSurfaceToFilter } from "@/components/OqlPlayground/oqoTree";
+import { defaultCorpus } from "@/worksCorpus";
 
 // Is a value node non-empty? (Live editing leaves transient empty inputs — e.g.
 // Enter adds a blank value box — which must NOT reach the server. The original
@@ -115,10 +116,10 @@ export function v2FilterRows(tree) {
 export function v2ToOqo({ tree, getRows, sortBy, select, corpus }) {
   const oqo = { get_rows: getRows || (tree && tree.entity && tree.entity.id) || "works" };
   // Corpus selector (oxjob #481): a first-class OQO field (`core | expansion | all`).
-  // `core` is the default and renders bare (no parenthetical), so only emit a non-default
+  // The default (`core`; `all` once the corpora merge, #1437) renders bare (no parenthetical), so only emit a non-default
   // value — keeps default-corpus queries byte-identical to the pre-corpus OQO. The builder
   // only ever reaches `core` or `all` (expansion-alone is a text/basic-mode concern).
-  if (corpus && corpus !== "core") oqo.corpus = corpus;
+  if (corpus && corpus !== defaultCorpus()) oqo.corpus = corpus;
   const rows = v2FilterRows(tree);
   if (rows.length) oqo.filter_rows = rows;
   if (sortBy && sortBy.length) {

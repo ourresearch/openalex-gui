@@ -1,5 +1,6 @@
 import { getFacetConfig } from '@/facetConfigUtils';
 import { isAiAuthorsFilter } from '@/authorType';
+import { worksMerged } from '@/worksCorpus';
 
 // Map a facet config to the basic-view chip type it renders as, or null when the
 // field has no chip in the basic view. Single source of truth shared by
@@ -65,6 +66,8 @@ export const defaultChipsByEntity = {
     { key: 'authorships.institutions.lineage', label: 'Institution', chipType: 'entity', entityToSelect: 'institutions' },
     { key: 'open_access.is_oa', label: 'Open Access', chipType: 'boolean' },
     { key: 'type', label: 'Type', chipType: 'entity', entityToSelect: 'types' },
+    // The "papers only" filter, once the corpora merge and every work is in the default list (oxjob #1437).
+    ...(worksMerged() ? [{ key: 'is_traditional', label: 'Traditional scholarly work', chipType: 'boolean' }] : []),
   ],
   authors: [
     // with its child organizations, like works' Institution chip (oxjob #594); "last known", because it's read off

@@ -9,6 +9,7 @@ import {entityConfigs} from "@/entityConfigs";
 import {toPrecision} from "./util";
 import * as openalexId from "@/openalexId";
 import {canonicalRecordId} from "@/ssr/recordRoutes";
+import {worksMerged} from "@/worksCorpus";
 
 // Entity-page route target for a parsed OpenAlex id (oxjob #852). Component
 // entities (locations) route by PATH, not the named EntityPage route: their
@@ -37,6 +38,7 @@ const filters = {
   // Harvest tab (oxjob #106: EUR's 81,500 used to open a list of 221,860).
   // allCorpora: false opens the default search instead, for a count that is that search's own
   // (an institution's, oxjob #3453): include_xpac=true also lists pieces of other works.
+  // Once the corpora merge (oxjob #1437) the default search is every work, so no link adds it.
   entityWorksLink(id, filterKeyOverride, { allCorpora = true } = {}) {
     const entityType = openalexId.getEntityType(id);
     if (!id || !entityType) { return; }
@@ -53,7 +55,7 @@ const filters = {
     return {
       name: "Serp",
       params: { entityType: "works" },
-      query: allCorpora ? { filter: filter.asStr, include_xpac: 'true' } : { filter: filter.asStr },
+      query: allCorpora && !worksMerged() ? { filter: filter.asStr, include_xpac: 'true' } : { filter: filter.asStr },
     };
   },
   /**

@@ -414,6 +414,16 @@ describe("#464 Phase 2a — patch mutations delete on undefined (absent = defaul
     expect(state.queryOqo).toEqual({ get_rows: "works", corpus: "core" });
   });
 
+  it("clearCorpus runs the same query on the default works list, from page 1 (#1437)", () => {
+    const calls = [];
+    queryModule.actions.clearCorpus({ commit: (...args) => calls.push(args) });
+    expect(calls).toEqual([
+      ["patchQueryOqo", { corpus: undefined }],
+      ["patchPaging", { page: undefined, cursor: undefined }],
+      ["bumpEdit", "push"],
+    ]);
+  });
+
   it("patchViewState deletes on undefined too", () => {
     const state = { viewState: { group_by: [1], seed: 7 } };
     queryModule.mutations.patchViewState(state, { group_by: undefined });

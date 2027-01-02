@@ -790,6 +790,7 @@ export default {
             // add id to search_url
             const searchUrlObj = new URL(search_url)
             searchUrlObj.searchParams.set("id", id)
+            searchUrlObj.searchParams.delete("preview")  // a saved search outlives the preview (oxjob #1437)
             search_url = searchUrlObj.toString()
 
             const put = (withAlert) => axios.put(

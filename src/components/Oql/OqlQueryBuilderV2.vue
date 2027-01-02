@@ -578,6 +578,7 @@ import { buildAddrIndex, buildAddrById, pathForAddr } from "@/components/Oql/oql
 // import OqlBuilderFooter from "@/components/Oql/OqlBuilderFooter.vue";
 import { reconcileTreeIds } from "@/components/Oql/reconcileIds";
 import { oqlForUrl } from "@/oqlSerialize";
+import { defaultCorpus } from "@/worksCorpus";
 import { fieldKeys, popularFieldKeys, fieldIcon, fieldDisplayName, fieldSearchText } from "@/components/OqlPlayground/builderFieldMeta";
 import { OQL_ROLE_CSS_VARS } from "@/components/Oql/oqlPalette";
 import { useChipDrag } from "@/components/Oql/useChipDrag";
@@ -675,7 +676,7 @@ const getRows = ref("works");
 // Rides into the OQO via v2ToOqo → the server renders `works (all corpora) where …`; the
 // builder never reaches `expansion`-alone (that's a basic/text-mode concern). Seeded from
 // the loaded query's OQO in rebuildFromOqo; a change re-runs the query (watch below).
-const corpus = ref("core");
+const corpus = ref(defaultCorpus());
 const v2 = ref(null);
 const drafts = ref([]);
 let suppressCommit = false;
@@ -1520,7 +1521,7 @@ function currentOqo() {
   // corpus only applies to works (#523 round 5) — never tag a non-works query with a corpus.
   // #661: no sortBy/select — the builder's OQO is pure "which rows"; sort and
   // columns are view state that never enters the query.
-  const oqo = v2ToOqo({ tree: v2.value, getRows: getRows.value, corpus: getRows.value === "works" ? corpus.value : "core" });
+  const oqo = v2ToOqo({ tree: v2.value, getRows: getRows.value, corpus: getRows.value === "works" ? corpus.value : defaultCorpus() });
   // `editing` drafts (a committed flat clause popped open to add a value, via
   // popClauseToDraft) are excluded: they re-render via draftLine, so folding them in
   // too would duplicate the row. Plain new-filter drafts fold once complete.
@@ -3778,7 +3779,7 @@ const rebuildFromOqo = async (data) => {
     getRows.value = oqo.get_rows;
     await store.dispatch("oqlBuilder/loadProperties", oqo.get_rows);
   }
-  corpus.value = oqo.corpus || "core"; // seed corpus from the loaded query (#481)
+  corpus.value = oqo.corpus || defaultCorpus(); // seed corpus from the loaded query (#481)
   // (#661: any sort_by/select a stale OQO still carries is ignored — sort and
   // columns are view state and the builder has no rows for them.)
   renderedOql.value = pickOql(data, store.getters.newOql) || "";   // oxjob #1555: old or new form

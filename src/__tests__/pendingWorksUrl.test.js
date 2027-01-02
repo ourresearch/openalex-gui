@@ -1,7 +1,10 @@
 // The pending view fetches the works behind open curations by id; it must ask
 // for every corpus, or an add of an expansion-corpus work never shows (#2974).
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { worksByIdsUrl, entityWorksListParams } from '@/composables/useCurationDescriptor';
+
+// What the site asks before the 9 Feb 2027 merge; after it: worksMerge.test.js (oxjob #1437).
+vi.mock('@/mergedWorks.mjs', () => ({ WORKS_MERGED: false, WORKS_TOTAL_WORDS: '' }));
 
 // The owner's own works list asks for every corpus so Remove reaches
 // expansion-corpus works (#2976); other viewers keep the default list.

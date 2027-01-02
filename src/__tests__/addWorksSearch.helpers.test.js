@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   nameTokens,
   looksLikePersonName,
@@ -16,6 +16,9 @@ import {
   dedupeWorksById,
   ownerSeatForNameRow,
 } from '../components/AuthorCuration/addWorksSearch.helpers.js';
+
+// What the site asks before the 9 Feb 2027 merge; after it: worksMerge.test.js (oxjob #1437).
+vi.mock('@/mergedWorks.mjs', () => ({ WORKS_MERGED: false, WORKS_TOTAL_WORDS: '' }));
 
 // Helpers — synth fixtures shaped like the real /works API response.
 function mkAuthorship(name) {

@@ -61,6 +61,8 @@ export function listQuery(type, params) {
   if (page > 1) q.page = page;
   if (params.get("corpus")) q.corpus = params.get("corpus");
   else if (params.get("include_xpac") === "true") q.include_xpac = "true";
+  // ?preview=merged: the counts as they will be from 9 Feb 2027 (oxjob #1437)
+  if (type === "works" && params.get("preview") === "merged") q.preview = "merged";
   if (type === "works" && q.sort === "relevance_score:desc" && searchKey && searchKey !== "search.semantic" && (page - 1) * PER_PAGE < RERANK_WINDOW) {
     q.rerank = "true";
   }

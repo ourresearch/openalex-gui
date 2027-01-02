@@ -364,7 +364,7 @@
                     Cancel
                   </v-btn>
                 </div>
-                <div v-else-if="result.is_xpac" class="oa-cur-badge">
+                <div v-else-if="result.is_xpac && !merged" class="oa-cur-badge">
                   <v-tooltip location="bottom" text="In the expansion corpus, which default searches and your public works list leave out">
                     <template v-slot:activator="{ props: xpacTip }">
                       <v-chip v-bind="xpacTip" size="x-small" variant="outlined">Expansion</v-chip>
@@ -566,6 +566,7 @@ import { entityWorksListParams } from '@/composables/useCurationDescriptor';
 import { useObservedNamesCuration } from '@/composables/useObservedNamesCuration';
 import { useProfileEditAccess } from '@/composables/useProfileEditAccess';
 import { usageCounter } from '@/usageCounting';
+import { worksMerged } from '@/worksCorpus';
 
 defineOptions({ name: 'EntityPage' });
 // Loaded only on trial pages (oxjob #3263).
@@ -574,6 +575,7 @@ const ClinicalTrialBody = defineAsyncComponent(() => import('@/components/Clinic
 const store = useStore();
 const route = useRoute();
 const router = useRouter();
+const merged = worksMerged();
 // The record on screen. Read this, never route.params: on the way out the route has no record.
 const record = computed(recordParams(() => route.params));
 

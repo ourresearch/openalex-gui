@@ -6,6 +6,7 @@ import tracking from '@/tracking.js'
 import { getAppStore } from '@/store/index.js'
 import { urlBase } from '@/apiConfig.js'
 import { installKeyWait } from '@/keyWait.js'
+import { installPreview } from '@/worksCorpus.js'
 
 export default defineNuxtPlugin({
   name: 'ox-boot',
@@ -25,6 +26,7 @@ export default defineNuxtPlugin({
     tracking.setupJavaScriptErrorTracking()
     // Before the first page fetch: a signed-in first load waits for its API key (oxjob #1744).
     installKeyWait(axios, getAppStore(), urlBase.api)
+    installPreview(axios, urlBase.api)
     app.use(VScrollLock)
     app.config.globalProperties.config = {}
     ;(window as any).OpenAlex = app

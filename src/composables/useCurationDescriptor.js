@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import axios from 'axios';
+import { everyWorkParam, worksMerged } from '@/worksCorpus';
 
 const OX_PREFIX = 'https://openalex.org/';
 
@@ -282,17 +283,18 @@ export function latestCurationPerWork(curations, shortWorkId) {
 // submits them (AddWorksSearch.vue), so without it a registered add of an
 // xpac work never showed as pending and the owner re-added it (oxjob #2974).
 export function worksByIdsUrl(apiBase, shortIds) {
-  return `${apiBase}/works?filter=ids.openalex:${shortIds.join('|')}&include_xpac=true&per_page=50`;
+  return `${apiBase}/works?filter=ids.openalex:${shortIds.join('|')}&${everyWorkParam()}=true&per_page=50`;
 }
 
 // Query params for a record page's works list. On an author's own page the
 // owner sees every corpus (corpus=all), so Remove reaches expansion-corpus
 // (xpac) works too; before, only the default corpus listed, so an owner could
 // not remove the xpac works on their profile (oxjob #2976).
-// Everyone else keeps the default list.
+// Everyone else keeps the default list. Once the corpora merge (oxjob #1437) the
+// default holds the xpac works, and only the parts of other works need asking for.
 export function entityWorksListParams({ filter, sort, perPage, page, owner }) {
   const params = { filter, sort, 'per-page': perPage, page };
-  if (owner) params.corpus = 'all';
+  if (owner) Object.assign(params, worksMerged() ? { include_parts: 'true' } : { corpus: 'all' });
   return params;
 }
 

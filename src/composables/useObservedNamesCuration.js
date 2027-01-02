@@ -12,6 +12,7 @@ import {
   nameRemoved,
 } from '@/composables/observedNamesMapping';
 import { isOpenCuration, latestCurationPerWork, refusedText } from '@/composables/useCurationDescriptor';
+import { everyWorkParam } from '@/worksCorpus';
 
 // Name-level "remove observed names" curation for the author entity page.
 // oxjob #342.
@@ -86,7 +87,7 @@ export function useObservedNamesCuration({
           `?filter=authorships.author.id:${authorShort.value}` +
           `&select=id,authorships&per_page=200` +
           `&cursor=${encodeURIComponent(cursor)}` +
-          `&include_xpac=true`;
+          `&${everyWorkParam()}=true`;
         const resp = await axios.get(url);
         const results = resp.data?.results || [];
         const meta = resp.data?.meta || {};

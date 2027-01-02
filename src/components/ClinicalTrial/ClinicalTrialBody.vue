@@ -191,6 +191,7 @@ import * as openalexId from '@/openalexId';
 import { worksByIdsUrl } from '@/composables/useCurationDescriptor';
 import { countryItem, orgItem, investigatorItem } from '@/clinicalTrials/facets';
 import { trialFacts, trialTimeline, eligibilitySummary, unlistedWorksNote } from '@/clinicalTrials/trialPage';
+import { worksMerged } from '@/worksCorpus';
 import EntityNew from '@/components/Entity/EntityNew.vue';
 import SerpResultsListItem from '@/components/SerpResultsListItem.vue';
 
@@ -282,7 +283,7 @@ function resultsWorksLink(ids) {
   const filter = worksTrialFieldsVisible()
     ? `clinical_trials.id:${shortWorkId(props.trial.id)},clinical_trials.reports_results:true`
     : ids.length <= 100 && `ids.openalex:${ids.map(shortWorkId).join('|')}`;
-  return filter ? { name: 'Serp', params: { entityType: 'works' }, query: { filter, include_xpac: 'true' } } : null;
+  return filter ? { name: 'Serp', params: { entityType: 'works' }, query: worksMerged() ? { filter } : { filter, include_xpac: 'true' } } : null;
 }
 
 const workGroups = computed(() => {
@@ -334,7 +335,7 @@ async function fetchWorks(trial) {
     // The works filter clinical_trials.id is served from Launch B; ask for it only then.
     if (!worksTrialFieldsVisible()) return NO_LINKED;
     try {
-      const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trial.id)}&include_xpac=true&per-page=10&sort=cited_by_count:desc`);
+      const resp = await api.getResultsList(`/works?filter=clinical_trials.id:${shortWorkId(trial.id)}${worksMerged() ? '' : '&include_xpac=true'}&per-page=10&sort=cited_by_count:desc`);
       return { count: resp?.meta?.count || 0, results: resp?.results || [] };
     } catch (e) {
       if (e?.response?.status !== 400) failed = true; // 400: not served yet

@@ -7,7 +7,7 @@
       </div>
       <h1 class="nf-title">Page not found</h1>
       <p class="nf-lead">
-        We index half a billion scholarly works — but this page
+        We index {{ WORKS_TOTAL_WORDS }} scholarly works — but this page
         isn&rsquo;t one of them. It may have moved, or the link may be broken.
       </p>
       <div class="nf-actions">
@@ -27,6 +27,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { WORKS_TOTAL_WORDS } from '@/mergedWorks.mjs';
 
 defineOptions({
   name: 'PageNotFound',

@@ -4,7 +4,8 @@
 // counts; its works count INCLUDES the expansion corpus, 512M-ish) plus one
 // GET /works?per-page=1 (the default corpus=core count, 319M-ish). The
 // placeholder shows the core count normally and the /entities (all) count
-// when xpac is toggled on. Refs stay null/empty until the responses land —
+// when xpac is toggled on. Once the corpora merge (oxjob #1437) the plain /works count is
+// every work, and the placeholder always shows it. Refs stay null/empty until the responses land —
 // consumers fall back to their static placeholder text.
 
 import { ref } from 'vue';

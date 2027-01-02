@@ -22,7 +22,7 @@ import { oqlForUrl } from "@/oqlSerialize";
 const NOT_THE_QUERY = new Set([
     "id", "page", "per_page", "per-page", "cursor",
     "view", "mode", "group_by", "show_api", "hide_results",
-    "ui", "elastic", "data-version", "v2",
+    "ui", "elastic", "data-version", "v2", "preview",
 ]);
 
 // The query a page runs, as one comparable string: the entity (from the path, except

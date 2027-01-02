@@ -74,6 +74,7 @@ const SettingsSiteAffiliations = () => import('@/views/Settings/SettingsSiteAffi
 
 import PageNotFound from "@/views/PageNotFound.vue";
 import { canSeeUsageReport } from '@/organizationRoles';
+import { isPreviewQuery } from '@/worksCorpus';
 const AdminBase = () => import('@/views/Admin/AdminBase.vue');
 const AdminUsers = () => import('@/views/Admin/AdminUsers.vue');
 const AdminHiring = () => import('@/views/Admin/AdminHiring.vue');
@@ -910,7 +911,13 @@ let liveUserBoot = null
 
 // #1689: returns its result (a redirect, or nothing to carry on); vue-router 5
 // deprecates the next() callback.
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+
+    // ?preview=merged lasts until the reader leaves it (a full page load), or the next page's
+    // counts would silently be today's again (oxjob #1437).
+    if (isPreviewQuery(from.query) && to.query.preview === undefined) {
+        return { ...to, query: { ...to.query, preview: 'merged' } };
+    }
 
     const entityRedirect = entityRouteFixup(to);
     if (entityRedirect) return entityRedirect;

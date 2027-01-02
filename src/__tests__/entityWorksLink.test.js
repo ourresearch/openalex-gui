@@ -5,6 +5,8 @@ vi.mock('@/store', () => ({ default: {} }));
 vi.mock('@/router', () => ({ default: {} }));
 vi.mock('../store', () => ({ default: {} }));
 vi.mock('../router', () => ({ default: {} }));
+// What the site asks before the 9 Feb 2027 merge; after it: worksMerge.test.js (oxjob #1437).
+vi.mock('@/mergedWorks.mjs', () => ({ WORKS_MERGED: false, WORKS_TOTAL_WORDS: '' }));
 
 import filters from '@/filters';
 
